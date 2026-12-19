@@ -83,7 +83,7 @@ describe('Field work order', () => {
     const capabilities = { ...initial.capabilities, transcribe: true, pair: true };
     const html = render({ capabilities });
     expect(html).toContain('Dictate work order');
-    expect(html).toContain('Try without microphone');
+    expect(html).toContain('Type work order');
     expect(html).not.toContain('With camera');
     expect(html).not.toContain('Pair');
     expect(render({ capabilities, storage: 'postgres' })).toContain('Pair');

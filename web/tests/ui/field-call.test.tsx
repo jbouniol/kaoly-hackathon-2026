@@ -46,7 +46,7 @@ describe('Companion call consent', () => {
       />,
     );
     const controls = html.match(/<(button|input)\b[^>]*>/g) ?? [];
-    expect(controls).toHaveLength(2);
+    expect(controls).toHaveLength(1);
     for (const control of controls) expect(control).toContain('disabled');
     expect(openCapture).not.toHaveBeenCalled();
   });

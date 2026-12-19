@@ -48,7 +48,7 @@ export const QUICK_TIPS: QuickTip[] = [
     id: 'no-mic',
     label: 'Can I work without a mic?',
     mood: 'happy',
-    text: 'Yes. When parked, use Ask in text for instant EN/FR answers, or tap Start without talking to write a note using quick templates. Guided voice clips also work offline without a live connection.',
+    text: 'Yes. When parked, use Ask in text for instant EN/FR answers, or tap Type work order to write a note using quick templates. Guided voice clips also work offline without a live connection.',
     keywords:
       /\b(offline|hors ligne|wifi|wi-fi|mic|micro|microphone|network|r[eé]seau|manual|manuel|text|texte|typing|clavier|no mic)\b/i,
   },

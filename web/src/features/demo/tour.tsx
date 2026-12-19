@@ -119,8 +119,7 @@ export function Tour() {
   const hasCash = ['cash_open', 'cash_daily'].every((key) =>
     metrics.some((metric) => metric.key === key),
   );
-  const entry =
-    capabilities.voice || capabilities.transcribe ? 'Try without microphone' : 'Type work order';
+  const entry = 'Type work order';
   const review = capabilities.extract ? 'Review my note' : 'Complete work order';
 
   function beginWithBrevi() {

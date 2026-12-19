@@ -1,5 +1,5 @@
-import { Mic, Play, Square } from 'lucide-react';
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Loader2, Mic, Square, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { NOTE_SECONDS } from '@/contracts/call';
 import { Button } from '@/ui/primitives/button';
 import styles from './capture.module.css';
@@ -22,17 +22,20 @@ type CaptureProps = {
     onError: (message: string) => void;
   }) => Promise<CaptureHandle>;
   onText: (cumulativeText: string) => void;
+  onDone?: (finalText: string) => void;
   onBusy: (active: boolean) => void;
 };
 
 const maxTurnSeconds = NOTE_SECONDS;
 const maxTurnLabel =
   maxTurnSeconds % 60 === 0 ? `${maxTurnSeconds / 60} min max` : `${maxTurnSeconds} s max`;
+const maxClock = `${Math.floor(maxTurnSeconds / 60)}:${(maxTurnSeconds % 60).toString().padStart(2, '0')}`;
+
 const notices = {
-  microphone: 'Microphone unavailable. You can type the work order.',
+  microphone: 'Microphone unavailable. Allow access or type the work order.',
   camera: 'Camera unavailable. You can keep dictating.',
-  interrupted: 'Dictation interrupted. Check your text or type the work order.',
-  early: 'The microphone wasn’t ready yet. Try “Start without holding” instead.',
+  interrupted: 'Dictation interrupted. Try again or type the work order.',
+  early: 'Stopped before the microphone was ready. Click again to start.',
   silence: 'No speech detected. Try again or type the work order.',
 };
 type Notice = keyof typeof notices;
@@ -45,6 +48,13 @@ type TurnOptions = CaptureProps & {
   onLevel: (level: number) => void;
 };
 
+function formatClock(seconds: number): string {
+  const clamped = Math.max(0, Math.min(seconds, maxTurnSeconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
 // A normal stop still accepts the final words. Cancellation discards every late callback.
 export function createVoiceTurn({
   jobId,
@@ -53,6 +63,7 @@ export function createVoiceTurn({
   camera,
   openCapture,
   onText,
+  onDone,
   onBusy,
   onPhase,
   onNotice,
@@ -61,7 +72,9 @@ export function createVoiceTurn({
   const controller = new AbortController();
   let handle: CaptureHandle | undefined;
   let phase: Phase | undefined;
+  let latestText = '';
   let heard = false;
+  let cancelled = false;
   let limit: ReturnType<typeof setTimeout> | undefined;
 
   function change(next: Phase) {
@@ -76,9 +89,13 @@ export function createVoiceTurn({
     onLevel(0);
     if (notice) onNotice(notice);
     onBusy(false);
+    if (!cancelled && !notice && latestText) {
+      onDone?.(latestText);
+    }
   }
 
   function cancel(notice?: Notice) {
+    cancelled = true;
     finish(notice);
     controller.abort();
   }
@@ -95,8 +112,10 @@ export function createVoiceTurn({
         camera: voice && camera,
         signal: controller.signal,
         onText(text) {
-          if (phase === 'idle' || !text.trim()) return;
+          const clean = text.trim();
+          if (phase === 'idle' || !clean) return;
           heard = true;
+          latestText = clean;
           onText(text);
         },
         onLevel(level) {
@@ -156,9 +175,23 @@ export function Capture(props: CaptureProps) {
 function VoiceControls(props: CaptureProps) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [elapsed, setElapsed] = useState(0);
   const level = useRef<HTMLSpanElement>(null);
   const turn = useRef<ReturnType<typeof createVoiceTurn> | null>(null);
-  const pointer = useRef<number | null>(null);
+  const propsRef = useRef(props);
+
+  useEffect(() => {
+    propsRef.current = props;
+  }, [props]);
+
+  useEffect(() => {
+    if (phase !== 'listening') return;
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [phase]);
 
   useEffect(() => {
     const leave = () => turn.current?.cancel('interrupted');
@@ -174,20 +207,27 @@ function VoiceControls(props: CaptureProps) {
     };
   }, []);
 
-  function toggle(pointerId: number | null = null) {
-    if (props.blocked) return;
+  function toggle() {
+    const current = propsRef.current;
+    if (current.blocked) return;
     if (turn.current?.active) {
-      void turn.current.stop();
+      if (phase === 'listening') void turn.current.stop();
       return;
     }
     turn.current?.cancel();
     setNotice(null);
-    pointer.current = pointerId;
+    setElapsed(0);
     turn.current = createVoiceTurn({
-      ...props,
+      jobId: current.jobId,
+      voice: current.voice,
+      transcribe: current.transcribe,
       camera: false,
+      openCapture: (options) => propsRef.current.openCapture(options),
+      onText: (text) => propsRef.current.onText(text),
+      onDone: (text) => propsRef.current.onDone?.(text),
+      onBusy: (busy) => propsRef.current.onBusy(busy),
       onPhase(next) {
-        if (next === 'idle') pointer.current = null;
+        if (next === 'listening') setElapsed(0);
         setPhase(next);
       },
       onNotice(issue) {
@@ -200,64 +240,78 @@ function VoiceControls(props: CaptureProps) {
     void turn.current.start();
   }
 
-  function press(event: PointerEvent<HTMLButtonElement>) {
-    if (!event.isPrimary || event.button !== 0 || pointer.current !== null) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    toggle(event.pointerId);
+  function discard() {
+    turn.current?.cancel();
+    setNotice(null);
+    setElapsed(0);
   }
 
-  function release(event: PointerEvent<HTMLButtonElement>) {
-    if (event.pointerId === pointer.current) void turn.current?.stop();
-  }
-
-  const active = phase !== 'idle';
+  const opening = phase === 'opening';
+  const listening = phase === 'listening';
   const stopping = phase === 'stopping';
-  const caption = {
-    idle: `Hold and release · ${maxTurnLabel}`,
-    opening: 'Opening microphone…',
-    listening: 'Microphone open',
-    stopping: 'Finishing dictation…',
-  }[phase];
+  const active = phase !== 'idle';
+
+  const label = opening
+    ? 'Opening microphone…'
+    : listening
+      ? 'Stop & transcribe'
+      : stopping
+        ? 'Transcribing…'
+        : 'Dictate work order';
+
+  const caption = opening
+    ? 'Allow microphone access if prompted'
+    : listening
+      ? `${formatClock(elapsed)} / ${maxClock} · Speak in EN or FR`
+      : stopping
+        ? 'Preparing your work order…'
+        : `Click to start · ${maxTurnLabel}`;
 
   return (
     <div className={props.paired ? styles.paired : styles.controls}>
       <Button
         type="button"
-        variant={active ? 'primary' : 'secondary'}
-        className={styles.microphone}
-        disabled={stopping || props.blocked}
-        onPointerDown={press}
-        onPointerUp={release}
-        onPointerCancel={release}
-        onLostPointerCapture={release}
-        onContextMenu={(event) => event.preventDefault()}
-        onClick={(event) => {
-          if (event.detail === 0) toggle();
-        }}
+        variant={listening ? 'primary' : 'secondary'}
+        className={listening ? `${styles.microphone} ${styles.recording}` : styles.microphone}
+        disabled={opening || stopping || props.blocked}
+        aria-pressed={listening}
+        aria-busy={opening || stopping || undefined}
+        onClick={toggle}
       >
-        {active ? <Square aria-hidden size={24} /> : <Mic aria-hidden size={28} />}
-        <span>
-          {active ? 'Stop dictation' : 'Dictate work order'}
+        {opening || stopping ? (
+          <Loader2 aria-hidden size={22} className="animate-spin" />
+        ) : listening ? (
+          <Square aria-hidden size={20} fill="currentColor" />
+        ) : (
+          <Mic aria-hidden size={24} />
+        )}
+        <span className={styles.copy}>
+          <span className={styles.titleRow}>
+            {listening && <span className={styles.recDot} aria-hidden />}
+            {label}
+          </span>
           <span aria-hidden className={styles.caption}>
-            {props.paired && !active ? `Hold · ${maxTurnLabel}` : caption}
+            {caption}
           </span>
         </span>
         <span ref={level} aria-hidden className={styles.level} />
       </Button>
       <span className="sr-only" role="status">
-        {caption}
+        {label} — {caption}
       </span>
       <div className={styles.options}>
-        <Button
-          type="button"
-          variant="plain"
-          disabled={stopping || props.blocked}
-          onClick={() => toggle()}
-        >
-          {active ? <Square aria-hidden size={16} /> : <Play aria-hidden size={16} />}
-          {active ? 'Stop' : 'Start without holding'}
-        </Button>
-        {!active && <p className={styles.hint}>Need the camera? Use Call companion.</p>}
+        {active && !stopping ? (
+          <Button type="button" variant="plain" className={styles.cancelBtn} onClick={discard}>
+            <X aria-hidden size={15} />
+            Cancel
+          </Button>
+        ) : (
+          <p className={styles.hint}>
+            {stopping
+              ? 'Converting speech into a structured note…'
+              : 'Need the camera? Use Call companion.'}
+          </p>
+        )}
       </div>
       {notice && (notice !== 'camera' || active) && (
         <p role="alert" className={styles.notice}>

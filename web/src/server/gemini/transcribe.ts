@@ -134,7 +134,9 @@ export async function transcribe(ctx: ApiContext) {
   });
   await recordUsageSafe(ctx, usage);
   if (result.status !== 'completed') throw unavailable;
-  const text = inputSchema.shape.text.safeParse(result.output_text);
+  const raw = typeof result.output_text === 'string' ? result.output_text.trim() : '';
+  if (!raw) return { text: '', usage, source: 'voice' };
+  const text = inputSchema.shape.text.safeParse(raw);
   if (!text.success) throw invalid();
   return { text: text.data, usage, source: 'voice' };
 }

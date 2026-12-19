@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronLeft, PenLine, ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Loader2, PenLine, RotateCcw } from 'lucide-react';
 import { useWorkbench } from '@/client/session';
 import type { Extraction, IngestInput } from '@/contracts/http';
 import { emptyFacts, type Facts } from '@/contracts/events';
@@ -85,37 +85,50 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
     request.current++;
     setReading(false);
   }
-  function manual() {
+  function manual(overrideText?: string, overrideKind?: IngestInput['inputKind']) {
+    const noteText = overrideText ?? text;
+    const noteKind = overrideKind ?? kind;
     setNotice(null);
     setDraft(
       makeDraft({
         ...emptyFacts(),
         intent:
-          kind === 'preset' && text === examples.at(-1) ? 'report' : check ? 'check' : 'unknown',
+          noteKind === 'preset' && noteText === examples.at(-1)
+            ? 'report'
+            : check
+              ? 'check'
+              : 'unknown',
       }),
     );
   }
-  function review(remote?: Extraction) {
-    const suggestion = suggestedReading(text, remote);
+  function review(remote?: Extraction, overrideText?: string) {
+    const suggestion = suggestedReading(overrideText ?? text, remote);
     if (!suggestion) return false;
     setNotice(suggestion.notice);
     setDraft(makeDraft(suggestion.facts));
     return true;
   }
-  async function read() {
+  async function read(overrideText?: string, overrideKind?: IngestInput['inputKind']) {
+    const noteText = overrideText ?? text;
+    const noteKind = overrideKind ?? kind;
     setError(null);
     if (!capabilities.extract) {
-      if (!review()) manual();
+      if (!review(undefined, noteText)) manual(noteText, noteKind);
       return;
     }
     const id = ++request.current;
     setReading(true);
     try {
-      const result = await extract({ jobId: job.id, inputKind: kind, text, stage: 'extract' });
-      if (id === request.current) review(result);
+      const result = await extract({
+        jobId: job.id,
+        inputKind: noteKind,
+        text: noteText,
+        stage: 'extract',
+      });
+      if (id === request.current) review(result, noteText);
     } catch {
-      if (id === request.current && !review())
-        setError('Remote reading unavailable. Enter the details manually or try again.');
+      if (id === request.current && !review(undefined, noteText))
+        setError('Could not extract facts automatically. Enter the details manually or try again.');
     } finally {
       if (id === request.current) setReading(false);
     }
@@ -146,10 +159,32 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
     if (next !== 'voice') setIncomplete(false);
     setError(null);
   }
+  function clearNote() {
+    cancel();
+    setText('');
+    setKind('text');
+    setDraft(null);
+    setError(null);
+    setNotice(null);
+    setIncomplete(false);
+    onDirty(false);
+  }
+  function handleDictationDone(finalText: string) {
+    const clean = finalText.trim();
+    if (!clean) return;
+    setText(clean);
+    setKind('voice');
+    setDraft(null);
+    setError(null);
+    setNotice(null);
+    onDirty(true);
+    setOpen(true);
+    void read(clean, 'voice');
+  }
   const valid = text.trim().length > 0 && text.length <= 2000;
   const action = text
     ? kind === 'voice'
-      ? 'Review my dictation'
+      ? 'Review & confirm dictation'
       : 'Resume my note'
     : another
       ? 'New work order'
@@ -159,12 +194,13 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
       blocked={calling}
       paired={!another}
       jobId={job.id}
-      voice={capabilities.voice}
+      voice={!capabilities.transcribe && capabilities.voice}
       transcribe={capabilities.transcribe}
       openCapture={async (options) => {
         const { openCapture } = await import('@/client/live-audio');
         return openCapture({
           ...options,
+          silent: true,
           onUsage: recordUsage,
           onError(message) {
             if (!options.signal.aborted && /incomplete dictation/i.test(message))
@@ -175,6 +211,7 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
       }}
       onBusy={onBusy}
       onText={(transcript) => edit(transcript, 'voice')}
+      onDone={handleDictationDone}
     />
   );
   const warning = incomplete && (
@@ -182,15 +219,27 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
       Incomplete dictation. Check the end of your note.
     </p>
   );
+  const hasSavedDraft = Boolean(text.trim()) && !capturing && !open;
   return (
     <div className={showVoice ? styles.reportChoices : styles.report}>
       {showVoice && microphone}
       {!open && warning}
-      {kind === 'voice' && text && !open && (
-        <p className="max-h-28 overflow-y-auto border-l-2 border-copper pl-3 font-serif">{text}</p>
+      {hasSavedDraft && (
+        <div className={styles.draftBanner}>
+          <div className="min-w-0 flex-1">
+            <span className="bs-label text-copper">
+              {kind === 'voice' ? 'Dictated note ready' : 'Draft note'}
+            </span>
+            <p className="mt-1 max-h-24 overflow-y-auto font-serif text-sm">{text}</p>
+          </div>
+          <Button type="button" variant="plain" className={styles.clearDraft} onClick={clearNote}>
+            <RotateCcw size={15} aria-hidden />
+            Discard
+          </Button>
+        </div>
       )}
       <Dialog
-        title={draft ? 'Check work order' : action}
+        title={draft ? 'Check work order' : reading ? 'Reading your dictation…' : action}
         description={`${job.clientName} · ${assetTypeLabel(job.asset.type)} ${job.asset.brand}`}
         open={open}
         locked={saving}
@@ -200,12 +249,12 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
         }}
         trigger={
           <Button
-            variant="secondary"
+            variant={hasSavedDraft ? 'primary' : 'secondary'}
             className={styles.write}
             disabled={!ready || capturing || calling}
           >
             <PenLine size={20} aria-hidden />
-            {showVoice ? 'Try without microphone' : action}
+            {showVoice ? 'Type work order' : action}
           </Button>
         }
       >
@@ -277,15 +326,18 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
               </p>
             )}
             {reading ? (
-              <div className="flex items-center justify-between">
-                <p role="status">Reading work order…</p>
+              <div className="flex items-center justify-between rounded border border-line bg-carbon px-3 py-2.5">
+                <p role="status" className="inline-flex items-center gap-2 font-medium">
+                  <Loader2 size={17} aria-hidden className="animate-spin text-copper" />
+                  Extracting facts from your note…
+                </p>
                 <Button variant="secondary" onClick={cancel}>
                   Cancel
                 </Button>
               </div>
             ) : (
               <>
-                <Button disabled={!valid || capturing} onClick={read}>
+                <Button disabled={!valid || capturing} onClick={() => void read()}>
                   {error
                     ? 'Try again'
                     : capabilities.extract
@@ -302,6 +354,12 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
                     }}
                   >
                     Enter details manually
+                  </Button>
+                )}
+                {valid && !capturing && (
+                  <Button variant="plain" onClick={clearNote}>
+                    <RotateCcw size={15} aria-hidden />
+                    Clear &amp; start over
                   </Button>
                 )}
               </>

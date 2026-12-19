@@ -17,6 +17,7 @@ type CaptureOptions = {
   camera: boolean;
   voice?: boolean;
   transcribe?: boolean;
+  silent?: boolean;
   signal?: AbortSignal;
   onText: (text: string) => void;
   onLevel: (level: number) => void;
@@ -130,11 +131,17 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
       transcript += transcription.text;
       options.onText(transcript.trim());
     }
-    if (content?.interrupted) player.clear();
-    else player.play(message);
+    if (!options.silent) {
+      if (content?.interrupted) player.clear();
+      else player.play(message);
+    }
     // The model turn and input transcription finish independently, in either order.
     if (content?.turnComplete && input.signal.aborted) turnFinished = true;
-    if (turnFinished && inputFinished) complete(true);
+    if (options.silent && inputFinished && input.signal.aborted && transcript.trim()) {
+      complete(true);
+    } else if (turnFinished && inputFinished) {
+      complete(true);
+    }
     if (message.goAway) lost();
   }
 
@@ -184,7 +191,8 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
       fail();
     } finally {
       frames.length = 0;
-      if (!signal.aborted && player.remaining()) setTimeout(cancel, player.remaining() + 50);
+      if (!options.silent && !signal.aborted && player.remaining())
+        setTimeout(cancel, player.remaining() + 50);
       else cancel();
     }
   }

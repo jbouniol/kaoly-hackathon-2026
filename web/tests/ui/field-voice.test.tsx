@@ -15,6 +15,7 @@ function setup() {
     openCapture: vi.fn<Options['openCapture']>().mockResolvedValue({ stop }),
     onBusy: vi.fn(),
     onText: vi.fn(),
+    onDone: vi.fn(),
     onPhase: vi.fn(),
     onLevel: vi.fn(),
     onNotice: vi.fn(),
@@ -27,9 +28,9 @@ describe('Field dictation', () => {
     const { options } = setup();
     const markup = renderToStaticMarkup(<Capture {...options} />);
     expect(markup).toContain('Dictate work order');
+    expect(markup).toContain('Click to start');
     expect(markup).toContain('2 min max');
     expect(markup).toContain('Need the camera? Use Call companion.');
-    expect(markup).toContain('Start without holding');
     expect(markup).not.toContain('With camera');
     const audio = renderToStaticMarkup(<Capture {...options} voice={false} />);
     expect(audio).toContain('Dictate work order');
@@ -59,6 +60,7 @@ describe('Field dictation', () => {
     expect(options.onLevel.mock.calls.flat().filter(Boolean)).toEqual([0.25]);
     expect(options.onLevel).toHaveBeenLastCalledWith(0);
     expect(options.onBusy.mock.calls).toEqual([[true], [false]]);
+    expect(options.onDone).toHaveBeenCalledWith('The board was not installed.');
     expect(input.signal.aborted).toBe(false);
   });
 
@@ -113,6 +115,7 @@ describe('Field dictation', () => {
       await vi.advanceTimersByTimeAsync(1000);
       expect(stop).toHaveBeenCalledOnce();
       expect(options.onNotice).toHaveBeenCalledWith('silence');
+      expect(options.onDone).not.toHaveBeenCalled();
       expect(options.onBusy).toHaveBeenLastCalledWith(false);
     } finally {
       vi.useRealTimers();
