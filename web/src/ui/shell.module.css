@@ -179,31 +179,6 @@ a.statusLink:hover {
   line-height: 1;
 }
 
-.themeSun {
-  display: none;
-}
-
-.themeMoon {
-  display: block;
-}
-
-:global(:root[data-theme='dark']) .themeSun {
-  display: block;
-}
-
-:global(:root[data-theme='dark']) .themeMoon {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light'])) .themeSun {
-    display: block;
-  }
-  :global(:root:not([data-theme='light'])) .themeMoon {
-    display: none;
-  }
-}
-
 .desktopOnly {
   display: inline-flex;
 }

@@ -77,7 +77,7 @@ export const POKE_QUIPS: { mood: BuddyMood; text: string }[] = [
   },
   {
     mood: 'happy',
-    text: 'Try switching to dark mode with the moon icon — the waterfall chart glows nicely.',
+    text: 'Hover any step in the tour or open History to replay every call and text exchange.',
   },
   {
     mood: 'celebrate',

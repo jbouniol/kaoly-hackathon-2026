@@ -6,7 +6,7 @@
 @import '@fontsource/source-serif-4/latin-400.css';
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --desk: #f0ebe0;
   --paper: #faf7ef;
   --carbon: #e7f0f2;
@@ -23,45 +23,6 @@
   --skeleton: color-mix(in srgb, var(--ink) 10%, var(--carbon));
   --serif: 'Source Serif 4', Georgia, serif;
   --sans: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
-}
-:root[data-theme='light'] {
-  color-scheme: light;
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --desk: #09161d;
-  --paper: #10242f;
-  --carbon: #16303d;
-  --elevated: #193746;
-  --ink: #f3ede2;
-  --muted: #afc0c9;
-  --copper: #eca16c;
-  --success: #8cd9bc;
-  --danger: #ff9994;
-  --line: color-mix(in srgb, var(--ink) 15%, transparent);
-  --overlay: rgb(4 12 18 / 0.72);
-  --primary-bg: #d9cfbe;
-  --primary-fg: #0c1f29;
-  --skeleton: color-mix(in srgb, var(--ink) 10%, var(--carbon));
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-    --desk: #09161d;
-    --paper: #10242f;
-    --carbon: #16303d;
-    --elevated: #193746;
-    --ink: #f3ede2;
-    --muted: #afc0c9;
-    --copper: #eca16c;
-    --success: #8cd9bc;
-    --danger: #ff9994;
-    --line: color-mix(in srgb, var(--ink) 15%, transparent);
-    --overlay: rgb(4 12 18 / 0.72);
-    --primary-bg: #d9cfbe;
-    --primary-fg: #0c1f29;
-    --skeleton: color-mix(in srgb, var(--ink) 10%, var(--carbon));
-  }
 }
 @theme inline {
   --font-sans: var(--sans);
@@ -322,9 +283,7 @@
   margin: 14mm;
 }
 @media print {
-  :root,
-  :root[data-theme='dark'],
-  :root[data-theme='light'] {
+  :root {
     color-scheme: light;
     --desk: #ffffff;
     --paper: #ffffff;

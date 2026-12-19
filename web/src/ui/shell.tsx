@@ -11,11 +11,9 @@ import {
   History,
   Link2,
   MonitorSmartphone,
-  Moon,
   RotateCcw,
   Search,
   Server,
-  Sun,
 } from 'lucide-react';
 import { useConversations } from '@/client/conversations';
 import { useWorkbench } from '@/client/session';
@@ -47,20 +45,6 @@ function formatCountdown(seconds: number): string {
 
 function sanitizeCode(raw: string): string {
   return raw.replace(/\D/g, '').slice(0, 8);
-}
-
-function toggleTheme() {
-  const root = document.documentElement;
-  const isDark =
-    root.dataset.theme === 'dark' ||
-    (!root.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  const next = isDark ? 'light' : 'dark';
-  root.dataset.theme = next;
-  try {
-    localStorage.setItem('brevane:theme', next);
-  } catch {
-    // Ignore storage failures in private browsing modes.
-  }
 }
 
 function Pairing({ initialCode = '', onDone }: { initialCode?: string; onDone?: () => void }) {
@@ -373,16 +357,6 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
             >
               <Search size={18} aria-hidden />
             </Button>
-            <Button
-              type="button"
-              variant="plain"
-              className={styles.iconBtn}
-              aria-label="Switch color theme"
-              onClick={toggleTheme}
-            >
-              <Sun size={18} aria-hidden className={styles.themeSun} />
-              <Moon size={18} aria-hidden className={styles.themeMoon} />
-            </Button>
             <div className={styles.mobile}>
               <Dialog
                 title="Switch view"
@@ -516,17 +490,6 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
                 )}
               </Dialog>
             )}
-
-            <Button
-              type="button"
-              variant="plain"
-              className={`${styles.iconBtn} ${styles.desktopOnly}`}
-              aria-label="Switch color theme"
-              onClick={toggleTheme}
-            >
-              <Sun size={18} aria-hidden className={styles.themeSun} />
-              <Moon size={18} aria-hidden className={styles.themeMoon} />
-            </Button>
           </div>
         </div>
         {notice && (
