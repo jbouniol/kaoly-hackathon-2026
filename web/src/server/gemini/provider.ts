@@ -60,9 +60,18 @@ export async function attempt<T>(
     // Match only known option names. The diagnostic itself may echo user input.
     const option =
       status === 400 && error instanceof Error
-        ? ['thinking_level', 'max_output_tokens', 'response_format', 'schema', 'model'].find(
-            (key) => error.message.includes(key),
-          )
+        ? [
+            'thinking',
+            'minimal',
+            'max_output_tokens',
+            'response_format',
+            'schema',
+            'v1beta',
+            'api version',
+            'billing',
+            'region',
+            'model',
+          ].find((key) => error.message.toLowerCase().includes(key))
         : undefined;
     console.warn('simply.provider.failure', {
       operation,

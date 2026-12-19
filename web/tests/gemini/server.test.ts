@@ -210,7 +210,7 @@ describe('Draft evidence', () => {
       body: {
         store: false,
         model: 'gemini-4-hydrogen',
-        generation_config: { thinking_level: 'minimal', max_output_tokens: 2048 },
+        generation_config: { max_output_tokens: 2048 },
         response_format: {
           type: 'text',
           mime_type: 'application/json',
@@ -218,7 +218,7 @@ describe('Draft evidence', () => {
         },
       },
     });
-    expect(JSON.stringify(wire)).not.toMatch(/maxItems|maxLength|exclusiveMinimum/);
+    expect(JSON.stringify(wire)).not.toMatch(/maxItems|maxLength|exclusiveMinimum|thinking_level/);
     expect(JSON.stringify(wire)).not.toContain(job.clientName);
     expect(JSON.stringify(wire)).not.toContain(job.techName);
     expect(result.facts).toMatchObject({ minutes: 61, chargeGrams: null, parts: [] });
@@ -245,6 +245,16 @@ describe('Draft evidence', () => {
     const result = await extract('Vérifier la carte', job);
     expect(result.facts).toEqual(emptyFacts());
     expect(result.usage?.outputTokens).toBe(0);
+  });
+
+  it('uses minimal reasoning only for the explicit Helium profile', async () => {
+    vi.stubEnv('GEMINI_EXTRACT_MODEL', 'gemini-helium');
+    completion(JSON.stringify(emptyFacts()));
+    await extract('Vérifier la carte', job);
+    expect(wire[0].body).toMatchObject({
+      model: 'gemini-helium',
+      generation_config: { thinking_level: 'minimal', max_output_tokens: 2048 },
+    });
   });
 
   it('logs only the option name when the provider rejects a schema', async () => {

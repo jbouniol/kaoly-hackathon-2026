@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { emptyFacts, factsSchema, type Facts } from '@/contracts/events';
 import { inputSchema, type Extraction } from '@/contracts/http';
 import type { Job } from '@/contracts/snapshot';
-import { enabledModels } from './capabilities';
+import { enabledModels, profiles } from './capabilities';
 import { attempt, client, extractionTimeoutMs, requestOptions, serverUsage } from './provider';
 
 // The remote decoder accepts a subset of JSON Schema. Keep the full validation
@@ -127,7 +127,10 @@ export async function extract(
         system_instruction: instructions,
         store: false,
         automatic_continuation: false,
-        generation_config: { max_output_tokens: 2048, thinking_level: 'minimal' },
+        generation_config: {
+          max_output_tokens: 2048,
+          ...(model === profiles.helium ? { thinking_level: 'minimal' as const } : {}),
+        },
         response_format: { type: 'text', mime_type: 'application/json', schema },
       },
       { ...requestOptions, timeout_ms: extractionTimeoutMs },
