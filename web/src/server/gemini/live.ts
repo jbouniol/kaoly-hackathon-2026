@@ -110,7 +110,7 @@ export async function liveToken(ctx: ApiContext) {
           config: {
             responseModalities: [Modality.AUDIO],
             temperature: 0.2,
-            maxOutputTokens: call ? 1024 : 384,
+            maxOutputTokens: call ? 2048 : 384,
             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: liveVoice } } },
             inputAudioTranscription: {},
             ...(call && {
@@ -126,8 +126,8 @@ export async function liveToken(ctx: ApiContext) {
                     disabled: false,
                     startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
                     endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
-                    prefixPaddingMs: 250,
-                    silenceDurationMs: 700,
+                    prefixPaddingMs: 400,
+                    silenceDurationMs: 900,
                   },
                 }
               : { automaticActivityDetection: { disabled: true } },

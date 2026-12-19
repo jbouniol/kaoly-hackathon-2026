@@ -190,8 +190,8 @@ it('greets only after setup, then keeps the same full-duplex session across turn
   expect(gainNodes[1]?.gain.value).toBe(0);
   play();
   expect(createBuffer).toHaveBeenCalledWith(1, 2400, 24_000);
-  expect(start.mock.calls[0][0]).toBeCloseTo(0.1, 5);
-  expect(start.mock.calls[1][0]).toBeCloseTo(0.2, 5);
+  expect(start.mock.calls[0][0]).toBeCloseTo(0.18, 5);
+  expect(start.mock.calls[1][0]).toBeCloseTo(0.28, 5);
   expect(events.onPhase).toHaveBeenCalledWith('speaking');
   speak();
   expect(events.onLevel).toHaveBeenCalledWith(0.01);
@@ -272,15 +272,18 @@ it('never drops playback on a local mic spike, soft-ducks on sustained loud spee
   vi.useFakeTimers();
   await open();
   play();
-  // Hair-trigger 0.035 RMS noise burst must never stop playback or discard subsequent audio.
+  // Hair-trigger 0.035 RMS noise burst must never stop playback, duck, or leak echo to server VAD.
   for (let i = 0; i < 6; i++) speak(0.035);
   expect(stop).not.toHaveBeenCalled();
+  const gatedBytes = atob(send.mock.calls.at(-1)![0].audio!.data!);
+  expect(gatedBytes).toBe('\0'.repeat(640));
   // Inside the 400 ms grace period, even loud speech does not duck yet.
   for (let i = 0; i < 15; i++) speak(0.4);
   expect(gainNodes[0].gain.linearRampToValueAtTime).not.toHaveBeenCalled();
-  // Past the 400 ms grace period, >= 260 ms (13 frames of 20 ms) of loud speech soft-ducks to 0.15.
+  // Past the grace period, >= 260 ms (13 frames of 20 ms) of loud speech forwards real PCM and soft-ducks to 0.15.
   vi.advanceTimersByTime(450);
   for (let i = 0; i < 13; i++) speak(0.4);
+  expect(atob(send.mock.calls.at(-1)![0].audio!.data!)).not.toBe('\0'.repeat(640));
   expect(stop).not.toHaveBeenCalled();
   expect(gainNodes[0].gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(
     0.15,

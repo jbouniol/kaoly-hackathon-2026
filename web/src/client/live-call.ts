@@ -27,6 +27,10 @@ const DUCK_GRACE_MS = 400;
 const DUCK_HOLD_MS = 260;
 const DUCK_RESTORE_MS = 650;
 const DUCK_LEVEL = 0.15;
+const BARGE_GRACE_MS = 250;
+const BARGE_MIN_LEVEL = 0.08;
+const BARGE_HOLD_MS = 140;
+const BARGE_HANG_MS = 800;
 const DISCARD_TIMEOUT_MS = 1500;
 const KEEPALIVE_MS = 90_000;
 const SILENT_FRAME_BYTES = 640; // 20 ms mono PCM16LE at 16 kHz
@@ -49,35 +53,53 @@ function detectLiveLocale(text: string): CallLocale | null {
   return null;
 }
 
-// Local level monitoring only applies temporary soft ducking.
-// Server neural VAD (content.interrupted) or explicit Interrupt alone cancels a turn.
+// Local level monitoring applies temporary soft ducking AND shields the server
+// from speaker echo / venue noise during playback so it never cuts off mid-sentence.
+// Only sustained speech above the adaptive noise floor is forwarded while speaking;
+// server neural VAD (content.interrupted) or explicit Interrupt alone cancels a turn.
 function duckDetector() {
   let noise = 0.012;
   let voicedMs = 0;
+  let bargeMs = 0;
+  let bargeOpenUntil = 0;
   let playbackStartedAt: number | null = null;
   return {
-    shouldDuck(level: number, bytes: number, playing: boolean): boolean {
+    monitor(level: number, bytes: number, playing: boolean): { duck: boolean; forward: boolean } {
       const now = Date.now();
       if (!playing) {
         playbackStartedAt = null;
         voicedMs = 0;
+        bargeMs = 0;
+        bargeOpenUntil = 0;
         noise += 0.05 * (Math.min(level, 0.06) - noise);
-        return false;
+        return { duck: false, forward: true };
       }
       if (playbackStartedAt === null) playbackStartedAt = now;
+      const frameMs = (bytes * 1000) / (RATE * 2);
+      const bargeLoud =
+        now - playbackStartedAt >= BARGE_GRACE_MS && level > Math.max(BARGE_MIN_LEVEL, noise * 4.5);
+      if (bargeLoud) {
+        bargeMs += frameMs;
+        if (bargeMs >= BARGE_HOLD_MS) bargeOpenUntil = now + BARGE_HANG_MS;
+      } else {
+        bargeMs = 0;
+      }
+      const forward = now < bargeOpenUntil;
       const loud = level > Math.max(0.14, noise * 6);
       if (!loud) {
         noise += 0.05 * (Math.min(level, 0.06) - noise);
         voicedMs = 0;
-        return false;
+        return { duck: false, forward };
       }
-      if (now - playbackStartedAt < DUCK_GRACE_MS) return false;
-      voicedMs += (bytes * 1000) / (RATE * 2);
-      return voicedMs >= DUCK_HOLD_MS;
+      if (now - playbackStartedAt < DUCK_GRACE_MS) return { duck: false, forward };
+      voicedMs += frameMs;
+      return { duck: voicedMs >= DUCK_HOLD_MS, forward };
     },
     reset() {
       playbackStartedAt = null;
       voicedMs = 0;
+      bargeMs = 0;
+      bargeOpenUntil = 0;
     },
   };
 }
@@ -348,7 +370,8 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
     mic.start(({ pcm, level }) => {
       if (signal.aborted || muted) return;
       options.onLevel(level);
-      if (ducker.shouldDuck(level, pcm.byteLength, player.active())) {
+      const { duck, forward } = ducker.monitor(level, pcm.byteLength, player.active());
+      if (duck) {
         if (!ducked) {
           ducked = true;
           player.duck(DUCK_LEVEL);
@@ -360,7 +383,7 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
         }, DUCK_RESTORE_MS);
       }
       try {
-        connected.audio(pcm);
+        connected.audio(forward ? pcm : new ArrayBuffer(pcm.byteLength));
       } catch {
         connectionLost();
       }

@@ -3,7 +3,7 @@ import type { Meta, Usage } from '../contracts/http';
 import { startCamera } from './camera';
 
 export const RATE = 16_000;
-const JITTER_BUFFER_S = 0.1;
+const JITTER_BUFFER_S = 0.18;
 type Frame = { pcm: ArrayBuffer; level: number };
 type Compression = {
   rawChars: number;
