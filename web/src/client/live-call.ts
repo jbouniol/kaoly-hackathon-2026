@@ -21,7 +21,7 @@ import {
 } from './media';
 
 const greeting =
-  'Start in English with one crisp sentence stating the single most important check on this work order and the best first step. Whenever the technician speaks French, switch immediately to natural French; whenever they speak English, switch immediately back to English. Never use any third language.';
+  'Give one crisp opening sentence in English stating the single most important check on this work order and wait silently for the technician. Do not repeat yourself. Switch immediately to French whenever the technician speaks French, and back to English whenever they speak English. Never use any third language.';
 
 const DUCK_GRACE_MS = 400;
 const DUCK_HOLD_MS = 260;
@@ -96,6 +96,8 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const partial = { user: '', guide: '' };
+  let lastGuideFinal = '';
+  let userSpokeSinceGuide = true;
   const ducker = duckDetector();
   let context: AudioContext | undefined;
   let player: ReturnType<typeof playback>;
@@ -156,6 +158,15 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
     partial[speaker] = final ? '' : value;
     const trimmed = value.trim();
     if (trimmed) {
+      if (speaker === 'user') {
+        userSpokeSinceGuide = true;
+      } else if (final && trimmed === lastGuideFinal && !userSpokeSinceGuide) {
+        return;
+      }
+      if (speaker === 'guide' && final) {
+        lastGuideFinal = trimmed;
+        userSpokeSinceGuide = false;
+      }
       options.onLine(speaker, trimmed, final);
       syncLocale(trimmed);
     }

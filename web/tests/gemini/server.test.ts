@@ -411,7 +411,7 @@ describe('Ephemeral voice access', () => {
         },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
-        proactivity: { proactiveAudio: true, proactiveVideo: true },
+        proactivity: { proactiveAudio: true },
         contextWindowCompression: { slidingWindow: {} },
         realtimeInputConfig: {
           activityHandling: 'START_OF_ACTIVITY_INTERRUPTS',
