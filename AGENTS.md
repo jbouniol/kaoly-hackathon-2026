@@ -22,14 +22,15 @@ Visual architecture: [orchestration.svg](docs/assets/orchestration.svg) · [orch
 
 We structured development as a **Forward-Deployed Engineering** workflow using a single **Coordinator** and **strictly disjoint parallel tracks** (`Owned_i ∩ Owned_j = ∅`) so concurrent agents never edit the same file:
 
-1. **Phase 0 — Frozen Shared Contracts (Coordinator only):**
-   - Lock TypeScript schemas and shared helpers before any parallel writes: `web/src/contracts/{call,http,workbench,events,snapshot,policy}.ts`, `web/src/rules/compress.ts`, `web/src/rules/pricing.ts`, and additive SQL migrations under `supabase/migrations/`.
+1. **Phase 0 — Parallel Discovery & Frozen Shared Contracts:**
+   - Launch 4 read-only `research` scouts in parallel (*Product & CEO ROI*, *UI/UX design system*, *Perf, security & RLS*, *Architecture & DRY*) to map constraints before writing code.
+   - Lock TypeScript schemas and shared helpers (Coordinator only) before any parallel writes: `web/src/contracts/{call,http,workbench,events,snapshot,policy}.ts`, `web/src/rules/compress.ts`, `web/src/rules/pricing.ts`, and additive SQL migrations under `supabase/migrations/`.
    - Publish exact prop signatures for every shared UI primitive imported across tracks.
 2. **Phase 1 — Parallel Build Tracks (disjoint file scopes):**
    - **Track 1 · Backend, Gemini & Compression:** API routes (`/api/chat`, `/api/summarize`, `/api/ingest`, `/api/transcribe`, `/api/live/*`), session-scoped quotas, lock-free reads, token compression wiring, and usage telemetry.
    - **Track 2 · Design System & Shell:** Light editorial theme tokens, vector favicon (`web/src/app/icon.svg`), Radix primitives (`SearchPicker`, `Select`, `Slider`, `Switch`, `Disclosure`), zero-dependency QR encoder (`qr.tsx`), `FlowStepper`, `AiLogDrawer` (`History & activity`), `ProfileMenu`, `SummaryEmailModal`, and `Shell`.
    - **Track 3 · Field, Voice & Camera:** `gemini-4-live` full-duplex reliability fixes, pre-`await` camera acquisition, `16×12` luminance frame-diff compression, live EN/FR switching (`setLocale`), instant text chat with driving safety banner, `120 s` silent click-to-toggle dictation with auto-review, and work-order UI.
-   - **Track 4 · Operations:** 4-queue virtualization/memoization, `QueueBreakdownBar`, `Paper vs Simply` timeline, deep links (`?case=`, `?thresholds=1`), gas-less unit guard, and 3-decision `Threshold replay`.
+   - **Track 4 · Operations:** 4-queue memoization, `QueueBreakdownBar`, `Paper vs Simply` timeline, deep links (`?case=`, `?thresholds=1`), gas-less unit guard, and 3-decision `Threshold replay`.
    - **Track 5 · Management & Guided Tour:** 6 editorial SVG charts, printable 2-page Court Brief (`@media print`), ROI/payback formulas, and the **Brévi** interactive tour companion + floating progress bubble.
    - **Track 6 · Docs, Flowchart & Pipeline:** `pipeline/reconcile.py` parity fix, `README.md`, and synchronized `orchestration.{mmd,svg,dot}` diagrams.
 3. **Phase 2 — Single-Owner Integration & Release Gate (Coordinator only):**
@@ -38,7 +39,7 @@ We structured development as a **Forward-Deployed Engineering** workflow using a
 4. **Phase 3 — Independent Audit & Live QA:**
    - **Read-only Janitor / Reviewer subagent:** Audits the full diff for runtime races, hydration mismatches, security/quota gaps, and stray files before pushing.
    - **Browser QA subagent:** Verifies the live Vercel URL on desktop (`1440×900`) in light editorial mode (0 console errors, 0 horizontal overflow, 0 native `<select>`).
-   - **Live API & WebSocket smoke test:** Verifies concurrent sessions, ephemeral token grants, `gemini-4-live` `setupComplete` + PCM audio output, `/api/chat`, `/api/ingest`, `/api/summarize`, and Postgres persistence.
+   - **Live API & WebSocket smoke test:** Verifies concurrent sessions, ephemeral token grants, `gemini-4-live` `setupComplete` + PCM audio output, `/api/transcribe` (FR/EN + silence), `/api/chat` (EN/FR switching + proactive clarification), `/api/ingest`, `/api/summarize`, and Postgres persistence.
 
 ---
 
@@ -59,8 +60,8 @@ We structured development as a **Forward-Deployed Engineering** workflow using a
 
 - **Storage & RLS:** Supabase Postgres (`simply_private` schema, **11/11 tables** with Row Level Security enabled, zero direct table grants to `anon`/`authenticated`/`service_role`). All reads and mutations flow through a single `SECURITY DEFINER` RPC (`public.simply_rpc`) with fixed `search_path = ''`.
 - **Quotas & polling:** Per-session hashed visitor quotas (`supabase/migrations/202612190002_quota.sql`) prevent shared venue Wi-Fi NAT from blocking concurrent users while enforcing global per-minute caps across `voice`, `transcribe`, `extract`, `chat`, and `summarize`. `read` polling is lock-free (`workspace()` caps returned `usage` to the latest `200` entries).
-- **Audio barge-in discipline:** Local microphone spikes never drop an active server turn (`discard = true`). A conservative soft-duck (`400 ms` onset grace, `>= 260 ms` sustained loud speech) temporarily lowers playback gain; only Gemini's neural VAD (`content.interrupted`) or an explicit user **Interrupt** click stops the turn (guarded by a `1500 ms` auto-clear timer).
-- **Telemetry & auditability:** Every AI run logs `operation`, `model`, `latencyMs`, `inputTokens`, `outputTokens`, `cachedTokens`, `rawChars`, `compressedChars`, `savedPct`, `compressionMethod`, estimated `costUsd`, `status`, and a 12-char SHA-256 `inputHash`. Telemetry write failures use `recordUsageSafe` so a logging hiccup never discards a succeeded model response.
+- **Audio barge-in discipline:** Local microphone spikes never set `discard = true` to drop an active server turn. A conservative soft-duck (`400 ms` onset grace, `>= 260 ms` sustained loud speech) temporarily lowers playback gain; only Gemini's neural VAD (`content.interrupted`) or an explicit user **Interrupt** click stops the turn (guarded by a `1500 ms` auto-clear timer).
+- **Telemetry & auditability:** Every AI run logs `operation`, `model`, `latencyMs`, `inputTokens`, `outputTokens`, `cachedTokens`, `rawChars`, `compressedChars`, `savedPct`, `compressionMethod`, estimated `costUsd`, `status`, and a 12-char SHA-256 `inputHash`. Telemetry write failures use `recordUsageSafe` so a logging hiccup never discards a succeeded model response. Saved conversation transcripts stay strictly in browser `sessionStorage` (cleared on **Reset workspace**) and are never written to Postgres or server logs.
 
 ---
 
