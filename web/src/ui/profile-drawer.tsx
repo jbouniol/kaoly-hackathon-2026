@@ -21,7 +21,7 @@ import type { Job } from '@/contracts/snapshot';
 import { Button } from './primitives/button';
 import styles from './profile-drawer.module.css';
 
-export type ProfileId = 'dylan' | 'yasmine' | 'julie' | 'marion';
+export type ProfileId = 'evan' | 'jonathan' | 'dylan' | 'yasmine';
 
 export type StaffProfile = {
   id: ProfileId;
@@ -32,7 +32,7 @@ export type StaffProfile = {
   scopeLabel: 'Field' | 'Operations' | 'Management';
   department: string;
   branch: string;
-  since: string;
+  since?: string;
   email: string;
   route: '/' | '/operations' | '/direction';
   routeLabel: string;
@@ -43,6 +43,44 @@ export type StaffProfile = {
 };
 
 export const STAFF_PROFILES: readonly StaffProfile[] = [
+  {
+    id: 'evan',
+    initials: 'EB',
+    firstName: 'Evan',
+    fullName: 'Evan Budd',
+    role: 'Chief executive officer',
+    scopeLabel: 'Management',
+    department: 'Executive leadership',
+    branch: 'Gennevilliers · Paris',
+    email: 'evan.budd@brevane-demo.invalid',
+    route: '/direction',
+    routeLabel: 'Open Management',
+    tone: 'ink',
+    permissions: [
+      'Full Paris & Lyon executive visibility',
+      'Autonomous spend up to €10,000 excl. VAT',
+      'Confirm SIRET links & export safeguard brief',
+    ],
+  },
+  {
+    id: 'jonathan',
+    initials: 'JB',
+    firstName: 'Jonathan',
+    fullName: 'Jonathan Bouniol',
+    role: 'Operations director',
+    scopeLabel: 'Operations',
+    department: 'Operations & Dispatch',
+    branch: 'Gennevilliers · Paris',
+    email: 'jonathan.bouniol@brevane-demo.invalid',
+    route: '/operations',
+    routeLabel: 'Open Operations',
+    tone: 'copper',
+    permissions: [
+      'Approve or hold field, billing, and warranty cases',
+      'Tune approval thresholds and replay policies',
+      'Export timestamped review logs',
+    ],
+  },
   {
     id: 'dylan',
     initials: 'DD',
@@ -87,53 +125,13 @@ export const STAFF_PROFILES: readonly StaffProfile[] = [
       'No direct write to Sage 100 or Sellsy',
     ],
   },
-  {
-    id: 'julie',
-    initials: 'JL',
-    firstName: 'Julie',
-    fullName: 'Julie Laine',
-    role: 'Operations director',
-    scopeLabel: 'Operations',
-    department: 'Operations & Dispatch',
-    branch: 'Gennevilliers · Paris',
-    since: 'Since January 2012',
-    email: 'julie.laine@brevane-demo.invalid',
-    route: '/operations',
-    routeLabel: 'Open Operations',
-    tone: 'copper',
-    permissions: [
-      'Approve or hold field, billing, and warranty cases',
-      'Tune approval thresholds and replay policies',
-      'Export timestamped review logs',
-    ],
-  },
-  {
-    id: 'marion',
-    initials: 'MK',
-    firstName: 'Marion',
-    fullName: 'Marion Kone',
-    role: 'Chief executive officer',
-    scopeLabel: 'Management',
-    department: 'Executive leadership',
-    branch: 'Gennevilliers · Paris',
-    since: 'Since September 2009',
-    email: 'marion.kone@brevane-demo.invalid',
-    route: '/direction',
-    routeLabel: 'Open Management',
-    tone: 'ink',
-    permissions: [
-      'Full Paris & Lyon executive visibility',
-      'Autonomous spend up to €10,000 excl. VAT',
-      'Confirm SIRET links & export safeguard brief',
-    ],
-  },
 ] as const;
 
 const STORAGE_KEY = 'brevane:profile';
 const CHANGE_EVENT = 'brevane:profile-change';
 
 function isProfileId(value: string | null): value is ProfileId {
-  return value === 'dylan' || value === 'yasmine' || value === 'julie' || value === 'marion';
+  return value === 'evan' || value === 'jonathan' || value === 'dylan' || value === 'yasmine';
 }
 
 function readStoredProfileId(): ProfileId | null {
@@ -175,8 +173,8 @@ function subscribeProfile(callback: () => void): () => void {
 const getServerProfile = (): ProfileId | null => null;
 
 function defaultForPath(path: string): ProfileId {
-  if (path === '/operations') return 'julie';
-  if (path === '/direction') return 'marion';
+  if (path === '/operations') return 'jonathan';
+  if (path === '/direction' || path === '/demo') return 'evan';
   return 'dylan';
 }
 
@@ -223,7 +221,7 @@ export function ProfileMenu(props: {
         { label: 'Chats saved', value: intFormat.format(conversations.length) },
       ];
     }
-    if (profile.id === 'julie') {
+    if (profile.id === 'jonathan') {
       const toReview = actions.filter(
         (item) => item.status === 'pending' || item.status === 'blocked',
       ).length;
@@ -311,13 +309,15 @@ export function ProfileMenu(props: {
                     {profile.branch} · {profile.department}
                   </dd>
                 </div>
-                <div className={styles.metaRow}>
-                  <dt>
-                    <Calendar size={15} aria-hidden />
-                    Tenure
-                  </dt>
-                  <dd>{profile.since}</dd>
-                </div>
+                {profile.since && (
+                  <div className={styles.metaRow}>
+                    <dt>
+                      <Calendar size={15} aria-hidden />
+                      Tenure
+                    </dt>
+                    <dd>{profile.since}</dd>
+                  </div>
+                )}
                 <div className={styles.metaRow}>
                   <dt>
                     <Mail size={15} aria-hidden />
