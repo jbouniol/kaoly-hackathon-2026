@@ -4,11 +4,9 @@ import { useState } from 'react';
 import {
   ArrowRight,
   ArrowUp,
-  ArrowUpRight,
   Check,
   CornerUpLeft,
   FileSearch,
-  Network,
   Sparkles,
   Timer,
 } from 'lucide-react';
@@ -16,7 +14,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useWorkbench } from '@/client/session';
 import { Button } from '@/ui/primitives/button';
-import { Dialog } from '@/ui/primitives/dialog';
 import { Buddy, type BuddyMood } from './buddy';
 import { startGuidedTour } from './floating-buddy';
 import {
@@ -118,7 +115,6 @@ export function Tour() {
   }
 
   const previous = job.priorReturns.find((visit) => visit.id === 'LY26-5540');
-  const otherJob = jobs.find((entry) => entry.id === 'PLAN-2026-0157');
   const current = !note ? '/' : decision ? '/direction' : '/operations';
   const hasCash = ['cash_open', 'cash_daily'].every((key) =>
     metrics.some((metric) => metric.key === key),
@@ -372,39 +368,6 @@ export function Tour() {
           The technician confirms the facts. After the rule checks, the team records its decision
           without changing the original schedule.
         </p>
-        <div className={styles.finishLinks}>
-          <Dialog
-            title="AI workflow architecture"
-            description="Build-time orchestration and runtime human-in-the-loop execution across Field, Operations, and Management."
-            trigger={
-              <Button type="button" variant="plain" className="px-0 underline underline-offset-4">
-                <Network size={18} aria-hidden />
-                View the workflow
-              </Button>
-            }
-          >
-            <div className={styles.workflowFrame}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/orchestration.svg"
-                alt="Brévane Simply AI agent orchestration and runtime workflow diagram"
-                className={styles.workflowImg}
-              />
-              <a href="/orchestration.svg" target="_blank" rel="noopener noreferrer">
-                Open full SVG in new tab <ArrowUpRight size={16} aria-hidden />
-              </a>
-            </div>
-          </Dialog>
-          <Link
-            href="/"
-            onNavigate={() => {
-              if (otherJob) selectJob(otherJob.id);
-            }}
-          >
-            {otherJob ? 'Try Yasmine’s work order' : 'Browse jobs'}{' '}
-            <ArrowRight size={18} aria-hidden />
-          </Link>
-        </div>
       </footer>
     </section>
   );

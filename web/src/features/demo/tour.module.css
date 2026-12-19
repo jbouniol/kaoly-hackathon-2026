@@ -343,7 +343,7 @@
 
 .finish {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   align-items: center;
   gap: 24px;
   margin-top: 32px;
@@ -357,43 +357,6 @@
 
 .finish p {
   color: var(--muted);
-}
-
-.finishLinks {
-  display: grid;
-  gap: 4px;
-  justify-items: start;
-}
-
-.finish a {
-  width: fit-content;
-  min-height: 44px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.workflowFrame {
-  display: grid;
-  gap: 12px;
-}
-.workflowFrame a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  justify-self: start;
-  white-space: nowrap;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.workflowImg {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: #ffffff;
 }
 
 .return {
