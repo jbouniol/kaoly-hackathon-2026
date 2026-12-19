@@ -4,7 +4,7 @@ import { emptyFacts, factsSchema, type Facts } from '@/contracts/events';
 import { inputSchema, type Extraction } from '@/contracts/http';
 import type { Job } from '@/contracts/snapshot';
 import { enabledModels } from './capabilities';
-import { attempt, client, requestOptions, serverUsage } from './provider';
+import { attempt, client, extractionTimeoutMs, requestOptions, serverUsage } from './provider';
 
 const schema = z.toJSONSchema(factsSchema);
 delete schema.$schema;
@@ -107,7 +107,7 @@ export async function extract(
   const manual = { facts: emptyFacts(), usage: null };
   if (!model || !note.success) return manual;
   const result = await attempt('extract', async () => {
-    const ai = await client('v1');
+    const ai = await client('v1', extractionTimeoutMs);
     return ai.interactions.create(
       {
         model,
@@ -119,10 +119,10 @@ export async function extract(
         system_instruction: instructions,
         store: false,
         automatic_continuation: false,
-        generation_config: { max_output_tokens: 2048 },
+        generation_config: { max_output_tokens: 2048, thinking_level: 'minimal' },
         response_format: { type: 'text', mime_type: 'application/json', schema },
       },
-      requestOptions,
+      { ...requestOptions, timeout_ms: extractionTimeoutMs },
     );
   });
   if (!result) return manual;

@@ -3,13 +3,15 @@ import type { GoogleGenAIInteraction } from '@google/genai';
 import type { Usage } from '@/contracts/http';
 import { recordOutcome } from '@/server/metrics';
 
-export async function client(apiVersion: 'v1' | 'v1beta') {
+export const extractionTimeoutMs = 17_000;
+
+export async function client(apiVersion: 'v1' | 'v1beta', timeout = 10_000) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error('Service indisponible.');
   const { GoogleGenAI } = await import('@google/genai');
   return new GoogleGenAI({
     apiKey,
-    httpOptions: { apiVersion, timeout: 10_000, retryOptions: { attempts: 1 } },
+    httpOptions: { apiVersion, timeout, retryOptions: { attempts: 1 } },
   });
 }
 
@@ -43,8 +45,24 @@ export async function attempt<T>(
     const value = await work();
     recordOutcome(`provider.${operation}`, 200, start);
     return value;
-  } catch {
-    recordOutcome(`provider.${operation}`, 503, start);
+  } catch (error) {
+    const upstream = error instanceof Error && 'status' in error ? error.status : null;
+    const timeout = error instanceof Error && /timeout|abort/i.test(error.name);
+    const status =
+      typeof upstream === 'number' &&
+      Number.isInteger(upstream) &&
+      upstream >= 400 &&
+      upstream < 600
+        ? upstream
+        : timeout
+          ? 504
+          : 503;
+    console.warn('simply.provider.failure', {
+      operation,
+      status,
+      durationMs: Math.round(performance.now() - start),
+    });
+    recordOutcome(`provider.${operation}`, status, start);
     return null;
   }
 }

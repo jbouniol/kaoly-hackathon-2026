@@ -8,7 +8,7 @@
 
 [Open the French work order](https://brevane-simply.vercel.app) and keep the same browser tab as you change roles. No application account or microphone is required.
 
-1. **Terrain** · Open Dylan’s visit to **Self Lycée Jean Moulin Sud 20**. Choose **Saisir mon bon**, type `Vérifier la carte avant le départ` or your own note, then select **Compléter mon bon**. Review the facts and select **Confirmer mon bon**.
+1. **Terrain** · Open Dylan’s visit to **Self Lycée Jean Moulin Sud 20**. Choose **Essayer sans micro** or, if dictation is unavailable, **Saisir mon bon**. Type `Vérifier la carte avant le départ` or your own note. **Relire mon bon** calls the optional extraction service to suggest facts. To skip it, choose **Saisir les détails à la main**. If extraction is disabled, **Compléter mon bon** opens manual entry directly. Check the facts and select **Confirmer mon bon**.
 2. **Opérations** · In the **Terrain** queue, compare the work order and schedule. Select **Suspendre**, give a reason and confirm. Check the timestamped journal.
 3. **Direction** · Find that reason on the selected job. The original schedule is unchanged. A review is neither a cancelled trip nor a saving.
 

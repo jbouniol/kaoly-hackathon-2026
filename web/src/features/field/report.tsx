@@ -1,13 +1,25 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, PenLine, ArrowRight } from 'lucide-react';
 import { useWorkbench } from '@/client/session';
-import type { IngestInput } from '@/contracts/http';
+import type { Extraction, IngestInput } from '@/contracts/http';
 import { emptyFacts, type Facts } from '@/contracts/events';
 import { Button } from '@/ui/primitives/button';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Capture } from './capture';
 import { FactsEditor, makeDraft, type Draft } from './facts';
 import { pieceName } from './labels';
+
+export function readingNotice({ facts, usage }: Extraction): string | null {
+  if (usage === null) return 'Lecture indisponible. Complétez le bon à la main.';
+  const recognized =
+    facts.intent !== 'unknown' ||
+    facts.minutes !== null ||
+    facts.chargeGrams !== null ||
+    facts.completed !== null ||
+    facts.leakTestDone !== null ||
+    facts.parts.length > 0;
+  return recognized ? null : 'Aucune information reconnue. Complétez le bon à la main.';
+}
 
 type ReportProps = {
   another: boolean;
@@ -24,6 +36,7 @@ export function Report({ another, capturing, onBusy, onDirty }: ReportProps) {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [reading, setReading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const request = useRef(0);
   const [incomplete, setIncomplete] = useState(false);
@@ -47,6 +60,7 @@ export function Report({ another, capturing, onBusy, onDirty }: ReportProps) {
     setReading(false);
   }
   function manual() {
+    setNotice(null);
     setDraft(
       makeDraft({
         ...emptyFacts(),
@@ -65,7 +79,10 @@ export function Report({ another, capturing, onBusy, onDirty }: ReportProps) {
     setReading(true);
     try {
       const result = await extract({ jobId: job.id, inputKind: kind, text, stage: 'extract' });
-      if (id === request.current) setDraft(makeDraft(result.facts));
+      if (id === request.current) {
+        setNotice(readingNotice(result));
+        setDraft(makeDraft(result.facts));
+      }
     } catch {
       if (id === request.current)
         setError('Lecture indisponible. Complétez les informations à la main ou réessayez.');
@@ -240,6 +257,11 @@ export function Report({ another, capturing, onBusy, onDirty }: ReportProps) {
           </div>
         ) : (
           <>
+            {notice && (
+              <p role="alert" className="mb-3 font-semibold text-copper">
+                {notice}
+              </p>
+            )}
             <p className="whitespace-pre-line border-l-2 border-copper pl-3">{text}</p>
             <Button
               variant="plain"

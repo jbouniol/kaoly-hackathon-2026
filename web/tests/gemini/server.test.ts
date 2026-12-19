@@ -210,6 +210,7 @@ describe('Draft evidence', () => {
       body: {
         store: false,
         model: 'gemini-4-hydrogen',
+        generation_config: { thinking_level: 'minimal', max_output_tokens: 2048 },
         response_format: {
           type: 'text',
           mime_type: 'application/json',
@@ -239,9 +240,17 @@ describe('Draft evidence', () => {
     },
   );
 
-  it('degrades to an editable blank form on provider failure, without retries', async () => {
+  it('reports a bounded timeout without logging the note, headers or error message', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    transport.mockRejectedValueOnce(new DOMException('private diagnostic', 'TimeoutError'));
     expect(await extract('Vérifier la carte', job)).toEqual({ facts: emptyFacts(), usage: null });
     expect(transport).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('simply.provider.failure', {
+      operation: 'extract',
+      status: expect.any(Number),
+      durationMs: expect.any(Number),
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/Vérifier|private diagnostic/);
   });
 });
 
