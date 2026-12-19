@@ -234,7 +234,7 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
             {!text.trim() ? (
               <div className="grid gap-4">
                 <fieldset className="grid gap-2" disabled={reading || capturing}>
-                  <legend className="text-sm font-semibold text-muted">Sample notes</legend>
+                  <legend className="text-sm font-semibold text-muted">Quick templates</legend>
                   <div className="flex flex-wrap gap-2">
                     {SAMPLE_NOTES.map((sample) => (
                       <Button

@@ -35,7 +35,7 @@ export function emptyState(): WorkspaceState {
 }
 
 const failures = {
-  expired: [401, 'Session expired. Start a new demo session.'],
+  expired: [401, 'Session expired. Start a new session.'],
   conflict: [409, 'This case has changed. Review it before confirming.'],
   invalid: [422, 'These details do not match the case.'],
   blocked: [422, 'Decision blocked. Check the supporting records.'],

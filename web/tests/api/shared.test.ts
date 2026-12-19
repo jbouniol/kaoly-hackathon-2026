@@ -89,7 +89,7 @@ describe('Shared storage transport', () => {
     expect(expired.status).toBe(401);
     expect((await expired.json()).error).toMatchObject({
       code: 'expired',
-      message: 'Session expired. Start a new demo session.',
+      message: 'Session expired. Start a new session.',
     });
     expect(expired.headers.get('set-cookie')).toContain('Max-Age=0');
     const unavailable = await queue(new Request(origin, { headers: { cookie } }));

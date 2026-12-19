@@ -578,7 +578,7 @@ describe('Instant chat & summaries', () => {
       source: 'deterministic',
       usage: { operation: 'summarize', model: 'deterministic', costUsd: 0 },
     });
-    expect(execData.plainText).toContain('Synthetic demo data');
+    expect(execData.plainText).toContain('verify figures before external dispatch');
 
     const dispatch = await summarize(
       post({

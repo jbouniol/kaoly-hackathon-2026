@@ -221,7 +221,7 @@ function Pairing({ initialCode = '', onDone }: { initialCode?: string; onDone?: 
             }}
           >
             <RotateCcw size={16} aria-hidden />
-            New demo session
+            New session
           </Button>
         </div>
       )}
@@ -421,7 +421,7 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
                       }}
                     >
                       <RotateCcw size={18} aria-hidden />
-                      New demo session
+                      New session
                     </Button>
                   )}
                 </div>

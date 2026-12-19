@@ -73,7 +73,7 @@ function SummaryEmailBody({ scope, jobId, defaultAudience, transcript }: Summary
       ];
       const risks = [
         'Unbilled Lyon visits risk the 6-week accounting cutoff if left unreviewed.',
-        'Synthetic sandbox preview: verify figures against live accounting before external dispatch.',
+        'Verify figures against live accounting before external dispatch.',
       ];
       const plainText = [
         'Hello,',
@@ -248,10 +248,10 @@ function SummaryEmailBody({ scope, jobId, defaultAudience, transcript }: Summary
             recordDispatch: { recipient: cleanRecipient, subject: cleanSubject },
           })
         : null;
-      const ref = result?.dispatchId ?? `SBX-${Date.now().toString(36).slice(-6).toUpperCase()}`;
+      const ref = result?.dispatchId ?? `MSG-${Date.now().toString(36).slice(-6).toUpperCase()}`;
       setDispatchRef(ref);
     } catch {
-      setError('Could not log the sandbox dispatch right now. Check the connection and try again.');
+      setError('Could not queue this email right now. Check the connection and try again.');
     } finally {
       setSending(false);
     }
@@ -331,7 +331,7 @@ function SummaryEmailBody({ scope, jobId, defaultAudience, transcript }: Summary
 
       <div className={styles.fields}>
         <label className={styles.fieldLabel}>
-          Recipient (sandbox)
+          Recipient
           <input
             type="email"
             minLength={3}
@@ -417,14 +417,14 @@ function SummaryEmailBody({ scope, jobId, defaultAudience, transcript }: Summary
       <div className={styles.notice} role="note">
         <Info size={16} aria-hidden className="mt-0.5 shrink-0 text-copper" />
         <span>
-          Sandbox preview — Brévane data is synthetic. No external email is sent automatically.
+          Draft preview — emails are queued in the activity log and are not sent automatically.
         </span>
       </div>
 
       {dispatchRef && (
         <div className={`${styles.receipt} bs-stamp`} role="status">
           <CircleCheck size={18} aria-hidden />
-          <span>Sandbox dispatch logged · Ref {dispatchRef}</span>
+          <span>Email queued in log · Ref {dispatchRef}</span>
         </div>
       )}
 
@@ -437,7 +437,7 @@ function SummaryEmailBody({ scope, jobId, defaultAudience, transcript }: Summary
           onClick={() => void handleSendSandbox()}
         >
           <Send size={16} aria-hidden />
-          {sending ? 'Logging…' : 'Send email (sandbox)'}
+          {sending ? 'Saving…' : 'Queue email'}
         </Button>
         <a href={mailtoHref} className="bs-button bs-secondary">
           <Mail size={16} aria-hidden />
@@ -500,8 +500,8 @@ export function SummaryEmailModal(props: {
                 </Primitive.Close>
               </div>
               <Primitive.Description className="mb-3 text-sm text-muted">
-                Tailor a briefing for the right stakeholder, inspect the generated text, or record a
-                sandbox dispatch.
+                Tailor a briefing for the right stakeholder, inspect the generated text, or queue it
+                in the activity log.
               </Primitive.Description>
               <SummaryEmailBody
                 scope={scope}

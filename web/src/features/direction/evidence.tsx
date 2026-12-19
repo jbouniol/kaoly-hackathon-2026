@@ -49,7 +49,7 @@ export function Proof({
         </div>
       ))}
       <SourceDrawer
-        label="Sample source rows"
+        label="View source rows"
         sources={labeledSources(available.flatMap((m) => m.sources))}
       />
     </details>

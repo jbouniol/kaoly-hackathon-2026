@@ -86,7 +86,7 @@ export function JobPicker({ disabled, dirty }: { disabled: boolean; dirty: boole
         </div>
       ) : (
         <>
-          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Quick demo scenarios">
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Quick work orders">
             {DEMO_SCENARIOS.filter((scenario) => jobIds.has(scenario.jobId)).map((scenario) => (
               <Button
                 key={scenario.jobId}

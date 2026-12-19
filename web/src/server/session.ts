@@ -128,7 +128,7 @@ export function route(
         throw new ApiError(422, 'key_required', 'The request key is missing or invalid.');
       }
       if (shared && !opening && !existing)
-        throw new ApiError(401, 'expired', 'Start a demo session first.');
+        throw new ApiError(401, 'expired', 'Open the workspace to start a session first.');
       const ctx: ApiContext = {
         request,
         headers,

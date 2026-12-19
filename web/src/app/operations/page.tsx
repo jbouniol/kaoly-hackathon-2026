@@ -597,7 +597,7 @@ export default function OperationsPage() {
           role="tabpanel"
           aria-labelledby={`tab-${current}`}
         >
-          <div className={s.shortcuts} aria-label="Demo scenario shortcuts">
+          <div className={s.shortcuts} aria-label="Quick work order shortcuts">
             <button
               type="button"
               className={s.chip}
