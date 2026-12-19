@@ -9,6 +9,7 @@ import { Capture } from './capture';
 import { localDuration } from './duration';
 import { FactsEditor, makeDraft, type Draft } from './facts';
 import { pieceName } from './labels';
+import styles from './work-order.module.css';
 
 export function readingNotice({ facts, usage }: Extraction): string | null {
   if (usage === null) return 'Lecture indisponible. Complétez le bon à la main.';
@@ -37,11 +38,12 @@ export function suggestedReading(text: string, remote?: Extraction) {
 
 type ReportProps = {
   another: boolean;
+  calling: boolean;
   capturing: boolean;
   onBusy: (busy: boolean) => void;
   onDirty: (dirty: boolean) => void;
 };
-export function Report({ another, capturing, onBusy, onDirty }: ReportProps) {
+export function Report({ another, calling, capturing, onBusy, onDirty }: ReportProps) {
   const { job, parts, extract, confirm, capabilities, storage, ready, recordUsage } =
     useWorkbench();
   const [open, setOpen] = useState(false);
@@ -144,6 +146,8 @@ export function Report({ another, capturing, onBusy, onDirty }: ReportProps) {
       : 'Saisir mon bon';
   const microphone = (
     <Capture
+      blocked={calling}
+      paired={!another}
       jobId={job.id}
       voice={capabilities.voice}
       transcribe={capabilities.transcribe}
@@ -168,7 +172,7 @@ export function Report({ another, capturing, onBusy, onDirty }: ReportProps) {
     </p>
   );
   return (
-    <>
+    <div className={showVoice ? styles.reportChoices : styles.report}>
       {showVoice && microphone}
       {!open && warning}
       {kind === 'voice' && text && !open && (
@@ -185,9 +189,9 @@ export function Report({ another, capturing, onBusy, onDirty }: ReportProps) {
         }}
         trigger={
           <Button
-            variant={another || showVoice ? 'secondary' : 'primary'}
-            className="w-full"
-            disabled={!ready || capturing}
+            variant="secondary"
+            className={styles.write}
+            disabled={!ready || capturing || calling}
           >
             <PenLine size={20} aria-hidden />
             {showVoice ? 'Essayer sans micro' : action}
@@ -314,6 +318,6 @@ export function Report({ another, capturing, onBusy, onDirty }: ReportProps) {
           </>
         )}
       </Dialog>
-    </>
+    </div>
   );
 }

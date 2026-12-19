@@ -6,6 +6,8 @@ import styles from './capture.module.css';
 type CaptureHandle = { stop: () => Promise<void> };
 type CaptureProps = {
   jobId: string;
+  paired?: boolean;
+  blocked?: boolean;
   voice: boolean;
   transcribe: boolean;
   openCapture: (options: {
@@ -169,6 +171,7 @@ function VoiceControls(props: CaptureProps) {
   }, []);
 
   function toggle(pointerId: number | null = null) {
+    if (props.blocked) return;
     if (turn.current?.active) {
       void turn.current.stop();
       return;
@@ -214,11 +217,12 @@ function VoiceControls(props: CaptureProps) {
   }[phase];
 
   return (
-    <div className={styles.controls}>
+    <div className={props.paired ? styles.paired : styles.controls}>
       <Button
         type="button"
+        variant={active ? 'primary' : 'secondary'}
         className={styles.microphone}
-        disabled={stopping}
+        disabled={stopping || props.blocked}
         onPointerDown={press}
         onPointerUp={release}
         onPointerCancel={release}
@@ -232,7 +236,7 @@ function VoiceControls(props: CaptureProps) {
         <span>
           {active ? 'Terminer la dictée' : 'Dicter mon bon'}
           <span aria-hidden className={styles.caption}>
-            {caption}
+            {props.paired && !active ? `Maintenir · ${maxTurnSeconds} s max` : caption}
           </span>
         </span>
         <span ref={level} aria-hidden className={styles.level} />
@@ -241,7 +245,12 @@ function VoiceControls(props: CaptureProps) {
         {caption}
       </span>
       <div className={styles.options}>
-        <Button type="button" variant="plain" disabled={stopping} onClick={() => toggle()}>
+        <Button
+          type="button"
+          variant="plain"
+          disabled={stopping || props.blocked}
+          onClick={() => toggle()}
+        >
           {active ? <Square aria-hidden size={16} /> : <Play aria-hidden size={16} />}
           {active ? 'Terminer' : 'Démarrer sans maintenir'}
         </Button>
@@ -250,7 +259,7 @@ function VoiceControls(props: CaptureProps) {
             <input
               type="checkbox"
               checked={camera}
-              disabled={active}
+              disabled={active || props.blocked}
               onChange={(event) => setCamera(event.target.checked)}
             />
             Avec caméra

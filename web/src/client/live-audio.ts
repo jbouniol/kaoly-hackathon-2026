@@ -1,5 +1,15 @@
-import type { LiveServerMessage, Session } from '@google/genai';
-import type { Meta, Usage } from '../contracts/http';
+import type { LiveServerMessage } from '@google/genai';
+import type { Usage } from '../contracts/http';
+import {
+  RATE,
+  connectLive,
+  microphone,
+  playback,
+  post,
+  shareCamera,
+  takeAudio,
+  type LiveChannel,
+} from './media';
 
 type CaptureOptions = {
   jobId: string;
@@ -13,43 +23,10 @@ type CaptureOptions = {
   onUsage?: (usage: Usage) => void;
 };
 
-type Token = { token: string; model: string; protocol: 'v1beta'; expiresAt: string };
-const RATE = 16_000;
 const MAX_SECONDS = 45;
 const MAX_BYTES = MAX_SECONDS * RATE * 2;
 const UNAVAILABLE = 'Dictée indisponible. Vous pouvez saisir votre note.';
 const CANCELLED = 'Dictée interrompue.';
-let cancelActive: (() => void) | undefined;
-
-// Unlike the JSON client, audio needs multipart bodies and capabilities even on failure.
-async function post<T>(path: string, body: FormData | object, signal?: AbortSignal) {
-  const headers = new Headers({ 'Idempotency-Key': crypto.randomUUID() });
-  if (!(body instanceof FormData)) headers.set('Content-Type', 'application/json');
-  const timeout = AbortSignal.timeout(body instanceof FormData ? 20_000 : 6000);
-  const response = await fetch(path, {
-    method: 'POST',
-    headers,
-    mode: 'same-origin',
-    credentials: 'same-origin',
-    redirect: 'error',
-    cache: 'no-store',
-    keepalive: !signal,
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    body: body instanceof FormData ? body : JSON.stringify(body),
-  });
-  const result: { data?: T; meta?: Meta } = await response.json();
-  return { data: response.ok ? result.data : undefined, meta: result.meta };
-}
-
-// Permissions and SDK setup have no native signal. Reject promptly, then release any late grant.
-function abortable<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const abort = () => reject(new Error(CANCELLED));
-    if (signal.aborted) abort();
-    else signal.addEventListener('abort', abort, { once: true });
-    pending.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
-  });
-}
 
 function wave(frames: ArrayBuffer[], bytes: number) {
   const header = new DataView(new ArrayBuffer(44));
@@ -69,34 +46,7 @@ function wave(frames: ArrayBuffer[], bytes: number) {
   return new File([header.buffer, ...frames], 'note.wav', { type: 'audio/wav' });
 }
 
-function playback(context: AudioContext) {
-  let next = 0;
-  const sources = new Set<AudioBufferSourceNode>();
-  function clear() {
-    for (const source of sources) source.stop();
-    sources.clear();
-    next = 0;
-  }
-  function enqueue(data: string) {
-    const raw = atob(data);
-    const pcm = new DataView(Uint8Array.from(raw, (c) => c.charCodeAt(0)).buffer);
-    const buffer = context.createBuffer(1, pcm.byteLength / 2, 24_000);
-    const channel = buffer.getChannelData(0);
-    for (let i = 0; i < channel.length; i++) channel[i] = pcm.getInt16(i * 2, true) / 32768;
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(context.destination);
-    source.onended = () => sources.delete(source);
-    sources.add(source);
-    next = Math.max(next, context.currentTime);
-    source.start(next);
-    next += buffer.duration;
-  }
-  return { clear, enqueue, remaining: () => Math.max(0, next - context.currentTime) * 1000 };
-}
-
 export async function openCapture(options: CaptureOptions): Promise<{ stop: () => Promise<void> }> {
-  cancelActive?.();
   if (options.signal?.aborted || document.hidden) throw new Error(CANCELLED);
   if (options.voice === false && options.transcribe !== true) throw new Error(UNAVAILABLE);
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined') {
@@ -110,9 +60,7 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
   let bytes = 0;
   let allowed = options.transcribe === true;
   let cameraRequested = options.camera && options.voice !== false;
-  let microphone: MediaStream | undefined;
-  let worklet: AudioWorkletNode | undefined;
-  let session: Session | undefined;
+  let session: LiveChannel | undefined;
   let context: AudioContext;
   let player: ReturnType<typeof playback>;
   let limit: ReturnType<typeof setTimeout>;
@@ -120,10 +68,6 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
   let transcript = '';
   let inputFinished = false;
   let turnFinished = false;
-  let requestId: string | undefined;
-  let sent = 0;
-  let inputTokens: number | null = null;
-  let outputTokens: number | null = null;
   let complete: (success: boolean) => void;
   const turn = new Promise<boolean>((resolve) => {
     complete = resolve;
@@ -134,9 +78,6 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
     clearTimeout(limit);
     input.abort();
     camera.abort();
-    worklet?.port.close();
-    worklet?.disconnect();
-    microphone?.getTracks().forEach((track) => track.stop());
     options.onLevel(0);
   }
 
@@ -144,25 +85,8 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
     const current = session;
     session = undefined;
     camera.abort();
-    current?.close();
+    current?.close(signal.aborted ? undefined : options.onUsage);
     complete(false);
-    if (!requestId) return;
-    const report = {
-      requestId,
-      inputTokens,
-      outputTokens,
-      seconds: sent ? sent / (RATE * 2) : null,
-    };
-    requestId = undefined;
-    // A completed note may unmount the controls before its usage receipt arrives.
-    const onUsage = signal.aborted ? undefined : options.onUsage;
-    void post<{ usage: Usage }>('/api/live/usage', report)
-      .then(({ data }) => {
-        if (data?.usage) onUsage?.(data.usage);
-      })
-      .catch(() => {
-        /* Missing telemetry must not discard a valid note. */
-      });
   }
 
   function cancel() {
@@ -173,7 +97,6 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
     player?.clear();
     frames.length = 0;
     if (context && context.state !== 'closed') void context.close();
-    if (cancelActive === cancel) cancelActive = undefined;
   }
 
   function fail() {
@@ -199,9 +122,7 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
 
   function receive(message: LiveServerMessage) {
     if (!session || signal.aborted) return;
-    const { serverContent: content, usageMetadata: usage } = message;
-    inputTokens = usage?.promptTokenCount ?? inputTokens;
-    outputTokens = usage?.responseTokenCount ?? outputTokens;
+    const content = message.serverContent;
     const transcription = content?.inputTranscription;
     if (transcription) inputFinished = transcription.finished === true;
     if (transcription?.text) {
@@ -209,13 +130,7 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
       options.onText(transcript.trim());
     }
     if (content?.interrupted) player.clear();
-    else {
-      for (const { inlineData } of content?.modelTurn?.parts ?? []) {
-        if (inlineData?.data && inlineData.mimeType?.startsWith('audio/pcm')) {
-          player.enqueue(inlineData.data);
-        }
-      }
-    }
+    else player.play(message);
     // The model turn and input transcription finish independently, in either order.
     if (content?.turnComplete && input.signal.aborted) turnFinished = true;
     if (turnFinished && inputFinished) complete(true);
@@ -223,40 +138,11 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
   }
 
   async function connect() {
-    const { data, meta } = await post<Token>('/api/live/token', { jobId: options.jobId }, signal);
-    if (meta?.capabilities)
-      allowed = options.transcribe !== false && meta.capabilities.transcribe === true;
-    if (
-      !data?.token?.startsWith('auth_tokens/') ||
-      data.token === 'auth_tokens/' ||
-      !data.model ||
-      meta?.capabilities?.voice === false ||
-      data.protocol !== 'v1beta' ||
-      !(Date.parse(data.expiresAt) > Date.now()) ||
-      !meta?.requestId
-    )
-      throw new Error(UNAVAILABLE);
-    const setup = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
-    const { GoogleGenAI } = await abortable(import('@google/genai'), setup);
-    setup.throwIfAborted();
-    const ai = new GoogleGenAI({ apiKey: data.token, httpOptions: { apiVersion: data.protocol } });
-    const pending = ai.live.connect({
-      model: data.model,
-      callbacks: {
-        onmessage: receive,
-        onerror: lost,
-        onclose: lost,
-      },
+    session = await connectLive({ jobId: options.jobId }, signal, receive, lost, (available) => {
+      allowed = options.transcribe !== false && available;
     });
-    await abortable(
-      pending.then((connected) => {
-        if (setup.aborted) return connected.close();
-        session = connected;
-        requestId = meta.requestId;
-        session.sendRealtimeInput({ activityStart: {} });
-      }),
-      setup,
-    );
+    if (signal.aborted) return disconnect();
+    session.send({ activityStart: {} });
   }
 
   async function finish() {
@@ -265,7 +151,7 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
     try {
       if (session) {
         try {
-          session.sendRealtimeInput({ activityEnd: {} });
+          session.send({ activityEnd: {} });
         } catch {
           lost();
         }
@@ -308,7 +194,7 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
     return (ending ??= finish());
   }
 
-  cancelActive = cancel;
+  takeAudio(signal, cancel);
   options.signal?.addEventListener('abort', cancel, { once: true, signal });
   window.addEventListener('pagehide', cancel, { signal });
   window.addEventListener('popstate', cancel, { signal });
@@ -323,24 +209,8 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
   try {
     context = new AudioContext();
     player = playback(context);
-    const setup = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
-    await abortable(
-      Promise.all([
-        context.resume(),
-        context.audioWorklet.addModule('/audio/pcm-worklet.js'),
-        navigator.mediaDevices
-          .getUserMedia({ audio: { channelCount: 1, echoCancellation: true }, video: false })
-          .then((stream) => {
-            if (setup.aborted) return stream.getTracks().forEach((track) => track.stop());
-            microphone = stream;
-            stream.getAudioTracks()[0].addEventListener('ended', fail, { signal: input.signal });
-          }),
-      ]),
-      setup,
-    );
+    const mic = await microphone(context, input.signal, fail);
     signal.throwIfAborted();
-    if (!microphone) throw new Error(error);
-    const source = context.createMediaStreamSource(microphone);
     error = UNAVAILABLE;
     if (options.voice !== false) {
       try {
@@ -352,13 +222,7 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
       }
     }
     signal.throwIfAborted();
-    worklet = new AudioWorkletNode(context, 'pcm-input', {
-      channelCount: 1,
-      channelCountMode: 'explicit',
-    });
-    worklet.onprocessorerror = fail;
-    worklet.port.onmessage = ({ data }: MessageEvent<{ pcm: ArrayBuffer; level: number }>) => {
-      if (input.signal.aborted) return;
+    mic.start((data) => {
       const remaining = MAX_BYTES - bytes;
       const pcm = data.pcm.byteLength > remaining ? data.pcm.slice(0, remaining) : data.pcm;
       if (allowed) frames.push(pcm);
@@ -366,30 +230,15 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
       options.onLevel(data.level);
       if (session) {
         try {
-          const encoded = btoa(String.fromCharCode(...new Uint8Array(pcm)));
-          session.sendRealtimeInput({ audio: { data: encoded, mimeType: 'audio/pcm;rate=16000' } });
-          sent += pcm.byteLength;
+          session.audio(pcm);
         } catch {
           lost();
         }
       }
       if (bytes >= MAX_BYTES) void stop();
-    };
-    source.connect(worklet).connect(context.destination);
+    });
     limit = setTimeout(stop, MAX_SECONDS * 1000);
-    if (session && cameraRequested) {
-      void import('./camera')
-        .then(({ startCamera }) =>
-          startCamera(
-            camera.signal,
-            (jpeg) => {
-              session?.sendRealtimeInput({ video: { data: jpeg, mimeType: 'image/jpeg' } });
-            },
-            cameraUnavailable,
-          ),
-        )
-        .catch(cameraUnavailable);
-    }
+    if (session && cameraRequested) shareCamera(camera.signal, session, cameraUnavailable);
     return { stop };
   } catch {
     if (signal.aborted) throw new Error(CANCELLED);

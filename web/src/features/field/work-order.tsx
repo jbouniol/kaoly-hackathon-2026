@@ -8,6 +8,7 @@ import { emptyFacts } from '@/contracts/events';
 import { coverage } from '@/rules/coverage';
 import { fluidAction } from '@/rules/fluids';
 import { Button } from '@/ui/primitives/button';
+import { CompanionCall } from './companion-call';
 import { Mentor } from './mentor';
 import { JobPicker } from './picker';
 import { CheckBeforeLeaving, MachineHistory } from './history';
@@ -93,6 +94,7 @@ function WorkSheet() {
   const { job, jobs, parts, ready, notice, cases } = useWorkbench();
   const [dirty, setDirty] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  const [calling, setCalling] = useState(false);
   const part = parts.find((item) => item.ref === job.expectedPart);
   const record = cases.find((item) => item.jobId === job.id);
   const inspection = fluidAction(job, emptyFacts(), coverage(job));
@@ -109,7 +111,7 @@ function WorkSheet() {
               <span className="hidden text-muted sm:inline">
                 {jobs.length} interventions au planning · {job.date.slice(0, 4)}
               </span>
-              <JobPicker disabled={capturing} dirty={dirty} />
+              <JobPicker disabled={capturing || calling} dirty={dirty} />
             </>
           )}
         </div>
@@ -150,7 +152,14 @@ function WorkSheet() {
             <div className={styles.commands}>
               {ready ? (
                 <>
+                  <CompanionCall
+                    open={calling}
+                    onOpenChange={setCalling}
+                    disabled={capturing}
+                    part={part}
+                  />
                   <Report
+                    calling={calling}
                     another={!!record}
                     capturing={capturing}
                     onBusy={setCapturing}

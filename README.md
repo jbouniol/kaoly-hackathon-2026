@@ -14,6 +14,12 @@
 
 In **Observation · cet appareil**, decisions stay in the browser. The role switcher changes views, not permissions. The demo does not contact customers, issue invoices or write to an ERP.
 
+### Hands-free guidance
+
+**Appeler le compagnon** is separate from work order dictation. Guided mode uses fixed rules to answer questions from the selected job. Tap a topic or type without a microphone. Compatible browsers support French speech recognition and spoken replies. The microphone requires explicit consent; your browser may send audio to its speech service. You can interrupt a reply at any time.
+
+Neither the work order nor the journal includes a conversation transcript. Free-form conversation requires server-side quotas backed by a database and stays off without one.
+
 ## What the records show
 
 [Paris uses mobile reports; Lyon still rekeys paper](data/documents/deploiement_app_terrain_2025-10.md). The order in which work reaches the office matters:

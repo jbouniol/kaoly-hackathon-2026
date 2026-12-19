@@ -1,0 +1,154 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  callMode,
+  Consent,
+  updateTranscript,
+  QuickQuestions,
+  CallKeys,
+} from '@/features/field/companion-call';
+import { Capture } from '@/features/field/capture';
+
+describe('Companion call consent', () => {
+  it('requires both a voice grant and shared storage for free conversation', () => {
+    expect(callMode(true, 'postgres', false)).toBe('live');
+    expect(callMode(true, 'browser', true)).toBe('guided');
+    expect(callMode(false, 'postgres', true)).toBe('guided');
+    expect(callMode(false, 'browser', false)).toBe('text');
+  });
+  it('never opens a microphone before an explicit choice and offers a typed path in every mode', () => {
+    const start = vi.fn();
+    const consent = (mode: 'live' | 'guided' | 'text') =>
+      renderToStaticMarkup(<Consent mode={mode} start={start} />);
+    for (const mode of ['live', 'guided', 'text'] as const)
+      expect(consent(mode)).toContain('Continuer sans micro');
+    expect(consent('guided')).toContain('service de transcription');
+    expect(consent('guided')).toContain('Démarrer l’appel');
+    expect(consent('live')).toContain('caméra reste coupée');
+    expect(consent('text')).not.toContain('Démarrer l’appel');
+    expect(start).not.toHaveBeenCalled();
+  });
+  it('blocks dictation controls during a call', () => {
+    const openCapture = vi.fn();
+    const html = renderToStaticMarkup(
+      <Capture
+        jobId="PLAN-2026-0001"
+        blocked
+        paired
+        voice
+        transcribe
+        openCapture={openCapture}
+        onText={vi.fn()}
+        onBusy={vi.fn()}
+      />,
+    );
+    const controls = html.match(/<(button|input)\b[^>]*>/g) ?? [];
+    expect(controls).toHaveLength(3);
+    for (const control of controls) expect(control).toContain('disabled');
+    expect(openCapture).not.toHaveBeenCalled();
+  });
+});
+
+describe('Short-lived transcript', () => {
+  it('replaces cumulative fragments even when speakers overlap and a final arrives late', () => {
+    const draft = updateTranscript([], { speaker: 'guide', text: 'Le bon', final: false });
+    const interrupted = updateTranscript(draft, { speaker: 'user', text: 'Quand', final: false });
+    const final = updateTranscript(interrupted, {
+      speaker: 'guide',
+      text: 'Le bon du 23',
+      final: true,
+    });
+    const updated = updateTranscript(final, {
+      speaker: 'user',
+      text: 'Quand exactement ?',
+      final: false,
+    });
+    const duplicate = updateTranscript(updated, {
+      speaker: 'guide',
+      text: 'Le bon du 23',
+      final: true,
+    });
+    expect(duplicate).toEqual([
+      { speaker: 'guide', text: 'Le bon du 23', final: true },
+      { speaker: 'user', text: 'Quand exactement ?', final: false },
+    ]);
+    expect(draft[0].text).toBe('Le bon');
+    const turn = updateTranscript(duplicate, {
+      speaker: 'user',
+      text: 'Quand exactement ?',
+      final: true,
+    });
+    expect(
+      updateTranscript(turn, { speaker: 'guide', text: 'Le 23 novembre.', final: true }),
+    ).toHaveLength(3);
+  });
+  it('closes an utterance on an empty final without dropping the words already heard', () => {
+    const partial = updateTranscript([], { speaker: 'user', text: 'Quelle pièce ?', final: false });
+    const closed = updateTranscript(partial, { speaker: 'user', text: '', final: true });
+    expect(closed).toEqual([{ speaker: 'user', text: 'Quelle pièce ?', final: true }]);
+    expect(updateTranscript(closed, { speaker: 'guide', text: ' ', final: false })).toBe(closed);
+  });
+  it('retains at most six recent utterances', () => {
+    let lines: ReturnType<typeof updateTranscript> = [];
+    for (let index = 0; index < 12; index++)
+      lines = updateTranscript(lines, {
+        speaker: index % 2 ? 'user' : 'guide',
+        text: String(index),
+        final: true,
+      });
+    expect(lines.map((l) => l.text)).toEqual(['6', '7', '8', '9', '10', '11']);
+  });
+});
+
+describe('Companion follow-ups', () => {
+  it('keeps real repeated answers after a completed turn but drops duplicate final events', () => {
+    const answer = { speaker: 'guide', text: 'Le bon du 23.', final: true } as const;
+    const first = updateTranscript([], answer);
+    expect(updateTranscript(first, answer)).toBe(first);
+    const repeat = updateTranscript(first, { speaker: 'user', text: 'Répète', final: true });
+    expect(updateTranscript(repeat, answer).map((line) => line.text)).toEqual([
+      'Le bon du 23.',
+      'Répète',
+      'Le bon du 23.',
+    ]);
+  });
+  it('offers more detail in place of the first suggestion, keeping stock and contract', () => {
+    const questions = [
+      'Pourquoi vérifier le retour ?',
+      'Où est la pièce ?',
+      'Quel contrat couvre la machine ?',
+    ];
+    const prompts = (hasReply: boolean) =>
+      renderToStaticMarkup(
+        <QuickQuestions ask={vi.fn()} questions={questions} hasReply={hasReply} />,
+      );
+    expect(prompts(false)).toContain(questions[0]);
+    const response = prompts(true);
+    expect(response).not.toContain(questions[0]);
+    expect(response).toContain('Plus de détails');
+    expect(response).toContain(questions[1]);
+    expect(response).toContain(questions[2]);
+  });
+  it('keeps interruption enabled when muted, with a camera only for a live call', () => {
+    const controls = (mode: 'live' | 'guided' | 'text') =>
+      renderToStaticMarkup(
+        <CallKeys
+          mode={mode}
+          phase="speaking"
+          muted
+          camera={false}
+          toggleMute={vi.fn()}
+          toggleCamera={vi.fn()}
+          interrupt={vi.fn()}
+        />,
+      );
+    for (const mode of ['live', 'guided', 'text'] as const) {
+      expect(controls(mode)).toContain('Interrompre');
+      expect(controls(mode)).not.toContain('disabled');
+    }
+    expect(controls('live')).toContain('Activer la caméra');
+    expect(controls('guided')).toContain('Réactiver');
+    expect(controls('guided')).not.toContain('caméra');
+    expect(controls('text')).not.toContain('Réactiver');
+  });
+});

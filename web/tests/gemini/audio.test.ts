@@ -105,7 +105,7 @@ beforeEach(() => {
   getMedia.mockResolvedValue(stream);
   sdk.connect.mockImplementation(async (params: LiveConnectParameters) => {
     callbacks = params.callbacks;
-    return { close, sendRealtimeInput: send };
+    return { setupComplete: {}, close, sendRealtimeInput: send };
   });
   vi.stubGlobal(
     'AudioContext',

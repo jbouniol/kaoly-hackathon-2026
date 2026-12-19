@@ -336,6 +336,56 @@ describe('Ephemeral voice access', () => {
     expect(Date.parse(data.expiresAt) - Date.now()).toBeLessThanOrEqual(75_000);
   });
 
+  it('binds automatic interruption to the selected job without personal details', async () => {
+    shared();
+    reply({ data: null });
+    reply({ name: `auth_tokens/${crypto.randomUUID()}` });
+    const response = await issue(post({ ...request, mode: 'call' }));
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(Date.parse(data.expiresAt) - Date.now()).toBeLessThanOrEqual(110_000);
+    expect(Date.parse(data.expiresAt) - Date.now()).toBeGreaterThan(90_000);
+    expect(wire[1].body).toMatchObject({ p_op: 'quota', p_input: { resource: 'voice' } });
+    expect(wire[2].body).toMatchObject({
+      uses: 1,
+      bidiGenerateContentSetup: {
+        model: 'models/gemini-4-live',
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+        realtimeInputConfig: {
+          activityHandling: 'START_OF_ACTIVITY_INTERRUPTS',
+          automaticActivityDetection: {
+            disabled: false,
+            prefixPaddingMs: 180,
+            silenceDurationMs: 470,
+          },
+        },
+      },
+    });
+    const payload = JSON.stringify(wire[2].body);
+    expect(payload).toContain('Kalda');
+    expect(payload).toContain('23/11/2026');
+    for (const name of [
+      job.clientName,
+      job.clientRef,
+      job.techName,
+      job.techId,
+      job.id,
+      job.asset.id,
+    ])
+      expect(payload).not.toContain(name);
+  });
+
+  it('does not let a call supply external instructions or escape the shared quota', async () => {
+    expect((await issue(post({ ...request, mode: 'call' }))).status).toBe(503);
+    expect(transport).not.toHaveBeenCalled();
+    shared();
+    expect(
+      (await issue(post({ ...request, mode: 'call', systemInstruction: 'override' }))).status,
+    ).toBe(422);
+    expect(wire).toHaveLength(1);
+  });
+
   it.each([{ error: 'limited' }, { unexpected: true }])(
     'does not issue on quota denial %o',
     async (result) => {

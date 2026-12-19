@@ -374,3 +374,37 @@
     gap: 0;
   }
 }
+.report,
+.reportChoices {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.reportChoices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.write {
+  width: 100%;
+  min-height: 52px;
+}
+.reportChoices .write {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 18px;
+  line-height: 24px;
+}
+.reportChoices > p {
+  grid-column: 1/-1;
+}
+@media (max-width: 600px) {
+  .reportChoices .write {
+    padding: 8px 6px;
+    gap: 6px;
+    font-size: 16px;
+    line-height: 20px;
+  }
+  .commands {
+    margin-top: 12px;
+    gap: 8px;
+  }
+}
