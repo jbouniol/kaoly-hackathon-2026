@@ -99,8 +99,8 @@ export function Consent({ mode, start }: { mode: CallMode; start: (mode: CallMod
       <h3>{modes[mode]}</h3>
       {mode === 'live' ? (
         <p>
-          Speak freely about this job. Audio and technical details from the work order are sent to
-          the voice service. The camera stays off unless you turn it on.
+          Speak freely about this job. Audio, camera frames (1 frame/s), and technical details from
+          the work order are sent to the voice service. You can turn off the camera at any time.
         </p>
       ) : (
         <>
@@ -512,6 +512,10 @@ function CallSheet({
       }
       call.handle = handle;
       setConnected(true);
+      if (nextMode === 'live') {
+        setCamera(true);
+        handle.camera(true);
+      }
     } catch (error) {
       const microphoneFailed =
         error instanceof Error && /micro|NotAllowedError/i.test(error.message);

@@ -25,7 +25,8 @@ describe('Companion call consent', () => {
       expect(consent(mode)).toContain('Continue without microphone');
     expect(consent('guided')).toContain('transcription service');
     expect(consent('guided')).toContain('Start call');
-    expect(consent('live')).toContain('camera stays off');
+    expect(consent('live')).toContain('camera frames');
+    expect(consent('live')).toContain('turn off the camera');
     expect(consent('text')).not.toContain('Start call');
     expect(start).not.toHaveBeenCalled();
   });
@@ -44,7 +45,7 @@ describe('Companion call consent', () => {
       />,
     );
     const controls = html.match(/<(button|input)\b[^>]*>/g) ?? [];
-    expect(controls).toHaveLength(3);
+    expect(controls).toHaveLength(2);
     for (const control of controls) expect(control).toContain('disabled');
     expect(openCapture).not.toHaveBeenCalled();
   });

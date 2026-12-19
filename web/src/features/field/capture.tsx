@@ -153,7 +153,7 @@ export function Capture(props: CaptureProps) {
 function VoiceControls(props: CaptureProps) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [camera, setCamera] = useState(false);
+  const [camera, setCamera] = useState(true);
   const level = useRef<HTMLSpanElement>(null);
   const turn = useRef<ReturnType<typeof createVoiceTurn> | null>(null);
   const pointer = useRef<number | null>(null);
@@ -189,7 +189,7 @@ function VoiceControls(props: CaptureProps) {
         setPhase(next);
       },
       onNotice(issue) {
-        if (issue === 'camera' || issue === 'microphone') setCamera(false);
+        if (issue === 'camera') setCamera(false);
         setNotice(issue);
       },
       onLevel(value) {
@@ -256,17 +256,6 @@ function VoiceControls(props: CaptureProps) {
           {active ? <Square aria-hidden size={16} /> : <Play aria-hidden size={16} />}
           {active ? 'Stop' : 'Start without holding'}
         </Button>
-        {props.voice && (
-          <label className={styles.camera}>
-            <input
-              type="checkbox"
-              checked={camera}
-              disabled={active || props.blocked}
-              onChange={(event) => setCamera(event.target.checked)}
-            />
-            With camera
-          </label>
-        )}
       </div>
       {notice && (notice !== 'camera' || active) && (
         <p role="alert" className={styles.notice}>

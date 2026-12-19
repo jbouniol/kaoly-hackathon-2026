@@ -52,25 +52,6 @@
   text-underline-offset: 3px;
 }
 
-.camera {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.camera input {
-  width: 20px;
-  height: 20px;
-  cursor: inherit;
-}
-
-.camera:has(:disabled) {
-  color: var(--muted);
-  cursor: not-allowed;
-}
-
 .unavailable,
 .notice {
   margin: 0;

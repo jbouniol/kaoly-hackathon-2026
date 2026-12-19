@@ -22,13 +22,12 @@ function setup() {
 }
 
 describe('Field dictation', () => {
-  it('never requests permission on render and only offers a camera with voice enabled', () => {
+  it('never requests permission on render and hides the legacy camera checkbox', () => {
     const { options } = setup();
     const markup = renderToStaticMarkup(<Capture {...options} />);
     expect(markup).toContain('Dictate work order');
     expect(markup).toContain('Start without holding');
-    expect(markup).toContain('With camera');
-    expect(markup).not.toContain('checked=');
+    expect(markup).not.toContain('With camera');
     const audio = renderToStaticMarkup(<Capture {...options} voice={false} />);
     expect(audio).toContain('Dictate work order');
     expect(audio).not.toContain('With camera');
