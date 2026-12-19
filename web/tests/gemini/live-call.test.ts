@@ -46,6 +46,7 @@ const events = {
   onLevel: vi.fn(),
   onNotice: vi.fn(),
   onUsage: vi.fn(),
+  onCamera: vi.fn(),
 };
 let controller: AbortController;
 let callbacks: LiveCallbacks;
@@ -159,6 +160,8 @@ it('greets only after setup, then keeps the same full-duplex session across turn
   });
   play();
   expect(createBuffer).toHaveBeenCalledWith(1, 2400, 24_000);
+  expect(start.mock.calls[0][0]).toBeCloseTo(0.1, 5);
+  expect(start.mock.calls[1][0]).toBeCloseTo(0.2, 5);
   expect(events.onPhase).toHaveBeenCalledWith('speaking');
   speak();
   expect(events.onLevel).toHaveBeenCalledWith(0.01);
@@ -302,16 +305,36 @@ it('sends at most one JPEG per second only between camera opt-in and opt-out', a
   expect(getMedia).toHaveBeenCalledOnce();
   vi.useFakeTimers();
   call.camera(true);
-  await vi.dynamicImportSettled();
+  // getUserMedia must fire synchronously inside the tap handler to keep the user gesture.
+  expect(getMedia).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(0);
   const videos = () => send.mock.calls.filter(([packet]) => packet.video);
   expect(videos()).toEqual([[{ video: { data: 'AA==', mimeType: 'image/jpeg' } }]]);
+  expect(events.onCamera).toHaveBeenCalledWith(
+    expect.objectContaining({ getTracks: expect.any(Function) }),
+  );
   vi.advanceTimersByTime(1999);
   expect(videos()).toHaveLength(2);
   call.camera(false);
   expect(camera.stop).toHaveBeenCalledOnce();
+  expect(events.onCamera).toHaveBeenLastCalledWith(null);
   vi.advanceTimersByTime(2000);
   expect(videos()).toHaveLength(2);
   expect(mic.stop).not.toHaveBeenCalled();
+});
+
+it('reports a specific notice when camera access is denied without ending the call', async () => {
+  const call = await open();
+  getMedia.mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'));
+  call.camera(true);
+  await vi.waitFor(() =>
+    expect(events.onNotice).toHaveBeenCalledWith(
+      expect.stringMatching(/camera access was denied/i),
+    ),
+  );
+  expect(events.onEnd).not.toHaveBeenCalled();
+  expect(mic.stop).not.toHaveBeenCalled();
+  call.hangup();
 });
 
 it('closes once, reports latest counts without summing, ignores late input and output', async () => {

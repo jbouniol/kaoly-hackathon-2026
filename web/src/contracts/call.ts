@@ -18,6 +18,7 @@ export interface CallEvents {
   onEnd: (reason: CallEnd) => void;
   onUsage?: (usage: Usage) => void;
   onLocale?: (locale: CallLocale) => void;
+  onCamera?: (stream: MediaStream | null) => void;
 }
 export interface CallHandle {
   interrupt: () => void;

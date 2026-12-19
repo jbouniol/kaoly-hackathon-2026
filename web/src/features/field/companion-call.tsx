@@ -368,6 +368,25 @@ export function CallKeys({
   );
 }
 
+function CameraPreview({ stream }: { stream: MediaStream }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const node = video.current;
+    if (!node) return;
+    node.srcObject = stream;
+    void node.play?.()?.catch(() => undefined);
+    return () => {
+      node.srcObject = null;
+    };
+  }, [stream]);
+  return (
+    <div className={styles.preview}>
+      <video ref={video} autoPlay muted playsInline aria-label="Live camera preview" />
+      <span>Camera active · 1 frame/s</span>
+    </div>
+  );
+}
+
 type Session = { controller: AbortController; handle?: CallHandle };
 
 function CallSheet({
@@ -387,6 +406,7 @@ function CallSheet({
   const [notice, setNotice] = useState('');
   const [muted, setMuted] = useState(false);
   const [camera, setCamera] = useState(false);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [locale, setLocale] = useState<CallLocale>('en');
   const [question, setQuestion] = useState('');
   const session = useRef<Session | null>(null);
@@ -434,6 +454,7 @@ function CallSheet({
       setLines([]);
       setQuestion('');
       setCamera(false);
+      setCameraStream(null);
       setMuted(false);
     } else onExit(reason);
   }
@@ -455,6 +476,9 @@ function CallSheet({
         onLocale(next) {
           if (!signal.aborted) setLocale(next);
         },
+        onCamera(stream) {
+          if (!signal.aborted) setCameraStream(stream);
+        },
         onPhase(value) {
           if (!signal.aborted) setPhase(value);
         },
@@ -468,7 +492,14 @@ function CallSheet({
         },
         onNotice(message) {
           if (signal.aborted) return;
-          if (/camera.*(?:unavailable|denied|refused|stopped|off)/i.test(message)) setCamera(false);
+          if (
+            /camera.*(?:denied|unavailable|found|busy|supported|https|settings|refused|stopped|off)/i.test(
+              message,
+            )
+          ) {
+            setCamera(false);
+            setCameraStream(null);
+          }
           setNotice(message);
         },
         onEnd(reason) {
@@ -573,6 +604,7 @@ function CallSheet({
                 </p>
               )}
             </div>
+            {cameraStream && <CameraPreview stream={cameraStream} />}
             {lines.length > 0 && <Transcript lines={lines} />}
             {connected && (
               <>

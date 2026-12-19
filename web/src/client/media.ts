@@ -1,7 +1,9 @@
 import type { LiveSendRealtimeInputParameters, LiveServerMessage } from '@google/genai';
 import type { Meta, Usage } from '../contracts/http';
+import { startCamera } from './camera';
 
 export const RATE = 16_000;
+const JITTER_BUFFER_S = 0.1;
 type Frame = { pcm: ArrayBuffer; level: number };
 type Token = { token: string; model: string; protocol: 'v1beta'; expiresAt: string };
 type Receipt = (usage: Usage) => void;
@@ -122,9 +124,13 @@ export function playback(context: AudioContext, drained?: () => void) {
     source.buffer = buffer;
     source.connect(context.destination);
     source.onended = () => {
-      if (sources.delete(source) && !sources.size) drained?.();
+      if (sources.delete(source) && !sources.size) {
+        next = 0;
+        drained?.();
+      }
     };
-    next = Math.max(next, context.currentTime);
+    const now = context.currentTime;
+    next = next > now ? next : now + JITTER_BUFFER_S;
     source.start(next);
     sources.add(source);
     next += buffer.duration;
@@ -240,18 +246,20 @@ export async function connectLive(
   };
 }
 
-export function shareCamera(signal: AbortSignal, channel: LiveChannel, unavailable: () => void) {
-  void import('./camera')
-    .then(({ startCamera }) =>
-      startCamera(
-        signal,
-        (jpeg) => {
-          if (!signal.aborted) channel.send({ video: { data: jpeg, mimeType: 'image/jpeg' } });
-        },
-        unavailable,
-      ),
-    )
-    .catch(() => {
-      if (!signal.aborted) unavailable();
-    });
+export function shareCamera(
+  signal: AbortSignal,
+  channel: LiveChannel,
+  unavailable: (reason: string) => void,
+  onStream?: (stream: MediaStream | null) => void,
+) {
+  void startCamera(
+    signal,
+    (jpeg) => {
+      if (!signal.aborted) channel.send({ video: { data: jpeg, mimeType: 'image/jpeg' } });
+    },
+    (reason) => {
+      if (!signal.aborted) unavailable(reason);
+    },
+    onStream,
+  );
 }

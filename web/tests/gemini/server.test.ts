@@ -393,8 +393,13 @@ describe('Ephemeral voice access', () => {
       uses: 1,
       bidiGenerateContentSetup: {
         model: 'models/gemini-4-live',
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Sulafat' } } },
+        },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
+        proactivity: { proactiveAudio: true, proactiveVideo: true },
         realtimeInputConfig: {
           activityHandling: 'START_OF_ACTIVITY_INTERRUPTS',
           automaticActivityDetection: {

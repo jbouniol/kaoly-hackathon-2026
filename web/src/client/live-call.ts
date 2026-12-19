@@ -18,7 +18,7 @@ import {
 } from './media';
 
 const greeting =
-  'In one short sentence in English, tell me the priority for this job and invite me to ask a question.';
+  'In one short sentence in English, tell me the priority for this job and suggest the best first check.';
 
 // This detector only cuts local playback. Server VAD alone decides when an utterance ends.
 function speechDetector() {
@@ -70,6 +70,7 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
     lifetime.abort();
     clearTimeout(deadline);
     camera?.abort();
+    options.onCamera?.(null);
     player?.clear();
     channel?.close(options.onUsage);
     if (context && context.state !== 'closed') void context.close();
@@ -128,15 +129,23 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
     if (!enabled) {
       camera?.abort();
       camera = undefined;
+      options.onCamera?.(null);
       return;
     }
     const current = new AbortController();
     camera = current;
-    shareCamera(current.signal, channel, () => {
-      if (current.signal.aborted) return;
-      setCamera(false);
-      options.onNotice('Camera unavailable. The call will continue without video.');
-    });
+    shareCamera(
+      current.signal,
+      channel,
+      (reason) => {
+        if (current.signal.aborted) return;
+        setCamera(false);
+        options.onNotice(reason);
+      },
+      (stream) => {
+        if (!current.signal.aborted) options.onCamera?.(stream);
+      },
+    );
   }
 
   const hangup = () => finish('hangup');

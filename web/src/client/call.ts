@@ -44,6 +44,7 @@ export async function openCall(options: CallOptions): Promise<CallHandle> {
     onNotice: options.onNotice,
     onUsage: options.onUsage,
     onLocale: options.onLocale,
+    onCamera: options.onCamera,
   };
   try {
     const guide =
