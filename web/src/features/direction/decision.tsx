@@ -114,7 +114,7 @@ export function Decision({
       </div>
       <div className={styles.stack} aria-live="polite">
         <span className={styles.label}>
-          {storage === 'browser' ? 'Observation · this device' : 'Shared workspace'}{' '}
+          {storage === 'browser' ? 'This device only' : 'Shared workspace'}{' '}
         </span>
         {!ready ? (
           <p role="status">{work.notice ? 'Log unavailable.' : 'Loading log…'}</p>

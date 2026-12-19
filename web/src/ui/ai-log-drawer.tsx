@@ -304,8 +304,8 @@ export function AiLogDrawer(props: {
                   </div>
                 </div>
                 <p className={styles.caption}>
-                  Algorithmic compression trims context before each request. Usage cost estimates
-                  are separate from the service agreement fee.
+                  Context is trimmed automatically before each request. Usage cost estimates are
+                  informational and separate from the service agreement fee.
                 </p>
               </div>
             )}
@@ -378,7 +378,7 @@ export function AiLogDrawer(props: {
                           {hasTokens && (
                             <span>
                               {intFormat.format(run.inputTokens ?? 0)} in /{' '}
-                              {intFormat.format(run.outputTokens ?? 0)} out
+                              {intFormat.format(run.outputTokens ?? 0)} out tokens
                               {run.cachedTokens
                                 ? ` (${intFormat.format(run.cachedTokens)} cached)`
                                 : ''}
@@ -389,8 +389,15 @@ export function AiLogDrawer(props: {
                         </div>
 
                         {digest && (
-                          <p className={styles.hash} title={run.inputHash ?? undefined}>
-                            sha256:{digest}…
+                          <p
+                            className={styles.hash}
+                            title={
+                              run.inputHash
+                                ? `Input fingerprint: sha256:${run.inputHash}`
+                                : undefined
+                            }
+                          >
+                            Ref {digest.slice(0, 12)}
                           </p>
                         )}
                         {run.summary && <p className={styles.summaryText}>{run.summary}</p>}

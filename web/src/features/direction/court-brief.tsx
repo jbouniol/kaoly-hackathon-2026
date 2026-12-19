@@ -260,7 +260,7 @@ export function CourtBrief({
         )}
       </section>
 
-      {/* Page 2: Service agreement, AI telemetry, and audit log */}
+      {/* Page 2: Service agreement, usage summary, and audit log */}
       <div className={styles.printPageBreak} />
 
       <section className={styles.printSection}>
@@ -302,14 +302,14 @@ export function CourtBrief({
       </section>
 
       <section className={styles.printSection}>
-        <h3>5. AI telemetry &amp; compression summary (this session)</h3>
+        <h3>5. Assistant usage &amp; activity summary</h3>
         <div className={styles.printGrid}>
           <div>
-            <span>Logged AI runs</span>
+            <span>Assistant runs</span>
             <strong>{number(ai.rows.length)}</strong>
           </div>
           <div>
-            <span>Estimated API cost</span>
+            <span>Estimated usage cost</span>
             <strong>{formatMicroEuro(ai.usd)}</strong>
           </div>
           <div>
@@ -319,23 +319,21 @@ export function CourtBrief({
             </strong>
           </div>
           <div>
-            <span>Avg context compression</span>
+            <span>Avg context saved</span>
             <strong>{ai.avgSavedPct !== null ? `−${ai.avgSavedPct}%` : '—'}</strong>
           </div>
           <div>
-            <span>Avg latency</span>
+            <span>Avg response speed</span>
             <strong>{ai.avgLatencyMs !== null ? `${number(ai.avgLatencyMs)} ms` : '—'}</strong>
           </div>
           <div>
             <span>Workspace mode</span>
-            <strong>
-              {work.storage === 'postgres' ? 'Shared workspace' : 'Local browser observation'}
-            </strong>
+            <strong>{work.storage === 'postgres' ? 'Shared workspace' : 'This device only'}</strong>
           </div>
         </div>
         <p className={styles.printNote}>
-          API estimates are informational and separate from the service fee. Underlying ERP records
-          remain unchanged.
+          Usage cost estimates are informational and separate from the service fee. Underlying ERP
+          records remain unchanged.
         </p>
       </section>
 

@@ -24,10 +24,10 @@ Start with the interactive **[Brévi guided tour](https://brevane-simply.vercel.
 1. **Field** · Open Dylan’s visit to **Self Lycée Jean Moulin Sud 20**.
    - **Call companion**: bilingual **EN/FR** live voice helper with optional `1 fps` camera support (and a deterministic offline guide when live quotas are off).
    - **Instant text**: quick grounded reply for parked-vehicle questions *(driving safety notice: only read or type when safely parked)*.
-   - **Dictate (`120 s`)**: record a voice note with fallback transcription, or choose **Try without microphone** / **Type work order** and enter `Check the board before leaving`.
+   - **Dictate (`120 s`)**: click-to-start silent voice transcription (`en-US` / `fr-FR`) that auto-opens review, or choose **Type work order** and enter `Check the board before leaving`.
    - **Review & confirm**: **Review my note** runs optional grounded extraction to propose facts; **Enter details manually** bypasses AI completely. Check every field and select **Confirm work order**. Use **QR pairing** to link a companion device on the same session.
 2. **Operations** · Browse the four prioritized queues, inspect the **Paper vs Simply** timeline comparing the paper work order with the schedule, then select **Hold** (or approve/reject) with a mandatory reason. Explore **Thresholds & replay** across three decisions, inspect the timestamped audit log, or select **Export log**.
-3. **Management** · View the cash/profit **bridge waterfall**, the **ROI strip**, and **Print court brief** formatted for Me Dorval. Open the **AI activity log** to audit token compression and usage metrics, and generate **summaries & sandbox email** previews.
+3. **Management** · View the cash/profit **bridge waterfall**, the **ROI strip**, and **Print court brief** formatted for Me Dorval. Open **History** to inspect saved calls, text chats, context compression, and usage metrics, and generate **summaries & approval-gated email** briefings.
 
 In **Observation · this device**, decisions stay in the browser. The role switcher changes views, not permissions. The app does not contact customers, issue invoices, or write to an ERP.
 
@@ -47,14 +47,14 @@ All AI components are optional, server-gated, and separated from deterministic 2
 
 | Model / Engine | Role | Key safeguards |
 | --- | --- | --- |
-| `gemini-4-live` | Real-time bilingual voice + `1 fps` camera (**Call companion**) | `contextWindowCompression`, tuned low-sensitivity VAD to avoid false barge-in, ephemeral tokens, database-backed quotas |
-| `gemini-helium` | Grounded JSON fact extraction, **Instant text** reply, structured job & executive summaries | `thinking_level: minimal`, strict server-side citation verification, deterministic fallback |
-| `gemini-transcribe-1` | Bilingual verbatim fallback transcription for recorded WAV notes (`120 s`) | Server-side opt-in; manual typing always available |
+| `gemini-4-live` | Real-time bilingual voice + `1 fps` camera (**Call companion**) | `temperature: 0.2`, `proactiveAudio` only (no spurious video-triggered repeats), `contextWindowCompression`, tuned low-sensitivity VAD (`700 ms`), instant EN/FR switch + `setLocale`, proactive clarification, ephemeral tokens, database-backed quotas |
+| `gemini-helium` | Grounded JSON fact extraction, **Instant text** reply, structured job & executive summaries | `thinking_level: minimal`, `temperature: 0.2`, proactive clarification over guessing, strict server-side citation verification, deterministic fallback |
+| `gemini-transcribe-1` | Primary silent bilingual verbatim transcription for recorded WAV notes (`120 s`) | `≤ 4 MB` 16 kHz mono WAV, `20 s` timeout, empty text on silence; manual typing always available |
 | **Kokoro 82M** (Apache 2.0) | Offline-rendered EN (`af_heart`) & FR (`ff_siwis`) MP3 clips for the deterministic guide fallback | Prepared offline via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx); no model weights deployed; browser speech synthesis fallback |
 
-- **Algorithmic token compression**: deterministic `prune + alias + tabular` (TOON-style) packing, sliding-window turn digest, and `16×12` luminance frame-diff gating on camera streams — saving **~30–65%** of structured prompt tokens and skipping unchanged video frames.
-- **Telemetry & audit logging**: every AI run records model, operation, latency, token counts, compression ratio, SHA-256 input digest, and estimated cost. **No raw customer transcripts are persisted** in work orders or logs.
-- **100% synthetic data**: all Brévane records are synthetic. Email dispatch is a **sandbox preview** (plus copy / `mailto:`) and never emails external addresses.
+- **Algorithmic token compression**: deterministic `prune + net-positive alias + tabular` packing, sliding-window turn digest (last 6 turns), and `16×12` luminance frame-diff gating on camera streams — trimming structured prompt size (~4–7% on single compact briefs, >20% on repeated lists) and skipping unchanged video frames.
+- **Telemetry & audit logging**: every AI run records operation, latency, token counts, compression ratio, SHA-256 input digest, and estimated cost. Saved call/chat transcripts stay strictly in browser `sessionStorage` (cleared on **Reset workspace**); **no raw transcripts are persisted server-side**.
+- **100% synthetic data**: all Brévane records are synthetic. Email dispatch is an **approval-gated preview** (RFC 2606 `.invalid` recipients plus copy / `mailto:`) and never emails external addresses.
 
 ## Build & Operations
 

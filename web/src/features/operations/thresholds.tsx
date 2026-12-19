@@ -240,7 +240,7 @@ export function Thresholds({
       description={
         canShare
           ? 'These settings apply to the whole shared workspace.'
-          : 'Observation mode: test thresholds without creating tasks or contacting customers.'
+          : 'Review mode: adjust thresholds without creating tasks or contacting customers.'
       }
       open={!!draft}
       locked={saving}

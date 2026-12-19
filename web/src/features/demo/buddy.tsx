@@ -5,7 +5,7 @@ import styles from './buddy.module.css';
 
 export type BuddyMood = 'wave' | 'think' | 'point' | 'happy' | 'celebrate' | 'surprise';
 
-// Fixed deep ink so Brévi's cream dial face, eyes, and outlines stay crisp in dark mode too.
+// Fixed deep ink so Brévi's cream dial face, eyes, and outlines stay crisp.
 const STROKE = '#173b50';
 
 const NEEDLE_ANGLE: Record<BuddyMood, number> = {

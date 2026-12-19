@@ -415,7 +415,7 @@
   background: #eca16c;
 }
 
-/* Claude / assistant-ui minimalist message thread */
+/* Minimalist message thread */
 .body .transcript {
   flex: 1 1 160px;
   min-height: 140px;
@@ -543,7 +543,7 @@
   border-color: var(--muted);
 }
 
-/* Zone 3: Unified Claude-style composer & LiveKit dock */
+/* Zone 3: Unified composer & voice dock */
 .footer {
   flex: none;
   display: grid;
