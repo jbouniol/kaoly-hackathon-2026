@@ -301,7 +301,7 @@
 .member span {
   display: none;
 }
-.link svg {
+.link > svg {
   grid-row: 2;
   grid-column: 1/-1;
   width: 100%;
@@ -310,7 +310,7 @@
   stroke: var(--copper);
   stroke-width: 2px;
 }
-.link path {
+.link > svg path {
   fill: none;
   stroke-dasharray: 5 5;
 }
@@ -322,22 +322,25 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  height: 32px;
+  width: max-content;
+  min-height: 32px;
+  white-space: nowrap;
+  overflow-wrap: normal;
   padding: 4px 12px;
   background: var(--paper);
   color: var(--copper);
 }
-.link[data-state='confirmed'] svg {
+.link[data-state='confirmed'] > svg {
   fill: var(--success);
   stroke: var(--success);
 }
 .link[data-state='confirmed'] strong {
   color: var(--success);
 }
-.link[data-state='confirmed'] path {
+.link[data-state='confirmed'] > svg path {
   stroke-dasharray: none;
 }
-.link[data-state='rejected'] svg {
+.link[data-state='rejected'] > svg {
   visibility: hidden;
 }
 .link[data-state='rejected'] strong {
@@ -384,11 +387,15 @@
     border-left: 2px solid var(--success);
   }
   .link[data-state='rejected'] .member::after,
-  .link svg {
+  .link > svg {
     display: none;
   }
   .link strong {
     grid-row: auto;
+  }
+  .crosswalk .actions {
+    flex-direction: column;
+    gap: 4px;
   }
 }
 .flow,
