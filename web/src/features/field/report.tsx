@@ -6,6 +6,7 @@ import { emptyFacts, type Facts } from '@/contracts/events';
 import { Button } from '@/ui/primitives/button';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Capture } from './capture';
+import { localDuration } from './duration';
 import { FactsEditor, makeDraft, type Draft } from './facts';
 import { pieceName } from './labels';
 
@@ -19,6 +20,19 @@ export function readingNotice({ facts, usage }: Extraction): string | null {
     facts.leakTestDone !== null ||
     facts.parts.length > 0;
   return recognized ? null : 'Aucune information reconnue. Complétez le bon à la main.';
+}
+
+export function suggestedReading(text: string, remote?: Extraction) {
+  const notice = remote && readingNotice(remote);
+  if (remote && !notice) return { facts: remote.facts, notice: null };
+  const facts = localDuration(text);
+  if (facts) {
+    const status = remote?.usage
+      ? 'Aucun fait confirmé à distance.'
+      : 'Relecture distante indisponible.';
+    return { facts, notice: `${status} Durée repérée sur cet appareil : à confirmer.` };
+  }
+  return notice ? { facts: emptyFacts(), notice } : null;
 }
 
 type ReportProps = {
@@ -69,22 +83,26 @@ export function Report({ another, capturing, onBusy, onDirty }: ReportProps) {
       }),
     );
   }
+  function review(remote?: Extraction) {
+    const suggestion = suggestedReading(text, remote);
+    if (!suggestion) return false;
+    setNotice(suggestion.notice);
+    setDraft(makeDraft(suggestion.facts));
+    return true;
+  }
   async function read() {
     setError(null);
     if (!capabilities.extract) {
-      manual();
+      if (!review()) manual();
       return;
     }
     const id = ++request.current;
     setReading(true);
     try {
       const result = await extract({ jobId: job.id, inputKind: kind, text, stage: 'extract' });
-      if (id === request.current) {
-        setNotice(readingNotice(result));
-        setDraft(makeDraft(result.facts));
-      }
+      if (id === request.current) review(result);
     } catch {
-      if (id === request.current)
+      if (id === request.current && !review())
         setError('Lecture indisponible. Complétez les informations à la main ou réessayez.');
     } finally {
       if (id === request.current) setReading(false);

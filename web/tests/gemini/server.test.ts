@@ -275,6 +275,7 @@ describe('Draft evidence', () => {
     expect(warn).toHaveBeenCalledWith('simply.provider.failure', {
       operation: 'extract',
       status: 400,
+      hasResponse: true,
       option: 'schema',
       durationMs: expect.any(Number),
     });
@@ -289,6 +290,7 @@ describe('Draft evidence', () => {
     expect(warn).toHaveBeenCalledWith('simply.provider.failure', {
       operation: 'extract',
       status: expect.any(Number),
+      hasResponse: false,
       durationMs: expect.any(Number),
     });
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/Vérifier|private diagnostic/);

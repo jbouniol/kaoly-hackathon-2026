@@ -48,15 +48,12 @@ export async function attempt<T>(
   } catch (error) {
     const upstream = error instanceof Error && 'status' in error ? error.status : null;
     const timeout = error instanceof Error && /timeout|abort/i.test(error.name);
-    const status =
+    const hasResponse =
       typeof upstream === 'number' &&
       Number.isInteger(upstream) &&
       upstream >= 400 &&
-      upstream < 600
-        ? upstream
-        : timeout
-          ? 504
-          : 503;
+      upstream < 600;
+    const status = hasResponse ? upstream : timeout ? 504 : 503;
     // Match only known option names. The diagnostic itself may echo user input.
     const option =
       status === 400 && error instanceof Error
@@ -76,6 +73,7 @@ export async function attempt<T>(
     console.warn('simply.provider.failure', {
       operation,
       status,
+      hasResponse,
       ...(option ? { option } : {}),
       durationMs: Math.round(performance.now() - start),
     });
