@@ -72,7 +72,7 @@ describe('Prompt & context compression', () => {
     };
     const compressed = compressRecord(record);
     expect(compressed.stats.savedPct).toBeGreaterThan(20);
-    expect(compressed.stats.method).toBe('prune+alias+tabular');
+    expect(compressed.stats.method).toMatch(/^prune\+(?:alias\+)?tabular$/);
     for (const token of [
       'PLAN-2026-0001',
       'Vénissieux',

@@ -451,16 +451,20 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
               open={searchOpen}
               onOpenChange={setSearchOpen}
               trigger={
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className={`${styles.toolBtn} ${styles.desktopOnly}`}
-                  aria-label="Search work orders"
-                >
-                  <Search size={16} aria-hidden />
-                  <span>Search</span>
-                  <kbd className={styles.kbd}>⌘K</kbd>
-                </Button>
+                path === '/' ? (
+                  <span className="sr-only" />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className={`${styles.toolBtn} ${styles.desktopOnly}`}
+                    aria-label="Search work orders"
+                  >
+                    <Search size={16} aria-hidden />
+                    <span>Search</span>
+                    <kbd className={styles.kbd}>⌘K</kbd>
+                  </Button>
+                )
               }
             />
 

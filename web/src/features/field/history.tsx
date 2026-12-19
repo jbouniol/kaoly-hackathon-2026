@@ -166,7 +166,7 @@ export function MachineHistory({ job, part, showProof }: RecordProps & { showPro
       {part && (
         <div className={styles.stock}>
           <h3 className="bs-label mb-1 text-muted">Warehouse stock</h3>
-          <p>{part.label}</p>
+          <p className="text-balance">{part.label}</p>
           <dl className="mt-3 flex gap-8">
             <div>
               <dt>Lyon</dt>

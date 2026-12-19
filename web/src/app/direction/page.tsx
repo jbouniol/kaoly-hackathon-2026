@@ -105,6 +105,7 @@ export default function DirectionPage() {
             <Button
               variant="secondary"
               type="button"
+              className={offerOpen ? undefined : styles.offerBtn}
               onClick={() => setOfferOpen(!offerOpen)}
               aria-pressed={offerOpen}
             >

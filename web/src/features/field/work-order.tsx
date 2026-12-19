@@ -63,9 +63,13 @@ function WeatherBadge({ jobId, branch }: { jobId: string; branch: Job['branch'] 
   const formatted = Number(temp.toFixed(1)).toLocaleString('en-GB');
   const watch = temp >= 25;
   return (
-    <span className={watch ? `${styles.weather} ${styles.weatherWatch}` : styles.weather}>
+    <span
+      className={watch ? `${styles.weather} ${styles.weatherWatch}` : styles.weather}
+      title={`Live weather · ${branch} (Open-Meteo)`}
+      aria-label={`Current temperature in ${branch}: ${formatted} degrees Celsius${watch ? ', cold-chain watch' : ''}`}
+    >
       <Thermometer size={14} aria-hidden />
-      {branch} · {formatted} °C{watch ? ' · Cold-chain watch' : ''}
+      {formatted} °C{watch ? ' · Cold-chain watch' : ''}
     </span>
   );
 }

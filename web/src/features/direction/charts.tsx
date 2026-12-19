@@ -233,9 +233,10 @@ export function ProfitBridgeChart({
                   x2={nextCx - barW / 2}
                   y1={yOf(step.connector)}
                   y2={yOf(step.connector)}
-                  stroke="var(--line)"
+                  stroke="var(--muted)"
+                  strokeOpacity={0.55}
                   strokeWidth={1}
-                  strokeDasharray="2 2"
+                  strokeDasharray="3 3"
                   vectorEffect="non-scaling-stroke"
                 />
               )}
@@ -314,9 +315,9 @@ export function ProfitBridgeChart({
           <span className={styles.roiHint}>Me Dorval capex limit</span>
         </div>
         <div className={styles.roiCell}>
-          <span className={styles.roiLabel}>Est. payback</span>
+          <span className={styles.roiLabel}>Run-rate payback</span>
           <strong className={styles.roiValue}>{paybackText}</strong>
-          <span className={styles.roiHint}>simulated, not guaranteed</span>
+          <span className={styles.roiHint}>at simulated run-rate · not guaranteed</span>
         </div>
       </div>
     </figure>

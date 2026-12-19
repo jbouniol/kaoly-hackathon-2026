@@ -24,7 +24,7 @@ export const GET = route(
     }).toString();
     const response = await fetch(endpoint, {
       next: { revalidate: 900 },
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(5000),
       redirect: 'error',
     }).catch(() => null);
     const result = weather.safeParse(response?.ok ? await response.json().catch(() => null) : null);

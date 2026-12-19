@@ -292,6 +292,15 @@
   display: grid;
   gap: 12px;
 }
+.workflowFrame a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 
 .workflowImg {
   display: block;

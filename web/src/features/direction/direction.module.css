@@ -120,6 +120,15 @@
 .headerActions {
   gap: 8px;
 }
+.offerBtn {
+  border-color: color-mix(in srgb, var(--copper) 60%, var(--line));
+  background: color-mix(in srgb, var(--copper) 10%, var(--paper));
+  color: var(--ink);
+}
+.offerBtn:not(:disabled):hover {
+  border-color: var(--copper);
+  background: color-mix(in srgb, var(--copper) 18%, var(--paper));
+}
 .tabs {
   border-bottom: 1px solid var(--line);
   gap: 0 24px;

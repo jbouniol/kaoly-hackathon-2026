@@ -151,9 +151,45 @@ function prune(value: unknown): unknown {
   return value;
 }
 
-function aliasKey(key: string, aliases: Record<string, string>, used: Map<string, string>): string {
+function countKeys(value: unknown, counts: Map<string, number>) {
+  if (Array.isArray(value)) {
+    if (canTabularize(value)) {
+      const seen = new Set<string>();
+      for (const row of value) {
+        for (const k of Object.keys(row)) {
+          if (!seen.has(k)) {
+            seen.add(k);
+            counts.set(k, (counts.get(k) ?? 0) + 1);
+          }
+        }
+      }
+      return;
+    }
+    for (const item of value) countKeys(item, counts);
+    return;
+  }
+  if (isPlainObject(value)) {
+    for (const [k, v] of Object.entries(value)) {
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+      countKeys(v, counts);
+    }
+  }
+}
+
+function aliasKey(
+  key: string,
+  aliases: Record<string, string>,
+  counts: Map<string, number>,
+  used: Map<string, string>,
+): string {
   const short = aliases[key];
-  if (short && short.length < key.length) {
+  const freq = counts.get(key) ?? 0;
+  // Only alias when repeated occurrences outweigh the one-time `@k short=full` legend overhead.
+  if (
+    short &&
+    short.length < key.length &&
+    (key.length - short.length) * freq > short.length + key.length + 2
+  ) {
     used.set(short, key);
     return short;
   }
@@ -169,6 +205,7 @@ function canTabularize(items: unknown[]): items is Record<string, unknown>[] {
 function packValue(
   value: unknown,
   aliases: Record<string, string>,
+  counts: Map<string, number>,
   used: Map<string, string>,
   depth = 0,
 ): string {
@@ -179,18 +216,18 @@ function packValue(
       for (const row of value) {
         for (const k of Object.keys(row)) if (!cols.includes(k)) cols.push(k);
       }
-      const header = cols.map((k) => aliasKey(k, aliases, used)).join('|');
+      const header = cols.map((k) => aliasKey(k, aliases, counts, used)).join('|');
       const rows = value.map((row) => cols.map((k) => escapeCell(row[k])).join('|'));
       return `[${value.length}]{${header}}:\n${rows.join('\n')}`;
     }
-    return value.map((item) => packValue(item, aliases, used, depth + 1)).join('; ');
+    return value.map((item) => packValue(item, aliases, counts, used, depth + 1)).join('; ');
   }
   if (isPlainObject(value)) {
     const sep = depth === 0 ? '\n' : ', ';
     return Object.entries(value)
       .map(([k, v]) => {
-        const key = aliasKey(k, aliases, used);
-        const packed = packValue(v, aliases, used, depth + 1);
+        const key = aliasKey(k, aliases, counts, used);
+        const packed = packValue(v, aliases, counts, used, depth + 1);
         return `${key}:${packed}`;
       })
       .join(sep);
@@ -206,9 +243,10 @@ export function compressRecord(
   const raw = JSON.stringify(value) ?? '';
   const aliases = extraAliases ? { ...DEFAULT_ALIASES, ...extraAliases } : DEFAULT_ALIASES;
   const pruned = prune(value);
+  const counts = new Map<string, number>();
+  countKeys(pruned, counts);
   const used = new Map<string, string>();
-  const body = packValue(pruned, aliases, used, 0);
-  // Only prepend the legend when it actually preserves compactness.
+  const body = packValue(pruned, aliases, counts, used, 0);
   const legend =
     used.size > 0
       ? `@k ${[...used.entries()].map(([short, full]) => `${short}=${full}`).join(' ')}\n`
@@ -218,7 +256,8 @@ export function compressRecord(
     const compactJson = JSON.stringify(pruned) ?? raw;
     return { text: compactJson, stats: buildStats(raw, compactJson, 'prune') };
   }
-  return { text: packed, stats: buildStats(raw, packed, 'prune+alias+tabular') };
+  const method = used.size > 0 ? 'prune+alias+tabular' : 'prune+tabular';
+  return { text: packed, stats: buildStats(raw, packed, method) };
 }
 
 const FILLERS = [

@@ -1,7 +1,7 @@
 .desk {
   background: var(--desk);
   min-height: calc(100svh - 72px);
-  padding: 32px 32px calc(48px + env(safe-area-inset-bottom));
+  padding: 20px 32px calc(48px + env(safe-area-inset-bottom));
   overflow-wrap: anywhere;
 }
 .frame {
@@ -14,7 +14,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 .toolbar strong {
   font-size: 20px;
@@ -78,7 +78,7 @@
   gap: 8px;
 }
 .heading {
-  padding: 24px 32px 0;
+  padding: 18px 32px 0;
 }
 .content {
   padding: 0 32px 32px;
@@ -239,7 +239,7 @@
 }
 .textCall {
   width: 100%;
-  min-height: 72px;
+  min-height: 60px;
   gap: 8px;
   font-size: 18px;
   line-height: 24px;
