@@ -1421,31 +1421,38 @@ body.is-dark-stage { background: var(--night); }
 }
 /* @wow:end slide-css */
 
-/* @wow:begin slide-css id="shifting" */
-@scope ([data-slide-id="shifting"]) {
-.sh { justify-content: space-between; padding-top: 108px; padding-bottom: 128px; }
-.sh-title { font-size: 84px; color: var(--steel); }
-.sh-bars { width: 100%; height: auto; display: block; margin: 10px 0 16px; }
-.sh-cards {
+/* @wow:begin slide-css id="roi" */
+@scope ([data-slide-id="roi"]) {
+.roi { justify-content: center; gap: 58px; padding-top: 84px; padding-bottom: 100px; }
+.roi-title { font-size: 84px; color: var(--steel); }
+.roi-kpis {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 56px;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 30px 0;
 }
-.sh-card {
-  padding: 28px 36px;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px 34px;
-  align-items: center;
-  background: var(--paper-card);
-  border: 1px solid var(--line);
-  border-left: 3.5px solid var(--steel);
+.roi-kpi { padding-right: 48px; }
+.roi-kpi + .roi-kpi { padding-left: 48px; border-left: 1px solid var(--line); }
+.roi-kpi-lbl {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
 }
-.sh-card.is-copper { border-left-color: var(--copper-ink); }
-.sh-ref { grid-column: 1 / 3; font-family: var(--mono); font-size: 15px; font-weight: 600; letter-spacing: 0.06em; color: var(--ink-2); }
-.sh-num { font-size: 68px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: var(--steel); }
-.sh-card.is-copper .sh-num { color: var(--copper-ink); }
-.sh-card p { font-size: 23px; line-height: 1.38; color: var(--ink); margin: 0; }
+.roi-kpi-val {
+  font-size: 68px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--steel);
+  margin: 14px 0 10px;
+}
+.roi-kpi-val.is-copper { color: var(--copper-ink); }
+.roi-kpi-sub { font-size: 19px; color: var(--ink-2); }
+.roi-chart { width: 100%; height: auto; display: block; }
 }
 /* @wow:end slide-css */
 
@@ -1933,15 +1940,15 @@ html[data-preview="1"] {
 <section class="slide" data-slide-id="ops-proof" data-steps="0" data-fx="glide" data-dark="0">
 <div class="frame ops">
   <div>
-    <p class="kicker rise">Diagnosis · Two years of raw exports</p>
-    <h2 class="h-serif ops-title"><span class="clip-wrap"><span class="clip-line">Cash is trapped <span class="accent">in queues.</span></span></span></h2>
+    <p class="kicker rise">Diagnosis &middot; Two years of raw exports</p>
+    <h2 class="h-serif ops-title"><span class="clip-wrap"><span class="clip-line">Three leaks <span class="accent">we fix first.</span></span></span></h2>
   </div>
   <div class="ops-grid">
     <div class="ops-col rise" style="--d:140ms">
       <div>
         <div class="ops-lbl"><span>Receivables</span><span class="ops-tag">W = L / λ</span></div>
         <p class="ops-num mono">70.2d</p>
-        <p class="ops-desc"><b>€3.19M</b> open <span>at €45.4k/day collected. €875k past 90 days.</span></p>
+        <p class="ops-desc"><b>€3.19M open</b> <span>at €45.4k/day collected. €875k past 90 days.</span></p>
       </div>
       <div class="ops-foot">
         <span class="ops-pill">−10 days = +€454k cash</span>
@@ -1950,34 +1957,28 @@ html[data-preview="1"] {
 
     <div class="ops-col rise" style="--d:260ms">
       <div>
-        <div class="ops-lbl"><span>Support cliff</span><span class="ops-tag">93,113 calls</span></div>
-        <p class="ops-num mono is-copper">32.1%</p>
-        <p class="ops-desc"><b>Missed calls</b> <span>on Monday mornings. Doubles past 20 calls/h.</span></p>
+        <div class="ops-lbl"><span>Return visits</span><span class="ops-tag">1 in 3 repairs</span></div>
+        <p class="ops-num mono is-copper">34.0%</p>
+        <p class="ops-desc"><b>Lyon &amp; Paris</b> <span>(Lyon claimed half). 2019 kit covers one third.</span></p>
       </div>
       <div class="ops-foot">
-        <svg class="ops-bars" viewBox="0 0 460 124" role="img" aria-label="Missed call rate rising from 14.6% to 32.1%">
-          <line x1="0" y1="98" x2="460" y2="98" stroke="#173b50" stroke-opacity="0.25" stroke-width="1"/>
-          <rect x="8" y="64" width="66" height="34" fill="#173b50" opacity="0.55"/>
-          <text x="41" y="55" text-anchor="middle" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="13">14.6%</text>
-          <text x="41" y="117" text-anchor="middle" fill="#4f5f68" font-family="system-ui, sans-serif" font-size="12">1–10/h</text>
+        <svg class="ops-bars" viewBox="0 0 460 116" role="img" aria-label="Paris 33.5%, Lyon 34.0%, 2019 van kit coverage 33.8%">
+          <text x="0" y="18" fill="#16222a" font-family="system-ui, sans-serif" font-size="14" font-weight="600">Paris</text>
+          <rect x="86" y="4" width="374" height="19" fill="#e6e0d3"/>
+          <rect x="86" y="4" width="125" height="19" fill="#173b50"/>
+          <text x="221" y="19" fill="#173b50" font-family="ui-monospace, monospace" font-size="14" font-weight="700">33.5%</text>
 
-          <rect x="96" y="63" width="66" height="35" fill="#173b50" opacity="0.78"/>
-          <text x="129" y="54" text-anchor="middle" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="13">15.0%</text>
-          <text x="129" y="117" text-anchor="middle" fill="#4f5f68" font-family="system-ui, sans-serif" font-size="12">11–20/h</text>
+          <text x="0" y="50" fill="#16222a" font-family="system-ui, sans-serif" font-size="14" font-weight="600">Lyon</text>
+          <rect x="86" y="36" width="374" height="19" fill="#e6e0d3"/>
+          <rect x="86" y="36" width="127" height="19" fill="#9a461d"/>
+          <text x="223" y="51" fill="#843a16" font-family="ui-monospace, monospace" font-size="14" font-weight="700">34.0%</text>
 
-          <line x1="176" y1="16" x2="176" y2="98" stroke="#843a16" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <text x="0" y="82" fill="#16222a" font-family="system-ui, sans-serif" font-size="14" font-weight="600">2019 kit</text>
+          <rect x="86" y="68" width="374" height="19" fill="#e6e0d3"/>
+          <rect x="86" y="68" width="126" height="19" fill="#16222a"/>
+          <text x="222" y="83" fill="#16222a" font-family="ui-monospace, monospace" font-size="14" font-weight="700">33.8%</text>
 
-          <rect x="190" y="48" width="66" height="50" fill="#c07340"/>
-          <text x="223" y="39" text-anchor="middle" fill="#843a16" font-family="ui-monospace, monospace" font-size="13" font-weight="700">21.6%</text>
-          <text x="223" y="117" text-anchor="middle" fill="#4f5f68" font-family="system-ui, sans-serif" font-size="12">21–30/h</text>
-
-          <rect x="278" y="26" width="66" height="72" fill="#9a461d"/>
-          <text x="311" y="17" text-anchor="middle" fill="#843a16" font-family="ui-monospace, monospace" font-size="13" font-weight="700">31.3%</text>
-          <text x="311" y="117" text-anchor="middle" fill="#4f5f68" font-family="system-ui, sans-serif" font-size="12">31–40/h</text>
-
-          <rect x="376" y="24" width="76" height="74" fill="#16222a"/>
-          <text x="414" y="15" text-anchor="middle" fill="#16222a" font-family="ui-monospace, monospace" font-size="13" font-weight="700">32.1%</text>
-          <text x="414" y="117" text-anchor="middle" fill="#16222a" font-family="system-ui, sans-serif" font-size="12" font-weight="700">Mon 8–10h</text>
+          <text x="0" y="112" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="13.5">€23 valve &rarr; 178 repeat trips &middot; 43 jobs waiting</text>
         </svg>
       </div>
     </div>
@@ -2103,49 +2104,72 @@ html[data-preview="1"] {
 </section>
 <!-- @wow:end slide -->
 
-<!-- @wow:begin slide id="shifting" -->
-<section class="slide" data-slide-id="shifting" data-steps="0" data-fx="glide" data-dark="0">
-<div class="frame sh">
+<!-- @wow:begin slide id="roi" -->
+<section class="slide" data-slide-id="roi" data-steps="0" data-fx="glide" data-dark="0">
+<div class="frame roi">
   <div>
-    <p class="kicker rise">Next constraint</p>
-    <h2 class="h-serif sh-title"><span class="clip-wrap"><span class="clip-line">Next bottleneck: <span class="accent">van parts.</span></span></span></h2>
-    <p class="subhead rise" style="--d:180ms">One in three repairs requires a return visit — on both sites.</p>
+    <p class="kicker rise">Economics &middot; Year one</p>
+    <h2 class="h-serif roi-title"><span class="clip-wrap"><span class="clip-line">Cost vs. <span class="accent">verified upside.</span></span></span></h2>
+    <p class="subhead rise" style="--d:160ms">Same model as the live Management dashboard &middot; simulated, no return guaranteed.</p>
   </div>
 
-  <svg class="sh-bars rise" style="--d:260ms" viewBox="0 0 1656 290" role="img" aria-label="Paris return visits 33.5%, Lyon 34.0%, 2019 van kit coverage 33.8%">
-    <text x="0" y="48" fill="#16222a" font-family="system-ui, sans-serif" font-size="27" font-weight="600">Paris return visits</text>
-    <text x="0" y="76" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="16">8,479 / 25,277</text>
-    <rect x="380" y="22" width="1276" height="50" fill="#e6e0d3"/>
-    <rect x="380" y="22" width="427" height="50" fill="#173b50"/>
-    <text x="832" y="58" fill="#173b50" font-family="ui-monospace, monospace" font-size="36" font-weight="700">33.5%</text>
+  <div class="roi-kpis rise" style="--d:240ms">
+    <div class="roi-kpi">
+      <div class="roi-kpi-lbl">Year 1 fixed cost</div>
+      <div class="roi-kpi-val mono">€56.3k</div>
+      <div class="roi-kpi-sub">Up to €96.3k with capped 5% fee</div>
+    </div>
+    <div class="roi-kpi">
+      <div class="roi-kpi-lbl">Simulated Year 1 ROI</div>
+      <div class="roi-kpi-val mono is-copper">1.4&times; &ndash; 5.6&times;</div>
+      <div class="roi-kpi-sub">Renewals only &rarr; app base case</div>
+    </div>
+    <div class="roi-kpi">
+      <div class="roi-kpi-lbl">Setup payback</div>
+      <div class="roi-kpi-val mono">&lt; 2 mo</div>
+      <div class="roi-kpi-sub">0.4 mo base &middot; 1.3 mo renewals only</div>
+    </div>
+  </div>
 
-    <text x="0" y="148" fill="#16222a" font-family="system-ui, sans-serif" font-size="27" font-weight="600">Lyon return visits</text>
-    <text x="0" y="176" fill="#843a16" font-family="ui-monospace, monospace" font-size="16">Claimed half of Paris</text>
-    <rect x="380" y="122" width="1276" height="50" fill="#e6e0d3"/>
-    <rect x="380" y="122" width="434" height="50" fill="#9a461d"/>
-    <text x="839" y="158" fill="#843a16" font-family="ui-monospace, monospace" font-size="36" font-weight="700">34.0%</text>
+  <svg class="roi-chart rise" style="--d:340ms" viewBox="0 0 1656 344" role="img" aria-label="Year one cost 56.3k vs renewals 135k/yr, base case 369k/yr, and one-time cash 454k">
+    <text x="440" y="14" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="13">€0</text>
+    <text x="845" y="14" text-anchor="middle" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="13">€200k</text>
+    <text x="1251" y="14" text-anchor="middle" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="13">€400k</text>
+    <text x="1656" y="14" text-anchor="end" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="13">€600k</text>
 
-    <text x="0" y="248" fill="#16222a" font-family="system-ui, sans-serif" font-size="27" font-weight="600">2019 van kit coverage</text>
-    <text x="0" y="276" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="16">3,088 / 9,128 parts used</text>
-    <rect x="380" y="222" width="1276" height="50" fill="#e6e0d3"/>
-    <rect x="380" y="222" width="431" height="50" fill="#16222a"/>
-    <text x="836" y="258" fill="#16222a" font-family="ui-monospace, monospace" font-size="36" font-weight="700">33.8%</text>
+    <line x1="440" y1="26" x2="440" y2="334" stroke="#173b50" stroke-opacity="0.24" stroke-width="1"/>
+    <line x1="845" y1="26" x2="845" y2="334" stroke="#173b50" stroke-opacity="0.1" stroke-width="1"/>
+    <line x1="1251" y1="26" x2="1251" y2="334" stroke="#173b50" stroke-opacity="0.1" stroke-width="1"/>
 
-    <text x="1656" y="12" text-anchor="end" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="14">100%</text>
+    <!-- Row 1: Fixed cost €56.3k (114 px) -->
+    <text x="0" y="64" fill="#16222a" font-family="system-ui, sans-serif" font-size="25" font-weight="600">Year 1 fixed cost</text>
+    <text x="0" y="90" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="15">€9.5k setup + 12 &times; €3.9k/mo</text>
+    <rect x="440" y="42" width="114" height="44" fill="#16222a"/>
+    <text x="572" y="73" fill="#16222a" font-family="ui-monospace, monospace" font-size="28" font-weight="700">€56.3k</text>
+
+    <!-- Row 2: Renewals only +€134.8k (273 px) -->
+    <text x="0" y="142" fill="#16222a" font-family="system-ui, sans-serif" font-size="25" font-weight="600">Renewals only</text>
+    <text x="0" y="168" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="15">55% of €306k &times; 80% margin</text>
+    <rect x="440" y="120" width="273" height="44" fill="#173b50" opacity="0.72"/>
+    <text x="731" y="151" fill="#173b50" font-family="ui-monospace, monospace" font-size="28" font-weight="700">+€135k/yr</text>
+    <text x="908" y="150" fill="#4f5f68" font-family="system-ui, sans-serif" font-size="19">(+€78k net &middot; 1.4&times;)</text>
+
+    <!-- Row 3: App base case +€369.2k (748 px) -->
+    <text x="0" y="220" fill="#16222a" font-family="system-ui, sans-serif" font-size="25" font-weight="600">App base case</text>
+    <text x="0" y="246" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="15">Renewals + 10% slow quotes &times; 30%</text>
+    <rect x="440" y="198" width="748" height="44" fill="#173b50"/>
+    <text x="1206" y="229" fill="#173b50" font-family="ui-monospace, monospace" font-size="28" font-weight="700">+€369k/yr</text>
+    <text x="1383" y="228" fill="#4f5f68" font-family="system-ui, sans-serif" font-size="19">(+€313k net &middot; 5.6&times;)</text>
+
+    <!-- Separator: recurring margin vs one-time cash -->
+    <line x1="0" y1="268" x2="1656" y2="268" stroke="#173b50" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="6 6"/>
+
+    <!-- Row 4: Cash freed +€453.9k (920 px) -->
+    <text x="0" y="310" fill="#843a16" font-family="system-ui, sans-serif" font-size="25" font-weight="600">Cash freed (WCR)</text>
+    <text x="0" y="336" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="15">&minus;10 days receivables &middot; one-time cash</text>
+    <rect x="440" y="288" width="920" height="44" fill="#9a461d"/>
+    <text x="1378" y="319" fill="#843a16" font-family="ui-monospace, monospace" font-size="28" font-weight="700">+€454k once</text>
   </svg>
-
-  <div class="sh-cards rise" style="--d:380ms">
-    <div class="sh-card">
-      <span class="sh-ref">REGUL-KAL-100 &middot; OUTSIDE 2019 KIT</span>
-      <b class="sh-num mono">232</b>
-      <p>installs across two years. <b>43</b> live jobs are waiting on parts this week.</p>
-    </div>
-    <div class="sh-card is-copper">
-      <span class="sh-ref">ELECV-KAL-100 &middot; KALDA WATER VALVE</span>
-      <b class="sh-num mono">€23</b>
-      <p>buy price for one missing valve — driving <b>178</b> repeat installs.</p>
-    </div>
-  </div>
 </div>
 <p class="pg-num">6 / 7</p>
 </section>
@@ -2213,7 +2237,7 @@ html[data-preview="1"] {
   /* --------------------------------------------------------------------------
    * Compiler sentinels (valid standalone JS standalone)
    * ------------------------------------------------------------------------ */
-  const __WOW_CONFIG__ = ({"title": "Brévane Simply", "lang": "en", "deckId": "brevane-simply-pitch-en", "defaultFx": "glide", "totalSlotSec": 180, "slides": [{"id": "cover", "title": "Brévane Simply", "dark": false, "fx": "fade", "steps": 0}, {"id": "ops-proof", "title": "Cash is trapped in queues", "dark": false, "fx": "glide", "steps": 0}, {"id": "field-film", "title": "From paper sheet to pocket", "dark": true, "fx": "fade", "steps": 0}, {"id": "live-demo", "title": "See it in action", "dark": true, "fx": "fade", "steps": 0}, {"id": "trust", "title": "It proposes. You approve.", "dark": false, "fx": "glide", "steps": 0}, {"id": "shifting", "title": "Next bottleneck: van parts", "dark": false, "fx": "glide", "steps": 0}, {"id": "close", "title": "Service contract", "dark": true, "fx": "chapter", "steps": 1}], "runtimeVersion": "1.0.0"}) || {
+  const __WOW_CONFIG__ = ({"title": "Brévane Simply", "lang": "en", "deckId": "brevane-simply-pitch-en", "defaultFx": "glide", "totalSlotSec": 180, "slides": [{"id": "cover", "title": "Brévane Simply", "dark": false, "fx": "fade", "steps": 0}, {"id": "ops-proof", "title": "Three leaks we fix first", "dark": false, "fx": "glide", "steps": 0}, {"id": "field-film", "title": "From paper sheet to pocket", "dark": true, "fx": "fade", "steps": 0}, {"id": "live-demo", "title": "See it in action", "dark": true, "fx": "fade", "steps": 0}, {"id": "trust", "title": "It proposes. You approve.", "dark": false, "fx": "glide", "steps": 0}, {"id": "roi", "title": "Cost vs. verified upside", "dark": false, "fx": "glide", "steps": 0}, {"id": "close", "title": "Service contract", "dark": true, "fx": "chapter", "steps": 1}], "runtimeVersion": "1.0.0"}) || {
     title: 'Deck',
     lang: 'en',
     runtimeVersion: '1.0.0',
