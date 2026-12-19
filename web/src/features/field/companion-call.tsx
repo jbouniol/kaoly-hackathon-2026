@@ -3,15 +3,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import {
-  ArrowUpRight,
+  ArrowUp,
+  Check,
+  CheckCircle2,
+  Circle,
+  Copy,
   Hand,
+  Keyboard,
   Mail,
   MessageSquareText,
   Mic,
   MicOff,
   PhoneCall,
   PhoneOff,
-  SendHorizontal,
+  Square,
   TriangleAlert,
   Video,
   VideoOff,
@@ -32,19 +37,30 @@ import {
   type CallPhase,
   type CallSpeaker,
 } from '@/contracts/call';
-import type { Part } from '@/contracts/snapshot';
+import type { SummaryDraft } from '@/contracts/http';
+import type { Job, Part } from '@/contracts/snapshot';
 import type { StorageMode } from '@/contracts/policy';
 import { assetTypeLabel } from '@/rules/common';
 import { companionQuestions } from '@/rules/companion';
 import { Button } from '@/ui/primitives/button';
+import { Disclosure } from '@/ui/primitives/controls';
 import { SummaryEmailModal } from '@/ui/summary-email';
 import styles from './companion-call.module.css';
 
 type LineInput = { speaker: CallSpeaker; text: string; final: boolean; id?: string };
 type SavedTurn = { speaker: CallSpeaker; text: string };
+type RecapState = {
+  reason: CallEnd;
+  wasVoice: boolean;
+  turns: SavedTurn[];
+  draft: SummaryDraft;
+  loading: boolean;
+};
 
 const MAX_TRANSCRIPT_LINES = 60;
 const WAVE_WEIGHTS = [0.35, 0.65, 0.9, 0.55, 1, 0.7, 0.85, 0.5, 0.3];
+const DONE_PATTERN =
+  /\b(?:done|completed|finished|checked|verified|confirmed|replaced|installed|measured|tested|read|found|noted|fait|effectué|vérifié|confirmé|remplacé|installé|mesuré|testé|contrôlé|relevé|terminé)\b/iu;
 
 let lineSequence = 0;
 function createLineId() {
@@ -82,17 +98,17 @@ export function updateTranscript(lines: CallLine[], next: LineInput): CallLine[]
 }
 
 const modes: Record<CallMode, string> = {
-  live: 'Free-form conversation',
-  guided: 'Work order voice guide',
+  live: 'Live voice & camera',
+  guided: 'Voice guide',
   text: 'Instant text chat',
 };
 const phases: Record<CallPhase, string> = {
   listening: 'Listening',
-  speaking: 'Companion is speaking',
-  thinking: 'Thinking',
+  speaking: 'Speaking',
+  thinking: 'Thinking…',
 };
 const endings: Record<CallEnd, string> = {
-  hangup: 'Call ended.',
+  hangup: 'Session ended.',
   timeout: 'Call ended: maximum duration reached.',
   hidden: 'Call stopped after leaving the work order.',
   connection: 'Connection lost. Try again or continue in text chat.',
@@ -104,6 +120,7 @@ function clock(seconds: number) {
     .map((value) => String(value).padStart(2, '0'))
     .join(':');
 }
+
 function Duration() {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
@@ -115,10 +132,60 @@ function Duration() {
     return () => window.clearInterval(interval);
   }, []);
   return (
-    <span role="timer" aria-label="Call duration">
+    <span className={styles.timer} role="timer" aria-label="Call duration">
       {clock(elapsed)} / {clock(CALL_SECONDS)}
     </span>
   );
+}
+
+function buildFallbackRecap(job: Job, turns: SavedTurn[], part?: Part): SummaryDraft {
+  const userTurns = turns.filter((t) => t.speaker === 'user').map((t) => t.text);
+  const guideTurns = turns.filter((t) => t.speaker === 'guide').map((t) => t.text);
+  const bullets = turns
+    .slice(-4)
+    .map((t) => `${t.speaker === 'user' ? 'You' : 'Companion'}: ${t.text}`);
+  const nextActions: string[] = [];
+  if (job.priorReturns.length > 0) {
+    nextActions.push('Confirm with dispatch whether the prior repair resolved this fault.');
+  }
+  if (job.asset.gas && job.asset.chargeGrams === null) {
+    nextActions.push(
+      `Read and record the ${job.asset.gas} refrigerant charge from the rating plate.`,
+    );
+  }
+  if (part && part.stock.Vénissieux === 0 && job.branch === 'Vénissieux') {
+    nextActions.push(
+      `Verify part availability (${part.label} — 0 in Lyon, ${part.stock.Gennevilliers} in Paris).`,
+    );
+  }
+  nextActions.push(
+    'Dictate or confirm the work order facts so Operations can review and log them.',
+  );
+  const headline =
+    userTurns.length > 0
+      ? `Discussed ${job.clientName} (${assetTypeLabel(job.asset.type)} ${job.asset.brand}) — ${turns.length} exchanges.`
+      : (guideTurns[0] ?? `Reviewed ${job.clientName} before starting work.`);
+  return {
+    subject: `Call recap · ${job.clientName} (${job.id})`,
+    audience: 'dispatch',
+    headline,
+    bullets: bullets.length ? bullets : [headline],
+    nextActions,
+    risks: [],
+    plainText: [
+      `Call recap — ${job.clientName} (${job.id})`,
+      headline,
+      '',
+      'What was discussed:',
+      ...bullets.map((b) => `- ${b}`),
+      '',
+      'To do next:',
+      ...nextActions.map((a) => `- ${a}`),
+    ].join('\n'),
+    source: 'deterministic',
+    generatedAt: new Date().toISOString(),
+    usage: null,
+  };
 }
 
 export function Consent({
@@ -137,47 +204,40 @@ export function Consent({
       <h3>{modes[mode]}</h3>
       {mode === 'live' ? (
         <p>
-          Speak freely in English or French about this job. Audio, camera frames (1 frame/s), and
-          technical details from the work order are sent to the voice service. You can turn off the
-          camera at any time.
+          Speak naturally in English or French. Audio, camera frames (1/s), and this work order are
+          shared with the voice assistant — you can turn off the camera anytime.
+        </p>
+      ) : mode === 'guided' ? (
+        <p>
+          Ask about this unit, stock, or contract in English or French. Your browser’s transcription
+          service listens in one language at a time.
         </p>
       ) : (
-        <>
-          <p>
-            This guide uses the work order and replies in English or French. Ask a question about
-            the unit, stock, or contract.
-          </p>
-          {mode === 'guided' ? (
-            <p>
-              Your browser’s speech recognition listens in one language at a time and may send your
-              voice to its transcription service. Use the EN / FR button to switch the microphone.
-            </p>
-          ) : (
-            <p>
-              Choose or type a question in English or French. Replies stay silent by default; you
-              can turn on Read aloud at any time.
-            </p>
-          )}
-        </>
+        <p>
+          Ask about this unit, stock, or contract in English or French. Replies stay silent unless
+          you turn on Read aloud.
+        </p>
       )}
       <p className={styles.confidentiality}>
-        This conversation does not change your note or the work order. You can summarize and email
-        the exchange before leaving.
+        Nothing changes on the work order until you confirm. A recap is generated when the call
+        ends.
       </p>
-      {callOption && (
-        <Button type="button" onClick={() => start(callOption)}>
-          <PhoneCall aria-hidden size={20} />
-          Start call
+      <div className={styles.consentActions}>
+        {callOption && (
+          <Button type="button" onClick={() => start(callOption)}>
+            <PhoneCall aria-hidden size={18} />
+            Start call
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant={callOption ? 'secondary' : 'primary'}
+          onClick={() => start('text')}
+        >
+          <MessageSquareText aria-hidden size={18} />
+          Instant text chat
         </Button>
-      )}
-      <Button
-        type="button"
-        variant={callOption ? 'secondary' : 'primary'}
-        onClick={() => start('text')}
-      >
-        <MessageSquareText aria-hidden size={19} />
-        Instant text chat
-      </Button>
+      </div>
     </div>
   );
 }
@@ -214,7 +274,7 @@ export function trackTranscript(
   };
 }
 
-function Transcript({ lines }: { lines: CallLine[] }) {
+function Transcript({ lines, thinking }: { lines: CallLine[]; thinking?: boolean }) {
   const container = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLOListElement>(null);
   const tracker = useRef<ReturnType<typeof trackTranscript> | null>(null);
@@ -223,7 +283,6 @@ function Transcript({ lines }: { lines: CallLine[] }) {
     if (!node || !content.current) return;
     const scroll = trackTranscript(node);
     tracker.current = scroll;
-    // The controls resize the viewport independently of the streaming text.
     const observer = new ResizeObserver(scroll.follow);
     observer.observe(node);
     observer.observe(content.current);
@@ -234,13 +293,13 @@ function Transcript({ lines }: { lines: CallLine[] }) {
   }, []);
   useLayoutEffect(() => {
     tracker.current?.follow();
-  }, [lines]);
+  }, [lines, thinking]);
   return (
     <div
       ref={container}
       className={styles.transcript}
       role="region"
-      aria-label="Call transcript"
+      aria-label="Conversation"
       tabIndex={0}
       onPointerDown={() => tracker.current?.startReview()}
       onPointerUp={() => tracker.current?.endReview()}
@@ -252,12 +311,28 @@ function Transcript({ lines }: { lines: CallLine[] }) {
       onScroll={() => tracker.current?.onScroll()}
     >
       <ol ref={content}>
-        {lines.map((line) => (
-          <li key={line.id} data-speaker={line.speaker}>
-            <strong>{line.speaker === 'user' ? 'You' : 'Companion'}</strong>
-            <p>{line.text}</p>
+        {lines.map((line, index) => {
+          const sameAsPrev = index > 0 && lines[index - 1].speaker === line.speaker;
+          return (
+            <li key={line.id} data-speaker={line.speaker} data-grouped={sameAsPrev || undefined}>
+              {!sameAsPrev && line.speaker === 'guide' && (
+                <span className={styles.speakerLabel}>Companion</span>
+              )}
+              <div className={styles.bubble}>
+                <p>{line.text}</p>
+              </div>
+            </li>
+          );
+        })}
+        {thinking && (
+          <li data-speaker="guide" aria-label="Companion is thinking">
+            <div className={styles.thinkingDots}>
+              <span />
+              <span />
+              <span />
+            </div>
           </li>
-        ))}
+        )}
       </ol>
     </div>
   );
@@ -295,7 +370,7 @@ export function CompanionCall({ part, disabled, open, onOpenChange, initialMode 
     <Dialog.Root open={open} onOpenChange={change}>
       <Dialog.Trigger asChild>
         <Button className={styles.trigger} disabled={disabled} type="button">
-          <PhoneCall size={24} aria-hidden />
+          <PhoneCall size={22} aria-hidden />
           Call companion
         </Button>
       </Dialog.Trigger>
@@ -309,7 +384,7 @@ export function CompanionCall({ part, disabled, open, onOpenChange, initialMode 
               transcript={lastTranscript}
               trigger={
                 <Button type="button" variant="secondary" className={styles.endedAction}>
-                  <Mail aria-hidden size={16} />
+                  <Mail aria-hidden size={15} />
                   Summarize &amp; email
                 </Button>
               }
@@ -354,13 +429,13 @@ export function QuickQuestions({
 }) {
   const detailLabel = detailQuestions[locale];
   return (
-    <div className={styles.questions} role="group" aria-label="Questions about this work order">
+    <div className={styles.questions} role="group" aria-label="Suggested questions">
       {questions.map((value, index) => {
         const detail = index === 0 && hasReply;
+        const text = detail ? detailLabel : value;
         return (
-          <button type="button" key={value} onClick={() => ask(detail ? detailLabel : value)}>
-            {detail ? detailLabel : value}
-            <ArrowUpRight size={18} aria-hidden />
+          <button type="button" key={value} className={styles.chip} onClick={() => ask(text)}>
+            {text}
           </button>
         );
       })}
@@ -404,41 +479,64 @@ export function CallKeys({
   return (
     <div className={styles.keys}>
       {mode !== 'text' && (
-        <Button variant="secondary" type="button" aria-pressed={muted} onClick={toggleMute}>
+        <button
+          type="button"
+          className={styles.dockBtn}
+          aria-pressed={muted}
+          aria-label={muted ? 'Unmute' : 'Mute microphone'}
+          title={muted ? 'Unmute' : 'Mute microphone'}
+          onClick={toggleMute}
+        >
           {muted ? <MicOff aria-hidden size={18} /> : <Mic aria-hidden size={18} />}
-          {muted ? 'Unmute' : 'Mute microphone'}
-        </Button>
+          <span>{muted ? 'Unmute' : 'Mute microphone'}</span>
+        </button>
       )}
       {canInterrupt(phase) && (
-        <Button variant="secondary" type="button" onClick={interrupt}>
+        <button
+          type="button"
+          className={`${styles.dockBtn} ${styles.dockAccent}`}
+          onClick={interrupt}
+        >
           <Hand aria-hidden size={18} />
-          Interrupt
-        </Button>
+          <span>Interrupt</span>
+        </button>
       )}
       {showSilent && (
-        <Button variant="secondary" type="button" aria-pressed={!silent} onClick={toggleSilent}>
+        <button
+          type="button"
+          className={styles.dockBtn}
+          aria-pressed={!silent}
+          onClick={toggleSilent}
+        >
           {silent ? <Volume2 aria-hidden size={18} /> : <VolumeX aria-hidden size={18} />}
-          {silent ? 'Read aloud' : 'Silent'}
-        </Button>
+          <span>{silent ? 'Read aloud' : 'Silent'}</span>
+        </button>
       )}
       {showLocale && (
-        <Button
-          variant="secondary"
+        <button
           type="button"
+          className={styles.dockBtn}
           aria-pressed={locale === 'fr'}
           aria-label={
             locale === 'en' ? 'Switch voice language to French' : 'Switch voice language to English'
           }
           onClick={toggleLocale}
         >
-          {locale === 'en' ? 'EN · Switch to FR' : 'FR · Switch to EN'}
-        </Button>
+          <span>{locale.toUpperCase()}</span>
+        </button>
       )}
       {mode === 'live' && (
-        <Button variant="secondary" type="button" aria-pressed={camera} onClick={toggleCamera}>
-          {camera ? <VideoOff aria-hidden size={18} /> : <Video aria-hidden size={18} />}
-          {camera ? 'Turn off camera' : 'Turn on camera'}
-        </Button>
+        <button
+          type="button"
+          className={styles.dockBtn}
+          aria-pressed={camera}
+          aria-label={camera ? 'Turn off camera' : 'Turn on camera'}
+          title={camera ? 'Turn off camera' : 'Turn on camera'}
+          onClick={toggleCamera}
+        >
+          {camera ? <Video aria-hidden size={18} /> : <VideoOff aria-hidden size={18} />}
+          <span>{camera ? 'Turn off camera' : 'Turn on camera'}</span>
+        </button>
       )}
     </div>
   );
@@ -470,6 +568,118 @@ function CameraPreview({ stream }: { stream: MediaStream }) {
   );
 }
 
+function RecapView({ job, recap, onDone }: { job: Job; recap: RecapState; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const { draft, turns, loading } = recap;
+  const doneItems = useMemo(() => {
+    const fromBullets = draft.bullets.filter((line) => DONE_PATTERN.test(line));
+    if (fromBullets.length > 0) return fromBullets;
+    return turns
+      .filter((t) => t.speaker === 'user' && DONE_PATTERN.test(t.text))
+      .map((t) => t.text);
+  }, [draft.bullets, turns]);
+
+  const discussed = useMemo(() => {
+    const doneSet = new Set(doneItems);
+    const remaining = draft.bullets.filter((line) => !doneSet.has(line));
+    return remaining.length > 0 ? remaining : draft.bullets;
+  }, [draft.bullets, doneItems]);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(draft.plainText);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* Clipboard optional. */
+    }
+  }
+
+  return (
+    <div className={styles.recap}>
+      <div className={styles.recapTop}>
+        <span className="bs-label text-muted">
+          {recap.wasVoice ? 'Call recap' : 'Conversation recap'}
+          {loading ? ' · refining…' : draft.source === 'model' ? ' · AI summary' : ''}
+        </span>
+        <h3>{draft.headline}</h3>
+      </div>
+
+      <section className={styles.recapSection}>
+        <h4>What was discussed</h4>
+        <ul>
+          {discussed.slice(0, 5).map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </section>
+
+      <section className={styles.recapSection}>
+        <h4>Done / observed</h4>
+        {doneItems.length > 0 ? (
+          <ul className={styles.checkList}>
+            {doneItems.slice(0, 5).map((item) => (
+              <li key={item}>
+                <CheckCircle2 size={15} className="text-success" aria-hidden />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.recapEmpty}>
+            No completed action recorded yet — confirm facts in the work order below.
+          </p>
+        )}
+      </section>
+
+      <section className={styles.recapSection}>
+        <h4>To do next</h4>
+        <ul className={styles.checkList}>
+          {draft.nextActions.slice(0, 5).map((item) => (
+            <li key={item}>
+              <Circle size={14} className="text-copper" aria-hidden />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {turns.length > 0 && (
+        <Disclosure summary={`Transcript (${turns.length})`}>
+          <ol className={styles.recapTranscript}>
+            {turns.map((turn, i) => (
+              <li key={`${turn.speaker}-${i}`}>
+                <strong>{turn.speaker === 'user' ? 'You' : 'Companion'}:</strong> {turn.text}
+              </li>
+            ))}
+          </ol>
+        </Disclosure>
+      )}
+
+      <div className={styles.recapActions}>
+        <SummaryEmailModal
+          scope="call"
+          jobId={job.id}
+          transcript={turns}
+          trigger={
+            <Button type="button">
+              <Mail size={16} aria-hidden />
+              Send by email
+            </Button>
+          }
+        />
+        <Button type="button" variant="secondary" onClick={handleCopy}>
+          {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+        <Button type="button" variant="plain" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 type Session = { controller: AbortController; handle?: CallHandle };
 
 function toSavedTurns(lines: CallLine[]): SavedTurn[] {
@@ -491,7 +701,7 @@ function CallSheet({
   autoStartText: boolean;
   onExit: (reason: CallEnd, transcript: SavedTurn[]) => void;
 }) {
-  const { job, recordUsage, chat } = useWorkbench();
+  const { job, recordUsage, chat, summarize } = useWorkbench();
   const [mode, setMode] = useState<CallMode | null>(autoStartText ? 'text' : null);
   const [phase, setPhase] = useState<CallPhase | null>(null);
   const [connected, setConnected] = useState(false);
@@ -503,14 +713,25 @@ function CallSheet({
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [locale, setLocale] = useState<CallLocale>('en');
   const [question, setQuestion] = useState('');
+  const [showVoiceInput, setShowVoiceInput] = useState(false);
+  const [recap, setRecap] = useState<RecapState | null>(null);
   const session = useRef<Session | null>(null);
+  const modeRef = useRef<CallMode | null>(mode);
   const waveBars = useRef<(HTMLSpanElement | null)[]>([]);
   const linesRef = useRef<CallLine[]>([]);
   const root = useRef<HTMLDivElement>(null);
-  const status = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const autoStarted = useRef(false);
+  const recapSeq = useRef(0);
 
   const finalLines = useMemo(() => toSavedTurns(lines), [lines]);
+  const hasUserTurn = useMemo(() => lines.some((l) => l.speaker === 'user'), [lines]);
+  const isVoice = mode === 'live' || mode === 'guided';
+  const isText = mode === 'text';
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
 
   function resetWave() {
     for (const bar of waveBars.current) {
@@ -519,11 +740,10 @@ function CallSheet({
   }
 
   useEffect(() => {
-    if (mode) status.current?.focus({ preventScroll: true });
-  }, [mode]);
+    if (isText && connected) inputRef.current?.focus({ preventScroll: true });
+  }, [isText, connected]);
 
   useEffect(() => {
-    // The on-screen keyboard changes the visual viewport, not always the layout viewport.
     const viewport = window.visualViewport;
     const overlay = root.current?.parentElement;
     function fit() {
@@ -541,29 +761,69 @@ function CallSheet({
       session.current = null;
       call?.controller.abort();
       call?.handle?.hangup();
+      recapSeq.current += 1;
     };
   }, []);
 
-  function end(reason: CallEnd) {
+  function openRecap(reason: CallEnd, wasVoice: boolean, turns: SavedTurn[]) {
+    const seq = ++recapSeq.current;
+    const fallback = buildFallbackRecap(job, turns, part);
+    setRecap({ reason, wasVoice, turns, draft: fallback, loading: !!summarize });
+    if (!summarize) return;
+    void summarize({
+      scope: 'call',
+      jobId: job.id,
+      audience: 'dispatch',
+      transcript: turns.slice(-40),
+    })
+      .then((draft) => {
+        if (seq !== recapSeq.current) return;
+        setRecap((prev) => (prev ? { ...prev, draft, loading: false } : prev));
+      })
+      .catch(() => {
+        if (seq !== recapSeq.current) return;
+        setRecap((prev) => (prev ? { ...prev, loading: false } : prev));
+      });
+  }
+
+  function end(reason: CallEnd, forceRecap = false) {
     const call = session.current;
-    if (!call) return;
+    if (!call) {
+      if (recap) onExit(recap.reason, recap.turns);
+      else onExit(reason, []);
+      return;
+    }
+    const wasVoice = modeRef.current === 'live' || modeRef.current === 'guided';
     session.current = null;
     call.controller.abort();
     if (reason === 'hangup') call.handle?.hangup();
     const saved = toSavedTurns(linesRef.current);
+    setConnected(false);
+    setPhase(null);
+    setCamera(false);
+    setCameraStream(null);
+    setMuted(false);
+    setShowVoiceInput(false);
+    resetWave();
+
     if (reason === 'connection' || reason === 'microphone') {
       setNotice(endings[reason]);
       setMode(null);
-      setConnected(false);
-      setPhase(null);
       setLines([]);
       linesRef.current = [];
       setQuestion('');
-      setCamera(false);
-      setCameraStream(null);
-      setMuted(false);
-      resetWave();
-    } else onExit(reason, saved);
+      return;
+    }
+    if (
+      (wasVoice || forceRecap) &&
+      (reason === 'hangup' || reason === 'timeout') &&
+      saved.length > 0
+    ) {
+      setMode(null);
+      openRecap(reason, wasVoice, saved);
+      return;
+    }
+    onExit(reason, saved);
   }
 
   async function start(nextMode: CallMode) {
@@ -572,8 +832,10 @@ function CallSheet({
     session.current = call;
     const { signal } = call.controller;
     const startSilent = nextMode === 'text';
+    setRecap(null);
     setNotice('');
     setMode(nextMode);
+    modeRef.current = nextMode;
     setSilent(startSilent);
     setCamera(nextMode === 'live');
     try {
@@ -659,8 +921,7 @@ function CallSheet({
   useEffect(() => {
     if (!autoStartText || autoStarted.current) return;
     autoStarted.current = true;
-    const task = Promise.resolve().then(() => startRef.current('text'));
-    void task;
+    void Promise.resolve().then(() => startRef.current('text'));
   }, [autoStartText]);
 
   function ask(text: string) {
@@ -669,210 +930,287 @@ function CallSheet({
     session.current.handle.ask(value);
   }
 
-  const listening = phase === 'listening';
-  const micInactive = mode === 'text' || muted;
-  const state = !connected
-    ? mode === 'text'
-      ? 'Opening text chat…'
-      : 'Starting call…'
-    : listening && micInactive
-      ? muted
-        ? 'Microphone muted'
-        : 'Ask a question'
+  const micInactive = isText || muted;
+  const voiceStatus = !connected
+    ? 'Connecting…'
+    : muted
+      ? 'Muted'
       : phase
         ? phases[phase]
-        : mode === 'text'
-          ? 'Ready'
-          : 'Call connected';
-  const wavePhase = !connected ? 'thinking' : micInactive && listening ? 'idle' : (phase ?? 'idle');
+        : 'Connected';
+  const wavePhase = !connected
+    ? 'thinking'
+    : micInactive && phase === 'listening'
+      ? 'idle'
+      : (phase ?? 'idle');
+  const subtitle = `${assetTypeLabel(job.asset.type)} ${job.asset.brand} · ${job.branch}`;
+
+  const busy = canInterrupt(phase);
+  const hasText = question.trim().length > 0;
+  const composer = (
+    <div className={styles.composerWrap}>
+      <form
+        className={styles.composer}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!hasText) return;
+          ask(question);
+          setQuestion('');
+        }}
+      >
+        <input
+          ref={inputRef}
+          className={styles.composerInput}
+          type="text"
+          autoComplete="off"
+          maxLength={MAX_QUESTION_LENGTH}
+          aria-label="Ask a question"
+          placeholder="Ask in English or French…"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
+        <div className={styles.composerTools}>
+          {isText && (
+            <>
+              <button
+                type="button"
+                className={styles.ghostIcon}
+                aria-pressed={locale === 'fr'}
+                aria-label={
+                  locale === 'en' ? 'Switch language to French' : 'Switch language to English'
+                }
+                title="Switch language (EN / FR)"
+                onClick={() => {
+                  const next: CallLocale = locale === 'en' ? 'fr' : 'en';
+                  setLocale(next);
+                  session.current?.handle?.setLocale?.(next);
+                }}
+              >
+                {locale.toUpperCase()}
+              </button>
+              <button
+                type="button"
+                className={styles.ghostIcon}
+                aria-pressed={!silent}
+                aria-label={silent ? 'Read aloud' : 'Silent'}
+                title={silent ? 'Read replies aloud' : 'Mute replies'}
+                onClick={() => {
+                  const next = !silent;
+                  setSilent(next);
+                  session.current?.handle?.setSilent?.(next);
+                }}
+              >
+                {silent ? <VolumeX size={16} aria-hidden /> : <Volume2 size={16} aria-hidden />}
+              </button>
+            </>
+          )}
+          {busy && !hasText ? (
+            <button
+              type="button"
+              className={styles.stopBtn}
+              aria-label="Interrupt"
+              title="Stop reply"
+              onClick={() => session.current?.handle?.interrupt()}
+            >
+              <Square size={13} fill="currentColor" aria-hidden />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className={styles.sendBtn}
+              disabled={!hasText}
+              aria-label="Send question"
+              title="Send"
+            >
+              <ArrowUp size={17} strokeWidth={2.25} aria-hidden />
+            </button>
+          )}
+        </div>
+      </form>
+      <p className={styles.safety}>
+        <TriangleAlert aria-hidden size={12} />
+        Don’t read or type while driving — use hands-free voice.
+      </p>
+    </div>
+  );
 
   return (
     <Dialog.Content
       className={styles.sheet}
-      data-active={!!mode}
+      data-active={!!mode || !!recap}
+      data-mode={mode ?? (recap ? 'recap' : 'consent')}
       ref={root}
       onInteractOutside={(e) => {
-        if (mode) e.preventDefault();
+        if (isVoice) e.preventDefault();
       }}
       onEscapeKeyDown={(e) => {
         if (mode) {
           e.preventDefault();
           end('hangup');
+        } else if (recap) {
+          e.preventDefault();
+          onExit(recap.reason, recap.turns);
         }
       }}
     >
-      <div className={styles.head}>
-        <Dialog.Title>
-          {mode === 'text' ? (
-            <MessageSquareText aria-hidden size={18} />
-          ) : (
-            <PhoneCall aria-hidden size={18} />
-          )}
-          Companion
-        </Dialog.Title>
-        {connected ? <Duration /> : <span>{clock(CALL_SECONDS)} max</span>}
-        {!mode && (
-          <Dialog.Close asChild>
-            <Button type="button" variant="plain" aria-label="Close">
-              <X aria-hidden size={20} />
-            </Button>
-          </Dialog.Close>
-        )}
-      </div>
-      <div className={styles.body}>
-        <div className={styles.site}>
-          <h2>{job.clientName}</h2>
-          <Dialog.Description>
-            {assetTypeLabel(job.asset.type)} {job.asset.brand} · {job.branch}
-          </Dialog.Description>
+      <header className={styles.head}>
+        <div className={styles.headText}>
+          <Dialog.Title className={styles.headTitle}>{job.clientName}</Dialog.Title>
+          <Dialog.Description className={styles.headSub}>{subtitle}</Dialog.Description>
         </div>
-        {notice && (
-          <p role="alert" className={styles.notice}>
-            {notice}
-          </p>
-        )}
-        {!mode ? (
-          <Consent mode={preferred} voiceMode={voiceMode} start={start} />
-        ) : (
-          <>
-            <div className={styles.state} role="status" tabIndex={-1} ref={status}>
-              <div className={styles.stateHead}>
-                {phase === 'speaking' ? (
-                  <Volume2 aria-hidden size={22} />
-                ) : mode === 'text' ? (
-                  <MessageSquareText aria-hidden size={22} />
-                ) : muted ? (
-                  <MicOff aria-hidden size={22} />
-                ) : (
-                  <Mic aria-hidden size={22} />
-                )}
-                <strong>{state}</strong>
-                <div className={styles.stateMeta}>
-                  {mode === 'live' && <span className={styles.localeBadge}>EN / FR · auto</span>}
-                  <span>{modes[mode]}</span>
-                </div>
-              </div>
-              {mode !== 'text' && (
-                <div className={styles.wave} data-phase={wavePhase} aria-hidden>
-                  {WAVE_WEIGHTS.map((_, index) => (
-                    <span
-                      key={index}
-                      ref={(node) => {
-                        waveBars.current[index] = node;
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
-              {connected && canInterrupt(phase) && (
-                <p>
-                  {!micInactive
-                    ? 'Speak to interrupt, or tap “Interrupt”.'
-                    : 'Tap “Interrupt” to stop the reply.'}
-                </p>
-              )}
-            </div>
-            {cameraStream && <CameraPreview stream={cameraStream} />}
-            {lines.length > 0 && <Transcript lines={lines} />}
-            {connected && (
-              <>
-                <QuickQuestions
-                  questions={companionQuestions(job, locale)}
-                  hasReply={phase === 'speaking' || lines.some((line) => line.speaker === 'guide')}
-                  locale={locale}
-                  ask={ask}
-                />
-                <p className={styles.safety}>
-                  <TriangleAlert aria-hidden size={15} />
-                  Do not read or type while driving. Park safely or use hands-free voice.
-                </p>
-                <form
-                  className={styles.ask}
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    ask(question);
-                    setQuestion('');
-                  }}
+        <div className={styles.headRight}>
+          {isVoice && connected && <Duration />}
+          {!mode && !recap && preferred !== 'text' && (
+            <span className={styles.timer}>{clock(CALL_SECONDS)} max</span>
+          )}
+          {mode && finalLines.length > 0 && (
+            <SummaryEmailModal
+              scope="call"
+              jobId={job.id}
+              transcript={finalLines}
+              trigger={
+                <button
+                  type="button"
+                  className={styles.headIcon}
+                  aria-label="Summarize & email"
+                  title="Summarize & email"
                 >
-                  <input
-                    className="bs-input"
-                    type="text"
-                    autoComplete="off"
-                    maxLength={MAX_QUESTION_LENGTH}
-                    aria-label="Ask a question"
-                    placeholder="Ask in English or French…"
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                  />
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    disabled={!question.trim()}
-                    aria-label="Send question"
-                  >
-                    <SendHorizontal aria-hidden size={20} />
-                  </Button>
-                </form>
-              </>
-            )}
-          </>
-        )}
-      </div>
-      {mode && (
-        <footer className={styles.footer}>
-          {connected && (
-            <CallKeys
-              mode={mode}
-              phase={phase}
-              muted={muted}
-              camera={camera}
-              silent={silent}
-              locale={locale}
-              toggleLocale={() => {
-                const next: CallLocale = locale === 'en' ? 'fr' : 'en';
-                setLocale(next);
-                session.current?.handle?.setLocale?.(next);
-              }}
-              toggleSilent={() => {
-                const next = !silent;
-                setSilent(next);
-                session.current?.handle?.setSilent?.(next);
-              }}
-              interrupt={() => session.current?.handle?.interrupt()}
-              toggleMute={() => {
-                const next = !muted;
-                setMuted(next);
-                session.current?.handle?.mute(next);
-                if (next) resetWave();
-              }}
-              toggleCamera={() => {
-                setNotice('');
-                const next = !camera;
-                setCamera(next);
-                session.current?.handle?.camera(next);
-              }}
+                  <Mail size={17} aria-hidden />
+                </button>
+              }
             />
           )}
-          <div className={styles.footerActions}>
-            {finalLines.length > 0 && (
-              <SummaryEmailModal
-                scope="call"
-                jobId={job.id}
-                transcript={finalLines}
-                trigger={
-                  <Button type="button" variant="secondary" className={styles.summaryBtn}>
-                    <Mail aria-hidden size={18} />
-                    Summarize &amp; email
-                  </Button>
-                }
+          {isText && hasUserTurn && (
+            <button type="button" className={styles.headRecap} onClick={() => end('hangup', true)}>
+              Recap
+            </button>
+          )}
+          {!isVoice && (
+            <button
+              type="button"
+              className={styles.headIcon}
+              aria-label="Close"
+              onClick={() => {
+                if (mode) end('hangup');
+                else if (recap) onExit(recap.reason, recap.turns);
+                else onExit('hangup', []);
+              }}
+            >
+              <X size={18} aria-hidden />
+            </button>
+          )}
+        </div>
+      </header>
+
+      {notice && (
+        <p role="alert" className={styles.notice}>
+          {notice}
+        </p>
+      )}
+
+      {recap ? (
+        <div className={styles.body}>
+          <RecapView job={job} recap={recap} onDone={() => onExit(recap.reason, recap.turns)} />
+        </div>
+      ) : !mode ? (
+        <div className={styles.body}>
+          <Consent mode={preferred} voiceMode={voiceMode} start={start} />
+        </div>
+      ) : (
+        <>
+          <div className={styles.body}>
+            {isVoice && (
+              <div className={styles.voiceStage} role="status" aria-live="polite">
+                {cameraStream && <CameraPreview stream={cameraStream} />}
+                <div className={styles.waveRow}>
+                  <div className={styles.wave} data-phase={wavePhase} aria-hidden>
+                    {WAVE_WEIGHTS.map((_, index) => (
+                      <span
+                        key={index}
+                        ref={(node) => {
+                          waveBars.current[index] = node;
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <span className={styles.voiceLabel}>
+                    {voiceStatus}
+                    {mode === 'live' ? ' · EN / FR' : ''}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <Transcript lines={lines} thinking={isText && phase === 'thinking'} />
+
+            {connected && isText && !hasUserTurn && (
+              <QuickQuestions
+                questions={companionQuestions(job, locale)}
+                hasReply={lines.some((line) => line.speaker === 'guide')}
+                locale={locale}
+                ask={ask}
               />
             )}
-            <Button type="button" className={styles.hangup} onClick={() => end('hangup')}>
-              <PhoneOff aria-hidden size={20} />
-              {mode === 'text' ? 'End chat' : 'Hang up'}
-            </Button>
           </div>
-        </footer>
+
+          <footer className={styles.footer}>
+            {connected && (isText || showVoiceInput) && composer}
+
+            {isVoice && (
+              <div className={styles.dock}>
+                {connected && (
+                  <>
+                    <CallKeys
+                      mode={mode}
+                      phase={phase}
+                      muted={muted}
+                      camera={camera}
+                      silent={silent}
+                      locale={locale}
+                      toggleLocale={() => {
+                        const next: CallLocale = locale === 'en' ? 'fr' : 'en';
+                        setLocale(next);
+                        session.current?.handle?.setLocale?.(next);
+                      }}
+                      interrupt={() => session.current?.handle?.interrupt()}
+                      toggleMute={() => {
+                        const next = !muted;
+                        setMuted(next);
+                        session.current?.handle?.mute(next);
+                        if (next) resetWave();
+                      }}
+                      toggleCamera={() => {
+                        setNotice('');
+                        const next = !camera;
+                        setCamera(next);
+                        session.current?.handle?.camera(next);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className={styles.dockBtn}
+                      aria-pressed={showVoiceInput}
+                      aria-label={showVoiceInput ? 'Hide keyboard' : 'Type a message'}
+                      title="Type a question"
+                      onClick={() => setShowVoiceInput((v) => !v)}
+                    >
+                      <Keyboard size={18} aria-hidden />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className={styles.hangup}
+                  onClick={() => end('hangup')}
+                  aria-label="Hang up"
+                >
+                  <PhoneOff aria-hidden size={18} />
+                  <span>Hang up</span>
+                </button>
+              </div>
+            )}
+          </footer>
+        </>
       )}
     </Dialog.Content>
   );

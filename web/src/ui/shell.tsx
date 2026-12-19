@@ -427,16 +427,18 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
           </div>
 
           <div className={styles.utilities}>
-            {ready ? (
-              <Link href="/operations?thresholds=1" className={styles.statusLink} role="status">
-                <Device size={16} aria-hidden />
-                <span>{statusText}</span>
+            <span className="sr-only" role="status">
+              {statusText}
+            </span>
+            {(!ready || !shared) && (
+              <Link
+                href="/operations?thresholds=1"
+                className={styles.statusLink}
+                title="Local browser mode — open thresholds in Operations"
+              >
+                <Device size={15} aria-hidden />
+                <span>{!ready ? (notice ? 'Offline' : 'Connecting…') : 'Local only'}</span>
               </Link>
-            ) : (
-              <span className={styles.statusLink} role="status">
-                <Device size={16} aria-hidden />
-                <span>{statusText}</span>
-              </span>
             )}
 
             <SearchPicker

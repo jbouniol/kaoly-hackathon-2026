@@ -21,7 +21,7 @@ import {
 } from './media';
 
 const greeting =
-  'In one short sentence in English, tell me the priority for this job and suggest the best first check.';
+  'In English only (use strictly English or French for this entire call, never any other language): in one crisp sentence, state the single most important check on this work order and suggest the best first step.';
 
 const DUCK_GRACE_MS = 400;
 const DUCK_HOLD_MS = 260;
