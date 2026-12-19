@@ -14,11 +14,13 @@ describe('In-call job guide', () => {
     const guide = createGuide(dylan, board);
     expect(guide.greeting).toContain('Kalda');
     expect(guide.answer('Pourquoi ?')).toContain('23/11/2026');
-    expect(guide.answer('Attends, elle est où la carte ?')).toContain('0 à Lyon et 3 à Paris');
+    const stock = guide.answer('Attends, elle est où la carte ?');
+    expect(stock).toContain('À Lyon, il n’y en a plus');
+    expect(stock).toContain('3 à Paris');
     const detail = guide.answer('Tu peux me donner plus d’indications ?');
     expect(detail).toContain('livraison');
     expect(guide.answer('Répète')).toBe(detail);
-    expect(guide.answer('Et la prise en charge ?')).toContain('Confort échu');
+    expect(guide.answer('Et la prise en charge ?')).toContain('Confort a pris fin le 28/02/2025');
     expect(guide.answer('Tu peux préciser ?')).toContain('couverture');
     expect(guide.answer('Que dit la plaque ?')).toContain('charge manque');
     expect(guide.answer('Explique')).toContain('kilogrammes');

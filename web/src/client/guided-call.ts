@@ -1,10 +1,8 @@
 import type { CallHandle, GuidedCallOptions } from '../contracts/call';
+import { createGuidePlayback, guideAudioAvailable } from './guide-playback';
 
 const LANGUAGE = 'fr-FR';
 const NO_MIC = 'Micro indisponible. Vous pouvez poser votre question au clavier.';
-const NO_VOICE = 'Lecture vocale indisponible. Les réponses restent visibles à l’écran.';
-const ECHO_TAIL_MS = 1800;
-const VOICE_START_TIMEOUT_MS = 2000;
 const MAX_IDLE_RESTARTS = 2;
 
 // lib.dom provides result types but not the browser-specific recognizer constructors.
@@ -32,44 +30,16 @@ function recognitionConstructor() {
   return browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
 }
 
-function speechOutput() {
-  if (typeof window === 'undefined' || typeof window.SpeechSynthesisUtterance !== 'function')
-    return;
-  const output = window.speechSynthesis;
-  if (typeof output?.speak === 'function' && typeof output.cancel === 'function') return output;
-}
-
 export function guidedSpeechAvailable(): boolean {
-  return typeof recognitionConstructor() === 'function' && !!speechOutput();
-}
-
-function words(text: string) {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-// Web Speech exposes no audio reference for acoustic echo cancellation. Reject matching
-// fragments only during playback and its short recognition tail, not later repetitions.
-function isEcho(text: string, spoken: string) {
-  const heard = words(text);
-  if (!heard) return false;
-  // Short follow-ups such as “la pièce ?” may deliberately reuse words from the guide.
-  return (
-    ` ${spoken} `.startsWith(` ${heard} `) ||
-    (heard.split(' ').length >= 4 && ` ${spoken} `.includes(` ${heard} `))
-  );
+  return typeof recognitionConstructor() === 'function' && guideAudioAvailable();
 }
 
 export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHandle> {
   const { signal, onLine, onPhase, onNotice } = options;
   signal.throwIfAborted();
-  const output = speechOutput();
+  const playback = createGuidePlayback(options);
   const Recognition = options.speech === true ? recognitionConstructor() : undefined;
-  if (options.speech && (!output || typeof Recognition !== 'function')) {
+  if (options.speech && (!guideAudioAvailable() || typeof Recognition !== 'function')) {
     onNotice(NO_MIC);
     throw new Error(NO_MIC);
   }
@@ -79,59 +49,16 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
   let input: Recognizer | undefined;
   let restart: ReturnType<typeof setTimeout> | undefined;
   let idleRestarts = 0;
-  let playing: SpeechSynthesisUtterance | undefined;
-  let voiceDeadline: ReturnType<typeof setTimeout> | undefined;
-  let spoken = '';
-  let echoUntil = 0;
-
-  function finishPlayback(cancel: boolean) {
-    if (!playing) return;
-    clearTimeout(voiceDeadline);
-    playing = undefined;
-    echoUntil = performance.now() + ECHO_TAIL_MS;
-    if (cancel) output?.cancel();
-    if (!closed) onPhase('listening');
-  }
 
   function interrupt() {
-    finishPlayback(true);
+    if (playback.stop() && !closed) onPhase('listening');
   }
 
   function say(text: string) {
     if (closed) return;
     onLine('guide', text, true);
-    if (closed) return;
-    if (!output) {
-      onPhase('listening');
-      return;
-    }
-    try {
-      const utterance = new window.SpeechSynthesisUtterance(text);
-      utterance.lang = LANGUAGE;
-      playing = utterance;
-      utterance.onstart = () => {
-        if (playing !== utterance) return;
-        clearTimeout(voiceDeadline);
-        spoken = words(text);
-        onPhase('speaking');
-      };
-      utterance.onend = () => {
-        if (playing === utterance) finishPlayback(false);
-      };
-      const unavailable = () => {
-        if (playing !== utterance) return;
-        interrupt();
-        onNotice(NO_VOICE);
-      };
-      utterance.onerror = unavailable;
-      // Some WebViews accept speak() but never report either start or failure.
-      voiceDeadline = setTimeout(unavailable, VOICE_START_TIMEOUT_MS);
-      output.speak(utterance);
-    } catch {
-      if (playing) interrupt();
-      else onPhase('listening');
-      onNotice(NO_VOICE);
-    }
+    onPhase('thinking');
+    if (!closed) playback.play(text);
   }
 
   function ask(question: string) {
@@ -139,7 +66,6 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
     if (closed || !text) return;
     interrupt();
     onLine('user', text, true);
-    onPhase('thinking');
     say(options.answer(text));
   }
 
@@ -176,10 +102,11 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
       mic.interimResults = true;
       mic.onstart = () => {
         if (input !== mic) mic.abort();
-        else if (!playing) onPhase('listening');
+        else if (!playback.active()) onPhase('listening');
       };
       mic.onspeechstart = () => {
-        if (input === mic) interrupt();
+        // The loudspeaker also triggers speechstart. Wait for non-echo text during a clip.
+        if (input === mic && !playback.playingClip()) interrupt();
       };
       // Continuous results keep earlier finals and can revise multiple interim segments.
       let consumed = 0;
@@ -199,7 +126,7 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
           consumed = results.length;
           lastFinal = results[consumed - 1]?.[0]?.transcript;
         }
-        if (!text || ((playing || performance.now() < echoUntil) && isEcho(text, spoken))) return;
+        if (!text || playback.isEcho(text)) return;
         if (final) {
           idleRestarts = 0;
           ask(text);
@@ -225,7 +152,6 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
   }
 
   signal.addEventListener('abort', hangup, { once: true });
-  if (!output) onNotice(NO_VOICE);
   listen();
   say(options.greeting);
   return {

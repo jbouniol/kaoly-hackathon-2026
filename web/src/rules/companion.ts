@@ -30,24 +30,44 @@ export function briefing(job: Job, part?: Part) {
   const { asset } = job;
   const unit = `${asset.type} ${asset.brand}`;
   const history = prior
-    ? `Le bon du ${shortDate(prior.date)} indique un remplacement sur cette machine. Le lien avec ce retour reste à confirmer.`
-    : 'Aucun remplacement correspondant n’est confirmé sur ce bon.';
-  const schedule = `Créneau du ${shortDate(job.date)}, de ${job.slot.replace('-', ' à ')}. ${job.status === 'en_attente_piece' ? 'Livraison en attente, pas d’heure d’arrivée confirmée.' : 'Ce créneau ne garantit pas l’heure d’arrivée.'}`;
+    ? `Le ${shortDate(prior.date)}, un technicien a déjà changé cette pièce. Il faut vérifier si c’est bien la même panne.`
+    : 'Sur ce bon, je ne vois pas de remplacement confirmé pour cette panne.';
+  const schedule = `C’est prévu le ${shortDate(job.date)}, entre ${job.slot.replace('-', ' et ')}. ${job.status === 'en_attente_piece' ? 'Mais on attend encore la pièce.' : 'Je n’ai pas d’heure plus précise.'}`;
   const stock = requested
-    ? `${requested.label.replace(' / ', ', ')}. Au dernier relevé : ${requested.stock.Vénissieux} à Lyon et ${requested.stock.Gennevilliers} à Paris.`
-    : 'Le bon ne permet pas de confirmer le stock d’une pièce précise.';
+    ? requested.stock.Vénissieux === 0
+      ? requested.stock.Gennevilliers === 0
+        ? 'D’après le dernier relevé, il n’en reste ni à Lyon, ni à Paris.'
+        : `À Lyon, il n’y en a plus. Au dernier relevé, il en restait ${requested.stock.Gennevilliers} à Paris.`
+      : `Au dernier relevé, il y en avait ${requested.stock.Vénissieux} à Lyon et ${requested.stock.Gennevilliers} à Paris.`
+    : 'Je n’ai pas la référence de la pièce. Tu peux la vérifier avec le magasin ?';
   const plate = !asset.gas
-    ? 'Le fluide n’est pas renseigné sur la fiche.'
+    ? 'Je n’ai pas le type de fluide sur la fiche. Tu le vois sur la plaque ?'
     : asset.chargeGrams === null
-      ? `La fiche indique ${asset.gas}, mais la charge manque. Relève la masse totale en kilos sur la plaque.`
-      : `Le parc indique ${(asset.chargeGrams / 1000).toLocaleString('fr-FR')} kilos de ${asset.gas}. Vérifie la valeur sur la plaque.`;
+      ? `C’est du ${asset.gas}. La charge manque sur le bon. Tu vois un poids sur la plaque ?`
+      : `Sur la fiche, j’ai ${(asset.chargeGrams / 1000).toLocaleString('fr-FR')} ${asset.chargeGrams <= 1000 ? 'kilo' : 'kilos'} de ${asset.gas}. Tu as la même chose sur la plaque ?`;
   const next = prior
-    ? 'Avant de repartir, fais vérifier le bon du retour par le planning.'
+    ? 'Avant de repartir, vérifie avec le planning si tu dois vraiment y retourner.'
     : cover.blocked
-      ? 'Vérifie le lien entre l’équipement et le contrat avec le bureau.'
+      ? 'Demande au bureau de vérifier si le contrat correspond bien à cette machine.'
       : job.status === 'en_attente_piece'
-        ? 'Vérifie la réception effective de la pièce avec le magasin avant le départ.'
-        : 'Commence par comparer la référence de la plaque au modèle indiqué sur le bon.';
+        ? 'Avant de partir, appelle le magasin pour vérifier que la pièce est bien arrivée.'
+        : 'Tu peux commencer par comparer le modèle sur la plaque avec celui du bon.';
+  let contract = cover.reason;
+  if (!cover.blocked) {
+    if (cover.tier) contract = `Oui, cette machine est couverte par la formule ${cover.tier}.`;
+    else if (!job.contract)
+      contract = 'Je ne vois pas de contrat pour cette machine. La visite est hors contrat.';
+    else if (job.contract.end && job.contract.end < job.date)
+      contract = `Le contrat ${job.contract.tier} a pris fin le ${shortDate(job.contract.end)}. Il ne couvre plus cette visite.`;
+  }
+  let check = 'Je ne peux pas te confirmer le dernier contrôle. Il faut regarder le registre.';
+  if (inspection?.kind === 'fluid_offer')
+    check = 'Le contrôle est à proposer à part. Aucun contrôle enregistré pour cette visite.';
+  else if (inspection?.kind === 'fluid_included')
+    check = 'Le contrôle est inclus dans le contrat. Il reste à le planifier.';
+  else if (inspection?.kind === 'fluid_review')
+    check =
+      asset.chargeGrams === null ? plate : 'Demande le justificatif du dernier contrôle au bureau.';
   return {
     unit,
     history,
@@ -56,13 +76,8 @@ export function briefing(job: Job, part?: Part) {
     stock,
     plate,
     model: asset.model,
-    contract: cover.reason,
-    inspection: inspection
-      ? [
-          inspection.title,
-          ...inspection.reasons.filter((line) => !line.includes('×')).slice(-2),
-        ].join('. ')
-      : 'La fiche seule ne permet pas de certifier qu’un contrôle a été fait.',
+    contract,
+    inspection: check,
     prior: !!prior,
   };
 }
@@ -76,30 +91,42 @@ const normalize = (text: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
+const fixed = {
+  caution: 'Là, je ne peux pas te guider. Mets-toi en sécurité et appelle le référent technique.',
+  approval: 'Je ne peux pas valider ça. Il faut le vérifier avec le bureau.',
+  warranty: 'Pour la garantie, il faut vérifier la pièce et la date de mise en service.',
+  pause: 'Oui, je t’écoute.',
+  unknown: 'Je n’ai pas cette information. On regarde ensemble le bon, le stock ou le contrat ?',
+};
+
 export function createGuide(job: Job, part?: Part) {
   const facts = briefing(job, part);
-  const proof = job.parentVisit
-    ? `Le diagnostic du ${shortDate(job.parentVisit.date)} est à comparer avec le bon de retour.`
-    : 'Vérifie le dossier avec le planning avant de conclure.';
   const details: Record<Topic, string> = {
     next: facts.prior ? facts.history : facts.plate,
-    history: `${proof} N’annule rien sans confirmation.`,
+    history: job.parentVisit
+      ? `Compare le diagnostic du ${shortDate(job.parentVisit.date)} avec le bon de retour. Le planning pourra te dire si tu dois y aller.`
+      : 'Vérifie avec le planning avant de repartir.',
     plate:
-      job.asset.chargeGrams === null
-        ? 'Cherche la ligne de charge totale en kilogrammes, près du type de fluide. Ne note pas une quantité d’appoint.'
+      job.asset.gas && job.asset.chargeGrams === null
+        ? 'Regarde à côté du nom du fluide. Ce qu’il nous faut, c’est la charge totale en kilogrammes.'
         : facts.inspection,
     stock: job.expectedPart
-      ? 'Le relevé ne prouve ni la réservation ni la livraison. Confirme avec le magasin avant tout transfert.'
-      : 'Précise la référence avec le magasin avant de commander.',
+      ? 'Appelle le magasin avant de partir. Même si la pièce est en stock, ça ne garantit pas la livraison.'
+      : 'Demande au magasin de vérifier la référence avant de commander.',
     contract:
-      'La couverture dépend de la machine et de la date de visite, pas du seul nom du client. Fais valider tout écart.',
+      'Pour vérifier la couverture, regarde la machine et la date de visite. Le nom du client ne suffit pas.',
     schedule:
       job.status === 'en_attente_piece'
-        ? 'Tant que la réception n’est pas confirmée, ne promets pas de passage.'
-        : 'Le planning contient un créneau, pas une position en direct.',
-    unit: `Modèle inscrit au parc : ${facts.model}. Compare-le à la plaque signalétique accessible, sans démonter l’appareil.`,
+        ? 'Tant que la pièce n’est pas arrivée, mieux vaut ne pas promettre d’heure au client.'
+        : 'Je vois le créneau prévu, mais pas la position du technicien.',
+    unit: 'Je t’ai mis le modèle à l’écran. Compare-le à la plaque, sans démonter la machine.',
   };
-  const greeting = `${facts.unit}. ${facts.next} Tu peux m’interrompre à tout moment.`;
+  const greeting = facts.prior
+    ? `Salut ! Pour la machine ${job.asset.brand}, j’ai un doute. On dirait que la pièce a déjà été changée. On vérifie ?`
+    : job.status === 'en_attente_piece'
+      ? 'Salut ! On attend encore une pièce. Tu veux qu’on regarde le stock ?'
+      : 'Salut ! J’ai le bon sous les yeux. Tu veux vérifier quoi en premier ?';
+  const machine = `${facts.unit}. Modèle : ${facts.model}.`;
   let topic: Topic = 'next';
   let last = greeting;
   function answer(question: string) {
@@ -117,22 +144,15 @@ export function createGuide(job: Job, part?: Part) {
         q,
       )
     )
-      return tell(
-        'Je ne peux pas guider cette manipulation. Mets-toi en sécurité et contacte le référent technique.',
-      );
+      return tell(fixed.caution);
     if (
       /\b(annul(?:e|er)|factur(?:e|er)|envoie|valid(?:e|er)|reserv(?:e|er)|commande (?:la|le|un|une)|tarif|montant|prix)\b/.test(
         q,
       )
     )
-      return tell(
-        'Je peux expliquer le bon, pas valider une opération. Le bureau doit vérifier la demande.',
-      );
+      return tell(fixed.approval);
     if (/\b(repete|redis|redire|pas entendu|pas compris|plus lentement)\b/.test(q)) return last;
-    if (/\b(garantie|constructeur)\b/.test(q))
-      return tell(
-        'La garantie constructeur est distincte du contrat. Fais vérifier la pièce et la date de mise en service avant toute demande.',
-      );
+    if (/\b(garantie|constructeur)\b/.test(q)) return tell(fixed.warranty);
     if (/\b(contrat|couvert\w*|couvre|formule|prise en charge)\b/.test(q))
       return discuss('contract');
     if (/\b(date|quand|jour)\b/.test(q) && /\b(remplac\w*|pose\w*|repar\w*)\b/.test(q))
@@ -158,7 +178,7 @@ export function createGuide(job: Job, part?: Part) {
     if (/\b(planning|arrivee|rendez vous|passage)\b/.test(q)) return discuss('schedule');
     if (/\b(modele|machine|equipement|marque|appareil|reference)\b/.test(q)) {
       topic = 'unit';
-      return tell(`${facts.unit}. ${details.unit}`);
+      return tell(machine);
     }
     if (/\b(commencer|faire|commence|premier|depart|priorite|repartir|prochaine etape)\b/.test(q))
       return discuss('next');
@@ -171,10 +191,22 @@ export function createGuide(job: Job, part?: Part) {
         return discuss(facts.prior ? 'history' : job.expectedPart ? 'stock' : 'plate');
       return tell(details[topic]);
     }
-    if (/^(attends?|stop|pause|pardon|arrete)$/.test(q)) return tell('Je t’écoute.');
-    return tell(
-      'Je n’ai pas cette information. Je peux préciser le planning, le contrat ou la fiche de la machine.',
-    );
+    if (/^(attends?|stop|pause|pardon|arrete)$/.test(q)) return tell(fixed.pause);
+    return tell(fixed.unknown);
   }
-  return { greeting, answer };
+  // Enumerate the same answers used at runtime for the offline voice renderer.
+  const lines = () => [
+    greeting,
+    machine,
+    facts.history,
+    facts.stock,
+    facts.plate,
+    facts.contract,
+    facts.next,
+    facts.schedule,
+    facts.inspection,
+    ...Object.values(details),
+    ...Object.values(fixed),
+  ];
+  return { greeting, answer, lines };
 }

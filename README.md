@@ -18,6 +18,8 @@ In **Observation · cet appareil**, decisions stay in the browser. The role swit
 
 **Appeler le compagnon** is separate from work order dictation. Guided mode uses fixed rules to answer questions from the selected job. Tap a topic or type without a microphone. Compatible browsers support French speech recognition and spoken replies. The microphone requires explicit consent; your browser may send audio to its speech service. You can interrupt a reply at any time.
 
+The guide selects each answer from the current job at runtime. The matching French audio is prepared offline with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) and the `ff_siwis` voice. Only the selected MP3 is requested. No microphone recording or customer note is used to generate these clips. The device’s French speech synthesizer is a fallback if a clip cannot start.
+
 Neither the work order nor the journal includes a conversation transcript. Free-form conversation requires server-side quotas backed by a database and stays off without one.
 
 ## What the records show
@@ -61,6 +63,8 @@ pnpm --dir web build
 ```
 
 Vercel uses `web` as its project root. Generate the snapshot before deployment. The `data:derive` pre-build step applies the TypeScript rules to that snapshot to produce billing aggregates, invoice price checks and a vehicle kit plan. Run it before type checking; the production build repeats it. The manual browser workflow needs no provider keys. Keep optional credentials on the server.
+
+The French recordings are already included. To refresh them after changing the guide, install FFmpeg with `libmp3lame`, download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) outside the repository, then run `uv run --python 3.12 scripts/render_voice.py /path/to/weights` from the repository root. No model weights are deployed.
 
 | Start here | Purpose |
 | --- | --- |
