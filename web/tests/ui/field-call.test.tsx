@@ -67,10 +67,22 @@ describe('Short-lived transcript', () => {
     scroll.follow();
     expect(viewport.scrollTop).toBe(160);
   });
+  it('follows new speech after an audio control has clamped the previous scroll offset', () => {
+    const viewport = { scrollTop: 0, scrollHeight: 400, clientHeight: 160 };
+    const scroll = trackTranscript(viewport);
+    scroll.follow();
+    viewport.scrollTop = 132;
+    viewport.clientHeight = 268;
+    viewport.scrollHeight = 520;
+    scroll.onScroll();
+    scroll.follow();
+    expect(viewport.scrollTop).toBe(252);
+  });
   it('lets the technician review earlier speech and resumes when they return to the end', () => {
     const viewport = { scrollTop: 0, scrollHeight: 400, clientHeight: 160 };
     const scroll = trackTranscript(viewport);
     scroll.follow();
+    scroll.startReview();
     viewport.scrollTop = 100;
     scroll.onScroll();
     viewport.scrollHeight = 520;

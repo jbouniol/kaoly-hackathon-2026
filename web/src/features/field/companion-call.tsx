@@ -145,7 +145,11 @@ export function trackTranscript(
 ) {
   let following = true;
   let previousTop = 0;
+  let manual = false;
   return {
+    startReview() {
+      manual = true;
+    },
     follow() {
       if (!following) return;
       node.scrollTop = Math.max(0, node.scrollHeight - node.clientHeight);
@@ -153,8 +157,13 @@ export function trackTranscript(
     },
     onScroll() {
       const gap = node.scrollHeight - node.clientHeight - node.scrollTop;
-      if (gap <= 6) following = true;
-      else if (node.scrollTop < previousTop) following = false;
+      // The player controls resize the transcript and can clamp scrollTop without user input.
+      if (gap <= 6) {
+        following = true;
+        manual = false;
+      } else if (manual && node.scrollTop < previousTop) {
+        following = false;
+      }
       previousTop = node.scrollTop;
     },
   };
@@ -188,6 +197,11 @@ function Transcript({ lines }: { lines: Line[] }) {
       role="region"
       aria-label="Échanges de cet appel"
       tabIndex={0}
+      onPointerDown={() => tracker.current?.startReview()}
+      onWheel={() => tracker.current?.startReview()}
+      onKeyDown={(event) => {
+        if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) tracker.current?.startReview();
+      }}
       onScroll={() => tracker.current?.onScroll()}
     >
       <ol ref={content}>
