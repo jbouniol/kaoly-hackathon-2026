@@ -1,0 +1,234 @@
+.guide {
+  width: min(100%, 68rem);
+  margin-inline: auto;
+  padding: 32px 24px max(32px, env(safe-area-inset-bottom));
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.guide a:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.intro {
+  max-width: 42rem;
+  margin-bottom: 24px;
+  font-size: 1.125rem;
+}
+
+.guide h1 {
+  margin-block: 8px;
+  font-size: 2rem;
+  line-height: 1.2;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+.kicker,
+.confirmed,
+.finish a,
+.return,
+.review {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guide svg {
+  flex: none;
+}
+
+.kicker,
+.return,
+.clock,
+.confirmed {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  gap: 48px;
+  align-items: start;
+}
+
+.sheet {
+  padding: 24px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 3px 3px var(--carbon);
+}
+
+.sheet h2 {
+  font-size: 1.375rem;
+  line-height: 1.25;
+  font-weight: 650;
+  margin-top: 8px;
+}
+
+.evidence {
+  margin-block: 24px;
+  border-block: 1px solid var(--line);
+}
+
+.evidence div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+  padding-block: 12px;
+}
+
+.evidence div + div {
+  border-top: 1px solid var(--line);
+}
+
+.evidence dd {
+  font-weight: 650;
+}
+
+.review {
+  color: var(--copper);
+  font-weight: 550;
+  align-items: flex-start;
+}
+
+.review svg,
+.return svg {
+  margin-top: 2px;
+}
+
+.steps {
+  display: grid;
+  gap: 4px;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 16px;
+  color: var(--ink);
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+.step strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 1.125rem;
+}
+
+.step > svg,
+.step .clock {
+  margin-top: 3px;
+}
+
+.step:hover {
+  background: var(--carbon);
+}
+
+.step[aria-current] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.step[aria-current] .clock {
+  color: inherit;
+}
+
+.confirmed {
+  margin-top: 8px;
+  color: var(--success);
+}
+
+.return {
+  margin: 8px 16px 0;
+  align-items: flex-start;
+}
+
+.finish {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 24px;
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.finish .clock {
+  margin-right: 12px;
+}
+
+.finish p {
+  color: var(--muted);
+}
+
+.finish a {
+  width: fit-content;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 55rem) {
+  .columns {
+    gap: 24px;
+  }
+
+  .finish {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 46rem) {
+  .guide {
+    padding: 16px 16px max(24px, env(safe-area-inset-bottom));
+  }
+
+  .intro {
+    font-size: 1rem;
+    margin-bottom: 16px;
+  }
+
+  .guide h1 {
+    font-size: 1.625rem;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .sheet {
+    padding: 16px;
+  }
+
+  .evidence {
+    margin-block: 12px;
+  }
+
+  .evidence div {
+    padding-block: 8px;
+  }
+
+  .step {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .return {
+    margin-inline: 0;
+  }
+}

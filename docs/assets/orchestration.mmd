@@ -1,0 +1,29 @@
+---
+title: Build & Operations
+---
+flowchart LR
+  subgraph Build["Build time"]
+    direction TB
+    Data["Profile 20 source tables from Paris and Lyon"] --> Schema["Shared schemas for types, sources and review states"]
+    Policy["Check policies against interviews"] --> Schema
+    Schema --> Index["Data: jobs and stock"]
+    Schema --> Rules["Rules and API: controls"]
+    Schema --> Views["Web app: three roles"]
+    Index --> Tests["Check source rows, schemas and rule boundaries"]
+    Rules --> Tests
+    Views --> Tests
+    Tests --> Deploy["Vercel release with a versioned snapshot"]
+    Deploy --> QA["Browser QA: mobile and desktop checks"]
+    QA -. corrections .-> Schema
+  end
+  subgraph Operations["Runtime"]
+    direction TB
+    Field["Field technician: French note or available media"] --> Extract["Optional multimodal extraction: propose facts for review"]
+    Field --> Facts["Manual entry or confirmation"]
+    Extract --> Facts
+    Facts --> Checks["Deterministic checks: rates, coverage, parts and possible repeat visits"]
+    Snapshot["Paris and Lyon: indexed snapshot"] --> Checks
+    Checks --> Review["Operations: approve, hold or reject with a reason"]
+    Review --> Log["Decision log and management view: events separate from cash scenarios"]
+  end
+  Build --> Operations

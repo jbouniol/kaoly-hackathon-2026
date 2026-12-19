@@ -1,0 +1,125 @@
+.header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.row {
+  display: flex;
+  width: min(100% - 64px, 1360px);
+  margin: auto;
+  align-items: center;
+  gap: clamp(20px, 4vw, 72px);
+  min-height: 72px;
+}
+.brand {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.brand strong {
+  font-weight: 700;
+}
+.desktop {
+  display: flex;
+  align-self: stretch;
+  gap: clamp(16px, 2vw, 32px);
+}
+.desktop a,
+.menu a {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  position: relative;
+  font-weight: 500;
+  min-height: 48px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.desktop a:not(:last-child) {
+  font-size: 18px;
+}
+.desktop a[aria-current],
+.menu a[aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.desktop a[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--ink);
+}
+.desktop a:hover,
+.menu a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.menu a {
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+}
+.mobile {
+  display: none;
+  margin-left: auto;
+}
+.connection {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 20px;
+}
+.notice {
+  text-align: center;
+  padding: 8px 16px;
+  color: var(--copper);
+  background: color-mix(in srgb, var(--copper) 5%, var(--paper));
+}
+@media (max-width: 1039px) {
+  .mobile {
+    display: block;
+  }
+  .desktop {
+    display: none;
+  }
+  .row {
+    width: calc(100% - 32px);
+    flex-wrap: wrap;
+    gap: 0;
+    justify-content: space-between;
+    padding: 8px 0;
+  }
+  .connection {
+    order: 1;
+    margin-left: auto;
+  }
+  .mobile {
+    order: 2;
+    margin-left: 20px;
+  }
+}
+@media (max-width: 700px) {
+  .connection {
+    order: 3;
+    width: 100%;
+  }
+  .mobile {
+    margin-left: 0;
+  }
+  .brand {
+    font-size: 23px;
+    gap: 6px;
+  }
+  .brand svg {
+    width: 28px;
+  }
+}

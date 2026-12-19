@@ -6,7 +6,7 @@ This folder uses a **hybrid English + French layout** so international builders 
 
 ## Start Reading Here (English, Zero Language Barrier)
 
-1. **[`SCHEMA.json`](./SCHEMA.json)** — Machine-readable FR -> EN map of all 20 raw tables, exact delimiters (`,` vs `;`), UTF-8 BOM flags, column translations, and known format quirks. (Feed this straight to your AI coding agent!)
+1. **[`SCHEMA.json`](./SCHEMA.json)** — Machine-readable FR -> EN map of all 20 raw tables, exact delimiters (`,` vs `;`), UTF-8 BOM flags, column translations, and known format quirks.
 2. **[`context-en/documents/`](./context-en/documents/procedure_sauvegarde_2026-10.md)** — Verified English translations of all **13 internal company memos** (court safeguard rules, financials, org chart, 2026 pricing, contract terms, warranties, F-gas rules, van kit, board minutes).
 3. **[`context-en/entretiens/`](./context-en/entretiens/01_presidente.md)** — Verified English translations of all **15 employee interviews** (CEO, CFO, Ops, dispatchers, Paris/Lyon van technicians, sales, purchasing, collections, QHSE).
 
@@ -16,7 +16,7 @@ This folder uses a **hybrid English + French layout** so international builders 
 
 ## Raw French Operational Exports (20 Files · ~48 MB)
 
-Run `python3 examples/load_data.py` from the repo root to verify every file loads cleanly.
+Run `uv run --no-project python examples/load_data.py` from the repo root to verify every file loads cleanly.
 
 ```text
 data/

@@ -1,0 +1,50 @@
+import 'server-only';
+import type { GoogleGenAIInteraction } from '@google/genai';
+import type { Usage } from '@/contracts/http';
+import { recordOutcome } from '@/server/metrics';
+
+export async function client(apiVersion: 'v1' | 'v1beta') {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) throw new Error('Service indisponible.');
+  const { GoogleGenAI } = await import('@google/genai');
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { apiVersion, timeout: 10_000, retryOptions: { attempts: 1 } },
+  });
+}
+
+export const requestOptions = { timeout_ms: 10_000, retries: { strategy: 'none' } } as const;
+
+export function serverUsage(
+  id: string,
+  model: string,
+  result: GoogleGenAIInteraction,
+  seconds: number | null = null,
+): Usage {
+  return {
+    id,
+    provider: 'google',
+    model: result.model || model,
+    origin: 'server',
+    inputTokens: result.usage?.total_input_tokens ?? null,
+    outputTokens: result.usage?.total_output_tokens ?? null,
+    seconds,
+    costUsd: null,
+  };
+}
+
+// Never surface upstream error objects: they may contain audio, text or credentials.
+export async function attempt<T>(
+  operation: 'extract' | 'transcribe' | 'voice' | 'catalog',
+  work: () => Promise<T>,
+) {
+  const start = performance.now();
+  try {
+    const value = await work();
+    recordOutcome(`provider.${operation}`, 200, start);
+    return value;
+  } catch {
+    recordOutcome(`provider.${operation}`, 503, start);
+    return null;
+  }
+}

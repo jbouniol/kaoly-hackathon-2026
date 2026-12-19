@@ -1,0 +1,6 @@
+generated/
+derived/
+node_modules/
+.next/
+coverage/
+pnpm-lock.yaml

@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1168 856" width="1168" height="856" role="img" aria-labelledby="title description" lang="en">
+  <title id="title">Build &amp; Operations</title>
+  <desc id="description">Brévane Simply. Read each column from top to bottom. On the left, source analysis and policy review inform shared schemas and three parallel development tracks. Source and rule checks precede a Vercel release and browser review. On the right, a field technician confirms extracted facts or enters them manually. Checks use a Paris and Lyon snapshot. Operations records a decision with a reason. Management can distinguish that decision from a cash scenario.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10Z" fill="#50636d"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; font-size: 19px; text-anchor: middle; fill: #50636d; }
+      .title { font-size: 34px; font-weight: 700; text-anchor: start; fill: #173b50; }
+      .brand { font-size: 24px; font-weight: 700; text-anchor: end; fill: #173b50; }
+      .section { font-size: 25px; font-weight: 700; text-anchor: start; fill: #173b50; }
+      .key { font-size: 21px; font-weight: 700; fill: #173b50; }
+      .node { stroke: #94a5ab; stroke-width: 1.5; fill: #fffdf8; }
+      .core { fill: #e7f0f2; stroke: #77909b; stroke-width: 1.5; }
+      .flow, .fork { fill: none; stroke: #50636d; stroke-width: 2.5; stroke-linejoin: round; }
+      .flow { marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1168" height="856" fill="#faf7ef"/>
+  <text class="title" x="48" y="54">Build &amp; Operations</text>
+  <text class="brand" x="1120" y="53">Brévane Simply</text>
+  <path d="M48 78H1120" stroke="#173b50" stroke-width="2"/>
+
+  <g aria-label="Build time">
+    <text class="section" x="48" y="119">Build time</text>
+    <rect class="node" x="48" y="144" width="248" height="80" rx="6"/>
+    <text class="key" x="172" y="177">20 source tables</text>
+    <text x="172" y="205">Profile both branches</text>
+    <rect class="node" x="312" y="144" width="248" height="80" rx="6"/>
+    <text class="key" x="436" y="177">Policies + interviews</text>
+    <text x="436" y="205">Test assumptions</text>
+    <path class="fork" d="M172 224V244H436V224"/>
+    <path class="flow" d="M304 244V262"/>
+
+    <rect class="core" x="48" y="264" width="512" height="80" rx="6"/>
+    <text class="key" x="304" y="297">Shared schemas</text>
+    <text x="304" y="325">Types, sources and review states</text>
+    <path class="fork" d="M128 364H480"/>
+    <path class="flow" d="M304 344V382"/>
+    <path class="flow" d="M128 364V382"/>
+    <path class="flow" d="M480 364V382"/>
+
+    <rect class="node" x="48" y="384" width="160" height="80" rx="6"/>
+    <text class="key" x="128" y="417">Data</text>
+    <text x="128" y="445">Jobs + stock</text>
+    <rect class="node" x="224" y="384" width="160" height="80" rx="6"/>
+    <text class="key" x="304" y="417">Rules + API</text>
+    <text x="304" y="445">Controls</text>
+    <rect class="node" x="400" y="384" width="160" height="80" rx="6"/>
+    <text class="key" x="480" y="417">Web app</text>
+    <text x="480" y="445">Three roles</text>
+    <path class="fork" d="M128 464V484H480V464"/>
+    <path class="flow" d="M304 464V502"/>
+
+    <rect class="node" x="48" y="504" width="512" height="80" rx="6"/>
+    <text class="key" x="304" y="537">Integration checks</text>
+    <text x="304" y="565">Source rows, schemas and rule boundaries</text>
+    <path class="flow" d="M304 584V622"/>
+
+    <rect class="core" x="48" y="624" width="512" height="80" rx="6"/>
+    <text class="key" x="304" y="657">Vercel release</text>
+    <text x="304" y="685">Next.js with a versioned snapshot</text>
+    <path class="flow" d="M304 704V742"/>
+
+    <rect class="node" x="48" y="744" width="512" height="80" rx="6"/>
+    <text class="key" x="304" y="777">Browser QA</text>
+    <text x="304" y="805">Check mobile and desktop, then correct and retest</text>
+    <path class="flow" d="M48 784H20V304H46" stroke-dasharray="7 5"/>
+  </g>
+
+  <g aria-label="Runtime">
+    <text class="section" x="608" y="119">Runtime</text>
+    <rect class="node" x="608" y="144" width="512" height="80" rx="6"/>
+    <text class="key" x="864" y="177">Field technician</text>
+    <text x="864" y="205">French note or available media</text>
+    <path class="flow" d="M864 224V262"/>
+    <path class="flow" d="M608 184H584V424H606"/>
+
+    <rect class="node" x="608" y="264" width="512" height="80" rx="6"/>
+    <text class="key" x="864" y="297">Optional multimodal extraction</text>
+    <text x="864" y="325">Propose facts for the technician to check</text>
+    <path class="flow" d="M732 344V382"/>
+
+    <rect class="node" x="608" y="384" width="248" height="80" rx="6"/>
+    <text class="key" x="732" y="417">Confirmed facts</text>
+    <text x="732" y="445">Or manual entry</text>
+    <rect class="node" x="872" y="384" width="248" height="80" rx="6"/>
+    <text class="key" x="996" y="417">Paris + Lyon</text>
+    <text x="996" y="445">Indexed snapshot</text>
+    <path class="fork" d="M732 464V484H996V464"/>
+    <path class="flow" d="M864 484V502"/>
+
+    <rect class="core" x="608" y="504" width="512" height="80" rx="6"/>
+    <text class="key" x="864" y="537">Deterministic checks</text>
+    <text x="864" y="565">Rates, coverage, parts and possible repeat visits</text>
+    <path class="flow" d="M864 584V622"/>
+
+    <rect x="608" y="624" width="512" height="80" rx="6" fill="#fffdf8" stroke="#9a461d" stroke-width="2.5"/>
+    <text x="864" y="657" class="key" style="fill:#9a461d">Operations · human review</text>
+    <text x="864" y="685">Approve, hold or reject with a reason</text>
+    <path class="flow" d="M864 704V742"/>
+
+    <rect class="node" x="608" y="744" width="512" height="80" rx="6"/>
+    <text class="key" x="864" y="777">Decision log + management view</text>
+    <text x="864" y="805">Separate recorded events from cash scenarios</text>
+  </g>
+</svg>

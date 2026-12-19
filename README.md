@@ -1,74 +1,64 @@
-# Kaoly Hackathon — Paris 2026
+# Brévane Simply
 
-> **⭐ Star this repo & clone it right now to get started:**
-> ```bash
-> git clone https://github.com/abhinxx/kaoly-hackathon-2026.git
-> cd kaoly-hackathon-2026
-> ```
-> **Please star this repository** so it stays pinned at the top of your GitHub, then **clone or fork it** as your team's workspace. All instructions, AI agent skills, English memos/interviews, and the full Brévane dataset (`data/`) are included right inside.
+**[Live app](https://brevane-simply.vercel.app)** · **[Guided demo · 1 min 45 s](https://brevane-simply.vercel.app/demo)** · [Build & Operations](docs/assets/orchestration.svg) · [Mermaid source](docs/assets/orchestration.mmd)
 
-> **Don't patch Brévane. Build Brévane 2.0.**
->
-> One messy 150-person French refrigeration company. Two years of operational chaos + a live upcoming schedule (Dec 1–5). Teams of 2 build from **`10:00` to `17:30 GMT+1`** to rebuild how a traditional European SMB runs, service for service.
+**Should Dylan drive back to the school on Friday?** The Lyon schedule says an ice machine is waiting for a control board. A paper work order says it was already replaced. Simply puts both records in front of the technician and dispatcher before anyone sends another part.
 
-> **The Human North Star:** *"Picture a French technician who does not speak English and barely uses a computer, driving a van to fix commercial fridges. How do you build Version 2 of this company specifically for them?"*
+## Try it in 60 seconds
 
----
+[Open the French work order](https://brevane-simply.vercel.app) and keep the same browser tab as you change roles. No application account or microphone is required.
 
-## Step-by-Step Reading Order (Start Here)
+1. **Terrain** · Open Dylan’s visit to **Self Lycée Jean Moulin Sud 20**. Choose **Saisir mon bon**, type `Vérifier la carte avant le départ` or your own note, then select **Compléter mon bon**. Review the facts and select **Confirmer mon bon**.
+2. **Opérations** · In the **Terrain** queue, compare the work order and schedule. Select **Suspendre**, give a reason and confirm. Check the timestamped journal.
+3. **Direction** · Find that reason on the selected job. The original schedule is unchanged. A review is neither a cancelled trip nor a saving.
 
-New to Kaoly and Brévane? Follow this exact order from top to bottom (takes under 5 minutes):
+In **Observation · cet appareil**, decisions stay in the browser. The role switcher changes views, not permissions. The demo does not contact customers, issue invoices or write to an ERP.
 
-| Step | Open This File | What You Will Learn |
-|---:|---|---|
-| **1** | [`docs/01-context-and-mission.md`](./docs/01-context-and-mission.md) | Who Kaoly is, Brévane's Paris vs. Lyon split, and the court safeguard rule (**no hiring, no firing**). |
-| **2** | [`docs/02-what-you-can-build.md`](./docs/02-what-you-can-build.md) | **No tracks, no boxes.** Build anything for Brévane 2.0 or Kaoly; live external APIs are unlocked. |
-| **3** | [`data/context-en/documents/procedure_sauvegarde_2026-10.md`](./data/context-en/documents/procedure_sauvegarde_2026-10.md) | Read the English company memos & 15 staff interviews in [`data/context-en/`](./data/context-en/) first (zero French barrier). |
-| **4** | [`docs/03-data-room-guide.md`](./docs/03-data-room-guide.md) & [`data/SCHEMA.json`](./data/SCHEMA.json) | Exact map of all 20 raw French CSV/JSONL files, delimiters, French-to-English columns, and join keys. |
-| **5** | [`docs/04-rules-and-submission.md`](./docs/04-rules-and-submission.md) | Hard **online deployment rule (no localhost!)**, 5 BuilderBase submission items, and AI Orchestration Chart rules. |
-| **6** | [`docs/05-judging-and-scoring.md`](./docs/05-judging-and-scoring.md) & [`docs/06-resources-and-logistics.md`](./docs/06-resources-and-logistics.md) | How the AI verifier + human judges grade (`35 / 30 / 25 / 10`), schedule, prizes, and cloud hosting tips. |
+## What the records show
 
----
+[Paris uses mobile reports; Lyon still rekeys paper](data/documents/deploiement_app_terrain_2025-10.md). The order in which work reaches the office matters:
 
-## What Each Folder Contains
+| Evidence | What a dispatcher can conclude |
+| --- | --- |
+| [1–5 December 2026 schedule](data/interventions/interventions_planifiees.csv) | 190 jobs across both branches: 16 in progress, 131 scheduled and 43 waiting for parts. [Dylan’s return](data/interventions/interventions_planifiees.csv#L158) is one of those 43. |
+| [20 November diagnosis](data/interventions/interventions_lyon.csv#L12800) and [23 November repair](data/interventions/interventions_lyon.csv#L12818) | The repair was entered on 24 November, **five days before** the diagnosis was entered. The machine, symptom and [part used](data/interventions/pieces_utilisees.csv#L8746) match. No explicit link proves this is the same incident. |
+| [Warehouse stock](data/stock/stock_magasins.csv#L143) | The board has zero units in Lyon and three in Gennevilliers. Check the earlier repair before transferring stock. |
 
-| Path | What Is Inside |
-|---|---|
-| [`docs/`](./docs/01-context-and-mission.md) | 6 short English onboarding guides (`01` to `06`). |
-| [`data/`](./data/README.md) | **Hybrid Data Room:** 20 raw French CSV & JSONL company exports (incl. active Dec 1–5 schedule) + machine-readable [`data/SCHEMA.json`](./data/SCHEMA.json) + full English copies of all 13 memos & 15 interviews in `data/context-en/`. |
-| [`.agents/skills/`](./.agents/skills/brevane-domain-primer/SKILL.md) | 4 plug-and-play `SKILL.md` packs for AI coding agents (`brevane-domain-primer`, `brevane-data-explorer`, `cloud-deploy-fast`, `hackathon-demo-craft`). |
-| [`examples/load_data.py`](./examples/load_data.py) | Working zero-spoiler Python loader that handles Paris `,` CSVs, Lyon `;` + UTF-8 BOM CSVs, French comma decimals, and JSONL streams cleanly. |
-| [`scripts/check_submission.py`](./scripts/check_submission.py) | Pre-17:30 self-check verifying your hosted URL is live (not localhost) and your `README.md` has every required link & diagram. |
-| [`templates/`](./templates/CASE-STUDY-TEMPLATE.md) | Copy-and-fill submission `README.md` template + AI Agent Orchestration Chart examples. |
+## Service proposal
 
----
+Brévane’s [safeguard plan](data/documents/procedure_sauvegarde_2026-10.md) calls for better cash flow with the existing team. The [contract register](data/contrats/contrats_maintenance.csv) has **223** rows marked `échu non renouvelé`, totalling **€306,260** in annual fees. This is a review list, not recovered revenue. Terminated contracts are excluded.
 
-## Fast AI Coding Agent Guide (Claude Code · Cursor · Codex · Antigravity)
+[Proposed terms](web/src/features/direction/offer.tsx), excluding VAT: **€9,500 setup + €3,900/month** for both branches. The variable fee is 5% of additional net cash collected on eligible recovered invoices, renewals and warranty claims, reconciled by finance and capped at €40,000. Faster payment alone earns no fee. **Year one: €56,300–€96,300.** No return is guaranteed; major spending remains subject to approval.
 
-This repository is built so your coding agent catches on in **under 30 seconds** right after `git clone`:
+## Build & Operations
 
-1. **Auto-loaded instructions:** [`AGENTS.md`](./AGENTS.md) and [`CLAUDE.md`](./CLAUDE.md) sit right in the repo root, and all 4 skills live in `.agents/skills/`.
-2. **Optional 1-command mirror** (if your harness looks inside `.claude/skills/` or `.gemini/skills/`):
-   ```bash
-   mkdir -p .claude/skills .gemini/skills && cp -R .agents/skills/* .claude/skills/ && cp -R .agents/skills/* .gemini/skills/
-   ```
-3. **First command to give your agent:**
-   > *"Read `AGENTS.md` and `data/SCHEMA.json`, run `python3 examples/load_data.py` to verify data loading, skim `data/context-en/`, and help us pick one high-leverage Brévane 2.0 product we can deploy live to the cloud within Hour 2."*
+![Parallel data and policy analysis, shared schemas, three development tracks and release checks. At runtime, technicians confirm facts, operations reviews evidence and management sees the decision.](docs/assets/orchestration.svg)
 
----
+Python prepares a versioned snapshot from the synthetic French exports. Next.js reads that snapshot on the server. Optional multimodal extraction proposes facts for review; manual entry works independently. TypeScript rules determine rates, coverage and review requirements. A technician’s note cannot set a price or authorize an action.
 
-## Event Snapshot & 5 Submission Items (Submission Closes at `17:30 GMT+1`)
+## Reproduce the checks
 
-- **When & Where:** Saturday, **19 December 2026** · `09:00–21:00 GMT+1` (Build: `10:00–17:30`) · **Albert School**, 18 Rue de Paradis, 75010 Paris ([Luma](https://luma.com/2iwa7ioo))
-- **Format & Prizes:** Teams of 2 · 1 Open Arena · **1st:** Flights to San Francisco (team) · **2nd:** Mac mini each · **3rd:** €300 cash each
-- **Hard Rule #1 (Online Only):** Judges never clone repos to run `npm run dev` or local Python servers. **Localhost-only apps are disqualified.**
-- **Submit 5 items on [BuilderBase](https://builderbase.com/event/kaoly-hackathon) before `17:30 GMT+1`:**
-  1. **Team Name**
-  2. **Public GitHub Repo URL** (your fork/repo with live URL, demo link, and chart in `README.md`)
-  3. **Live Frontend / Hosted App URL** (1-click testable online, no login wall)
-  4. **Demo Link** (any format: screen video, AI video, screenshots, slides, or interactive walkthrough)
-  5. **AI Agent Orchestration Chart** (visual Mermaid/SVG/PNG showing how you researched, built, and orchestrated AI — uploaded on BuilderBase + embedded in GitHub)
+Use `uv` with Python 3.11+, Node.js 22.14+ and the pnpm version pinned in [web/package.json](web/package.json). Start from a fresh clone:
 
----
+```sh
+git clone https://github.com/jbouniol/kaoly-hackathon-2026.git
+cd kaoly-hackathon-2026
+uv sync --locked
+uv run python -m pipeline.build --profile full
+uv run pytest -q
+pnpm --dir web install --frozen-lockfile
+pnpm --dir web run data:derive
+pnpm --dir web lint
+pnpm --dir web typecheck
+pnpm --dir web test
+pnpm --dir web build
+```
 
-*100% synthetic data: Brévane Froid & Cuisine and every person, company, SIRET, phone number, and email inside `data/` are fictional. Never contact anyone listed in the data.*
+Vercel uses `web` as its project root. Generate the snapshot before deployment. The `data:derive` pre-build step applies the TypeScript rules to that snapshot to produce billing aggregates, invoice price checks and a vehicle kit plan. Run it before type checking; the production build repeats it. The manual browser workflow needs no provider keys. Keep optional credentials on the server.
+
+| Start here | Purpose |
+| --- | --- |
+| [Data dictionary](data/SCHEMA.json) · [Pipeline](pipeline/) | French source formats, dates, amounts and branch identifiers |
+| [Schemas](web/src/contracts/) · [Rules](web/src/rules/) | Zod validation, pricing, duplicate checks and review policy |
+| [Routes](web/src/app/) · [Views](web/src/features/) | Next.js and React screens, including the [guided walkthrough](web/src/app/demo/page.tsx) |
+| [Data tests](tests/data/) · [Web tests](web/tests/) | Source checks, rules and regression cases |

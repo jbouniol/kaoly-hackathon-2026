@@ -14,3 +14,11 @@ node_modules/
 dist/
 .next/
 *.zip
+.vercel/
+.ruff_cache/
+.pytest_cache/
+.ipynb_checkpoints/
+*.tsbuildinfo
+coverage/
+web/next-env.d.ts
+web/derived/

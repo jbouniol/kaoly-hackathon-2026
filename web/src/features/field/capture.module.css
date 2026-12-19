@@ -1,0 +1,85 @@
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.microphone {
+  position: relative;
+  gap: 12px;
+  min-height: 72px;
+  padding: 12px 16px;
+  font-size: 18px;
+  line-height: 26px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.caption {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.level {
+  position: absolute;
+  inset: auto 8px 4px;
+  height: 4px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 8px;
+}
+
+.options button {
+  min-width: 44px;
+  min-height: 44px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.camera {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.camera input {
+  width: 20px;
+  height: 20px;
+  cursor: inherit;
+}
+
+.camera:has(:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.unavailable,
+.notice {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--muted);
+}
+
+.notice {
+  color: var(--danger);
+  font-weight: 600;
+}
