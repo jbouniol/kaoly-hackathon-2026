@@ -4,6 +4,7 @@ import {
   callMode,
   Consent,
   updateTranscript,
+  trackTranscript,
   QuickQuestions,
   CallKeys,
 } from '@/features/field/companion-call';
@@ -50,6 +51,37 @@ describe('Companion call consent', () => {
 });
 
 describe('Short-lived transcript', () => {
+  it('pins the end after new lines, controls appearing and a font reflow', () => {
+    const viewport = { scrollTop: 0, scrollHeight: 300, clientHeight: 200 };
+    const scroll = trackTranscript(viewport);
+    scroll.follow();
+    expect(viewport.scrollTop).toBe(100);
+    viewport.clientHeight = 130;
+    scroll.onScroll();
+    scroll.follow();
+    expect(viewport.scrollTop).toBe(170);
+    viewport.scrollHeight = 420;
+    scroll.follow();
+    expect(viewport.scrollTop).toBe(290);
+    viewport.clientHeight = 260;
+    scroll.follow();
+    expect(viewport.scrollTop).toBe(160);
+  });
+  it('lets the technician review earlier speech and resumes when they return to the end', () => {
+    const viewport = { scrollTop: 0, scrollHeight: 400, clientHeight: 160 };
+    const scroll = trackTranscript(viewport);
+    scroll.follow();
+    viewport.scrollTop = 100;
+    scroll.onScroll();
+    viewport.scrollHeight = 520;
+    scroll.follow();
+    expect(viewport.scrollTop).toBe(100);
+    viewport.scrollTop = 359;
+    scroll.onScroll();
+    viewport.scrollHeight = 640;
+    scroll.follow();
+    expect(viewport.scrollTop).toBe(480);
+  });
   it('replaces cumulative fragments even when speakers overlap and a final arrives late', () => {
     const draft = updateTranscript([], { speaker: 'guide', text: 'Le bon', final: false });
     const interrupted = updateTranscript(draft, { speaker: 'user', text: 'Quand', final: false });
@@ -128,6 +160,27 @@ describe('Companion follow-ups', () => {
     expect(response).toContain('Plus de détails');
     expect(response).toContain(questions[1]);
     expect(response).toContain(questions[2]);
+  });
+  it('hides pause controls between replies without hiding the microphone', () => {
+    const controls = (mode: 'text' | 'guided' | 'live', phase: 'listening' | 'thinking' | null) =>
+      renderToStaticMarkup(
+        <CallKeys
+          mode={mode}
+          phase={phase}
+          muted={false}
+          camera={false}
+          toggleMute={vi.fn()}
+          toggleCamera={vi.fn()}
+          interrupt={vi.fn()}
+        />,
+      );
+    expect(controls('text', 'listening')).toBe('');
+    expect(controls('text', null)).toBe('');
+    expect(controls('text', 'thinking')).toContain('Interrompre');
+    for (const mode of ['live', 'guided'] as const) {
+      expect(controls(mode, 'listening')).not.toContain('Interrompre');
+      expect(controls(mode, 'listening')).toContain('Couper le micro');
+    }
   });
   it('keeps interruption enabled when muted, with a camera only for a live call', () => {
     const controls = (mode: 'live' | 'guided' | 'text') =>

@@ -150,8 +150,9 @@
   transform-origin: left;
 }
 .transcript {
-  max-height: clamp(128px, 22dvh, 220px);
   overflow-y: auto;
+  overflow-anchor: none;
+  padding-bottom: 8px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
@@ -313,7 +314,7 @@
 }
 .body .transcript {
   flex: 1 1 140px;
-  min-height: 104px;
+  min-height: 120px;
 }
 .questions {
   margin-top: auto;

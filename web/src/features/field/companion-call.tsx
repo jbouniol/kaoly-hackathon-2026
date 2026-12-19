@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import {
   ArrowUpRight,
@@ -140,31 +140,65 @@ export function Consent({ mode, start }: { mode: CallMode; start: (mode: CallMod
   );
 }
 
+export function trackTranscript(
+  node: Pick<HTMLElement, 'scrollHeight' | 'scrollTop' | 'clientHeight'>,
+) {
+  let following = true;
+  let previousTop = 0;
+  return {
+    follow() {
+      if (!following) return;
+      node.scrollTop = Math.max(0, node.scrollHeight - node.clientHeight);
+      previousTop = node.scrollTop;
+    },
+    onScroll() {
+      const gap = node.scrollHeight - node.clientHeight - node.scrollTop;
+      if (gap <= 6) following = true;
+      else if (node.scrollTop < previousTop) following = false;
+      previousTop = node.scrollTop;
+    },
+  };
+}
+
 function Transcript({ lines }: { lines: Line[] }) {
-  const container = useRef<HTMLOListElement>(null);
-  const following = useRef(true);
-  useEffect(() => {
+  const container = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLOListElement>(null);
+  const tracker = useRef<ReturnType<typeof trackTranscript> | null>(null);
+  useLayoutEffect(() => {
     const node = container.current;
-    if (node && following.current) node.scrollTop = node.scrollHeight;
+    if (!node || !content.current) return;
+    const scroll = trackTranscript(node);
+    tracker.current = scroll;
+    // The controls resize the viewport independently of the streaming text.
+    const observer = new ResizeObserver(scroll.follow);
+    observer.observe(node);
+    observer.observe(content.current);
+    return () => {
+      observer.disconnect();
+      tracker.current = null;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    tracker.current?.follow();
   }, [lines]);
-  if (!lines.length) return null;
   return (
-    <ol
+    <div
       ref={container}
       className={styles.transcript}
+      role="region"
       aria-label="Échanges de cet appel"
       tabIndex={0}
-      onScroll={({ currentTarget: node }) => {
-        following.current = node.scrollHeight - node.clientHeight - node.scrollTop < 18;
-      }}
+      onScroll={() => tracker.current?.onScroll()}
     >
-      {lines.map((line, index) => (
-        <li key={index} data-speaker={line.speaker}>
-          <strong>{line.speaker === 'user' ? 'Vous' : 'Compagnon'}</strong>
-          <p>{line.text}</p>
-        </li>
-      ))}
-    </ol>
+      <ol ref={content}>
+        {lines.map((line, index) => (
+          <li key={index} data-speaker={line.speaker}>
+            <strong>{line.speaker === 'user' ? 'Vous' : 'Compagnon'}</strong>
+            <p>{line.text}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -247,6 +281,10 @@ export function QuickQuestions({
   );
 }
 
+function canInterrupt(phase: CallPhase | null) {
+  return phase === 'speaking' || phase === 'thinking';
+}
+
 interface CallKeysProps {
   mode: CallMode;
   phase: CallPhase | null;
@@ -265,6 +303,7 @@ export function CallKeys({
   toggleCamera,
   interrupt,
 }: CallKeysProps) {
+  if (mode === 'text' && !canInterrupt(phase)) return null;
   return (
     <div className={styles.keys}>
       {mode !== 'text' && (
@@ -273,15 +312,12 @@ export function CallKeys({
           {muted ? 'Réactiver' : 'Couper le micro'}
         </Button>
       )}
-      <Button
-        variant="secondary"
-        type="button"
-        disabled={phase !== 'speaking' && phase !== 'thinking'}
-        onClick={interrupt}
-      >
-        <Hand aria-hidden size={18} />
-        Interrompre
-      </Button>
+      {canInterrupt(phase) && (
+        <Button variant="secondary" type="button" onClick={interrupt}>
+          <Hand aria-hidden size={18} />
+          Interrompre
+        </Button>
+      )}
       {mode === 'live' && (
         <Button variant="secondary" type="button" aria-pressed={camera} onClick={toggleCamera}>
           {camera ? <VideoOff aria-hidden size={18} /> : <Video aria-hidden size={18} />}
@@ -413,7 +449,6 @@ function CallSheet({
   }
   const listening = phase === 'listening';
   const silent = mode === 'text' || muted;
-  const noSpeech = mode === 'text' && listening && /lecture vocale indisponible/i.test(notice);
   const state = !connected
     ? 'Ouverture de l’appel…'
     : listening && silent
@@ -485,7 +520,7 @@ function CallSheet({
                   <span ref={meter} />
                 </div>
               )}
-              {connected && !noSpeech && (
+              {connected && canInterrupt(phase) && (
                 <p>
                   {!silent
                     ? 'Parlez pour m’interrompre, ou touchez « Interrompre ».'
@@ -493,7 +528,7 @@ function CallSheet({
                 </p>
               )}
             </div>
-            <Transcript lines={lines} />
+            {lines.length > 0 && <Transcript lines={lines} />}
             {connected && (
               <>
                 <QuickQuestions
@@ -535,7 +570,7 @@ function CallSheet({
       </div>
       {mode && (
         <footer className={styles.footer}>
-          {connected && !noSpeech && (
+          {connected && (
             <CallKeys
               mode={mode}
               phase={phase}
