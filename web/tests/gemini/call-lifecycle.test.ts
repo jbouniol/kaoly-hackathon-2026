@@ -50,9 +50,9 @@ describe('Call lifecycle', () => {
     expect(openLiveCall).not.toHaveBeenCalled();
     active.camera(true);
     active.ask('   ');
-    active.ask('  Où ? ');
+    active.ask('  Where? ');
     expect(handle.camera).not.toHaveBeenCalled();
-    expect(handle.ask).toHaveBeenCalledExactlyOnceWith('Où ?');
+    expect(handle.ask).toHaveBeenCalledExactlyOnceWith('Where?');
     active.interrupt();
     active.mute(true);
     expect(handle.interrupt).toHaveBeenCalledOnce();
@@ -99,7 +99,7 @@ describe('Call lifecycle', () => {
     const opening = openCall(config);
     window.dispatchEvent(new Event('popstate'));
     pending.resolve(handle);
-    await expect(opening).rejects.toThrow('Appel terminé');
+    await expect(opening).rejects.toThrow('Call ended');
     expect(handle.hangup).toHaveBeenCalledOnce();
     expect(config.onEnd).toHaveBeenCalledExactlyOnceWith('hidden');
   });

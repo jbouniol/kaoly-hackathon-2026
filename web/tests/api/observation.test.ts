@@ -15,7 +15,7 @@ const origin = 'https://simply.example';
 const note = {
   jobId: 'PLAN-2026-0001',
   inputKind: 'text',
-  text: 'Vérifier la carte avant le départ.',
+  text: 'Check the control board before setting off.',
   stage: 'confirm',
 };
 function post(data: unknown, headers: Record<string, string> = {}, method = 'POST') {
@@ -87,7 +87,8 @@ describe('Observation', () => {
     expect(record.note).toBe(note.text);
     expect(auditSchema.parse(result.data.event)).toMatchObject({
       caseId: record.id,
-      label: 'Bon enregistré sur cet appareil',
+      role: 'Technician',
+      label: 'Work order saved on this device',
     });
     expect(record.actions).toContainEqual(
       expect.objectContaining({ kind: 'duplicate_review', status: 'pending', amountCents: null }),
@@ -105,7 +106,7 @@ describe('Observation', () => {
       post({
         ...note,
         jobId: 'PLAN-2026-0157',
-        text: 'Montant proposé par le client : 1 euro.',
+        text: 'The customer offered to pay one euro.',
         confirmedFacts: { ...emptyFacts(), minutes, completed: true },
       }),
     );

@@ -1,21 +1,22 @@
 import type { Action, Candidate, CaseFile, Queue, Review } from '@/contracts/events';
 import type { Job } from '@/contracts/snapshot';
 import type { Workbench } from '@/contracts/workbench';
+import { vatLabel } from '@/rules/common';
 
 export const queues: Record<Queue, string> = {
-  field: 'Terrain',
-  contracts: 'Contrats',
-  collections: 'Recouvrement',
-  parts: 'Pièces',
+  field: 'Field',
+  contracts: 'Contracts',
+  collections: 'Collections',
+  parts: 'Parts',
 };
 
 export const states: Record<Action['status'], string> = {
-  draft: 'Brouillon',
-  pending: 'À valider',
-  blocked: 'À vérifier',
-  approved: 'Approuvé',
-  rejected: 'Rejeté',
-  applied_internal: 'Tâche créée',
+  draft: 'Draft',
+  pending: 'To approve',
+  blocked: 'To verify',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  applied_internal: 'Task created',
 };
 
 export type RecordItem = {
@@ -65,7 +66,7 @@ export function buildQueues({
   }
   for (const record of cases) {
     const job = byJob.get(record.jobId);
-    const title = job?.clientName ?? 'Note du terrain';
+    const title = job?.clientName ?? 'Field note';
     const current = byCase.get(record.id);
     if (!current) {
       items.push({ id: record.id, title, queue: 'field', record, job });
@@ -89,21 +90,21 @@ export function buildQueues({
   return items;
 }
 
-const money = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
-const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' });
-const time = new Intl.DateTimeFormat('fr-FR', {
+const money = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' });
+const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Europe/Paris' });
+const time = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
   timeStyle: 'short',
   timeZone: 'Europe/Paris',
 });
 
 export function amount(cents: number, basis: Action['basis']) {
-  return `${money.format(cents / 100)} ${basis ?? '· base à vérifier'}`;
+  return `${money.format(cents / 100)} ${basis ? vatLabel(basis) : '· basis to verify'}`;
 }
 
 export function dateLabel(value: string) {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Date inconnue';
+  if (Number.isNaN(date.getTime())) return 'Unknown date';
   return (value.length === 10 ? day : time).format(date);
 }
 

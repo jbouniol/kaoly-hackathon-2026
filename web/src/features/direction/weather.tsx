@@ -8,7 +8,7 @@ import styles from './direction.module.css';
 
 type Reading = { branch: Branch; temperatureC: number; at: string; source: string; url: string };
 type AgencyJob = Pick<Job, 'id' | 'branch'>;
-const timestamp = new Intl.DateTimeFormat('fr-FR', {
+const timestamp = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Paris',
   dateStyle: 'short',
   timeStyle: 'short',
@@ -55,12 +55,12 @@ export function Weather({ jobs }: { jobs: AgencyJob[] }) {
       <Button type="button" variant="secondary" onClick={refresh} disabled={pending}>
         <Thermometer size={18} aria-hidden />
         {pending
-          ? 'Lecture des températures…'
+          ? 'Loading temperatures…'
           : !state
-            ? 'Météo actuelle des agences'
+            ? 'Current branch weather'
             : attribution
-              ? 'Actualiser la météo'
-              : 'Réessayer la météo'}
+              ? 'Refresh weather'
+              : 'Retry weather'}
       </Button>
       <div aria-live="polite" aria-busy={pending}>
         {rows.length > 0 && (
@@ -76,13 +76,13 @@ export function Weather({ jobs }: { jobs: AgencyJob[] }) {
                       </time>
                     )}
                   </dt>
-                  <dd>{reading ? `${number(reading.temperatureC)} °C` : 'Indisponible'}</dd>
+                  <dd>{reading ? `${number(reading.temperatureC)} °C` : 'Unavailable'}</dd>
                 </div>
               ))}
             </dl>
             <p className={styles.small}>
-              Températures du jour, heure de Paris. Elles ne font pas partie de l’historique des
-              appels.
+              Current temperatures, Paris time. These readings are separate from the historical call
+              data.
             </p>
             {attribution && (
               <a
@@ -91,7 +91,7 @@ export function Weather({ jobs }: { jobs: AgencyJob[] }) {
                 rel="noreferrer"
                 target="_blank"
               >
-                Source : {attribution.source}
+                Source: {attribution.source}
               </a>
             )}
           </>

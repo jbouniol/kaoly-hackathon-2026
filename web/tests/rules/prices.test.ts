@@ -99,7 +99,7 @@ describe('Coverage at the visit date', () => {
     expect(coverage({ ...lyon, sources: [source] }).blocked).toBe(false);
     const check = coverage({ ...lyon, sources: [{ ...source, field: 'client_ref' }] });
     expect(check.blocked).toBe(true);
-    expect(check.reason).toContain('deux clients différents');
+    expect(check.reason).toContain('two different customers');
   });
   it('blocks missing links, free text, inconsistent parties, periods and statuses', () => {
     for (const change of [
@@ -193,9 +193,9 @@ describe('Part prices', () => {
   it('ignores parts still needed and rounds fractional fluid lines once', () => {
     expect(priceParts([needed], catalog).amountCents).toBe(0);
     expect(priceParts([{ ...card, quantity: 2 }], catalog).amountCents).toBe(54244);
-    expect(
-      priceParts([{ ...card, ref: 'FLUID-UNI-107', quantity: 0.5 }], catalog).amountCents,
-    ).toBe(2824);
+    const fluid = priceParts([{ ...card, ref: 'FLUID-UNI-107', quantity: 0.5 }], catalog);
+    expect(fluid.amountCents).toBe(2824);
+    expect(fluid.reasons[0]).toContain('0.5 × €56.47 = €28.24 excl. VAT.');
   });
   it('never presents partial totals for ambiguous, invalid or unknown installations', () => {
     const invalid: PriceInput['parts'][] = [
@@ -226,14 +226,14 @@ describe('Accounting cutoff', () => {
   it.each(['2026-12-31', '2027-01-11'])('warns at month end through day 41 (%s)', (asOf) => {
     const check = price({ asOf, reportDate: date });
     expect(check.blocked).toBe(false);
-    expect(check.reasons.join(' ')).toContain('fin de mois');
+    expect(check.reasons.join(' ')).toContain('Month-end');
   });
   it.each(['2027-01-12', '2027-01-13'])(
     'blocks on day 42 and later (%s), even for a recent report',
     (asOf) => {
       const check = price({ asOf, reportDate: '2027-01-10' });
       expect(check).toMatchObject({ amountCents: null, blocked: true });
-      expect(check.reasons.join(' ')).toContain('six semaines');
+      expect(check.reasons.join(' ')).toContain('six-week');
     },
   );
 });

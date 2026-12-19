@@ -18,7 +18,7 @@ export async function quota(ctx: ApiContext, resource: Resource): Promise<void> 
     return;
   }
   if (resource === 'voice')
-    throw new ApiError(503, 'voice_unavailable', 'Utilisez une note courte ou la saisie.');
+    throw new ApiError(503, 'voice_unavailable', 'Record a short voice note or type it instead.');
   const time = Date.now();
   const window = (recent.get(resource) ?? []).filter((item) => time - item.time < 60000);
   const [personal, total] = limits[resource];
@@ -28,7 +28,7 @@ export async function quota(ctx: ApiContext, resource: Resource): Promise<void> 
     owned.length >= personal ||
     owned.some((item) => item.key === ctx.key)
   ) {
-    throw new ApiError(429, 'limited', 'Trop de demandes. Réessayez dans une minute.', true);
+    throw new ApiError(429, 'limited', 'Too many requests. Try again in a minute.', true);
   }
   window.push({ visitor, key: ctx.key, time });
   recent.set(resource, window);

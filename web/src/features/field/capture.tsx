@@ -26,11 +26,11 @@ type CaptureProps = {
 
 const maxTurnSeconds = 45;
 const notices = {
-  microphone: 'Micro indisponible. Vous pouvez écrire le bon.',
-  camera: 'Caméra indisponible. Vous pouvez continuer à dicter.',
-  interrupted: 'Dictée interrompue. Vérifiez votre texte ou écrivez le bon.',
-  early: 'Le micro n’était pas encore prêt. Essayez « Démarrer » pour dicter sans maintenir.',
-  silence: 'Aucune parole reconnue. Réessayez ou écrivez le bon.',
+  microphone: 'Microphone unavailable. You can type the work order.',
+  camera: 'Camera unavailable. You can keep dictating.',
+  interrupted: 'Dictation interrupted. Check your text or type the work order.',
+  early: 'The microphone wasn’t ready yet. Try “Start without holding” instead.',
+  silence: 'No speech detected. Try again or type the work order.',
 };
 type Notice = keyof typeof notices;
 type Phase = 'idle' | 'opening' | 'listening' | 'stopping';
@@ -102,11 +102,11 @@ export function createVoiceTurn({
         },
         onError(message) {
           if (phase === 'idle') return;
-          if (camera && /cam[eé]ra/i.test(message)) {
+          if (camera && /camera/i.test(message)) {
             onNotice('camera');
             return;
           }
-          if (/aucune parole/i.test(message)) return cancel('silence');
+          if (/no speech detected/i.test(message)) return cancel('silence');
           cancel(phase === 'opening' ? 'microphone' : 'interrupted');
         },
       });
@@ -143,7 +143,9 @@ export function createVoiceTurn({
 
 export function Capture(props: CaptureProps) {
   if (!props.voice && !props.transcribe) {
-    return <p className={styles.unavailable}>Dictée indisponible. Vous pouvez écrire le bon.</p>;
+    return (
+      <p className={styles.unavailable}>Dictation unavailable. You can type the work order.</p>
+    );
   }
   return <VoiceControls key={props.jobId} {...props} />;
 }
@@ -210,10 +212,10 @@ function VoiceControls(props: CaptureProps) {
   const active = phase !== 'idle';
   const stopping = phase === 'stopping';
   const caption = {
-    idle: `Maintenez puis relâchez · ${maxTurnSeconds} s max`,
-    opening: 'Ouverture du micro…',
-    listening: 'Micro ouvert',
-    stopping: 'Fin de la dictée…',
+    idle: `Hold and release · ${maxTurnSeconds} s max`,
+    opening: 'Opening microphone…',
+    listening: 'Microphone open',
+    stopping: 'Finishing dictation…',
   }[phase];
 
   return (
@@ -234,9 +236,9 @@ function VoiceControls(props: CaptureProps) {
       >
         {active ? <Square aria-hidden size={24} /> : <Mic aria-hidden size={28} />}
         <span>
-          {active ? 'Terminer la dictée' : 'Dicter mon bon'}
+          {active ? 'Stop dictation' : 'Dictate work order'}
           <span aria-hidden className={styles.caption}>
-            {props.paired && !active ? `Maintenir · ${maxTurnSeconds} s max` : caption}
+            {props.paired && !active ? `Hold · ${maxTurnSeconds} s max` : caption}
           </span>
         </span>
         <span ref={level} aria-hidden className={styles.level} />
@@ -252,7 +254,7 @@ function VoiceControls(props: CaptureProps) {
           onClick={() => toggle()}
         >
           {active ? <Square aria-hidden size={16} /> : <Play aria-hidden size={16} />}
-          {active ? 'Terminer' : 'Démarrer sans maintenir'}
+          {active ? 'Stop' : 'Start without holding'}
         </Button>
         {props.voice && (
           <label className={styles.camera}>
@@ -262,7 +264,7 @@ function VoiceControls(props: CaptureProps) {
               disabled={active || props.blocked}
               onChange={(event) => setCamera(event.target.checked)}
             />
-            Avec caméra
+            With camera
           </label>
         )}
       </div>

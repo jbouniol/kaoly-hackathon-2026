@@ -25,96 +25,92 @@ export function Bridge({ metrics, parts }: { metrics: Measures; parts: Part[] })
   const visits = metrics.get('expired_visits_idf');
   const visited = metrics.get('expired_revisited_idf');
   const distinct = metrics.get('expired_visits_unique_idf');
-  if (!expired || !slow)
-    return <p>Simulation indisponible : les deux bases annuelles sont nécessaires.</p>;
+  if (!expired || !slow) return <p>Simulation unavailable: both annual bases are required.</p>;
   const result = contribution(expired.value, slow.value, scenario, kit.costCents);
   const target = euros(recoveryTarget);
   return (
     <section className={styles.split}>
       <div className={styles.flow}>
         <div>
-          <span className={styles.label}>Simulation · première année · Paris et Lyon</span>
+          <span className={styles.label}>Simulation · year one · Paris and Lyon</span>
           <strong className={styles.value} aria-live="polite">
-            {wholeEuros(result.net)} HT
+            {wholeEuros(result.net)} excl. VAT
           </strong>
-          <h2>de contribution potentielle après frais</h2>
-          <p className={styles.small}>
-            Deux leviers seulement. Aucun encaissement ni résultat acquis.
-          </p>
+          <h2>potential contribution after fees</h2>
+          <p className={styles.small}>Two levers only. No cash receipt or profit is assured.</p>
         </div>
         <dl className={styles.ledger}>
           <div>
-            <dt>Contrats renouvelés · marge</dt>
-            <dd>{euros(result.renewals)} HT</dd>
+            <dt>Renewed contracts · margin</dt>
+            <dd>{euros(result.renewals)} excl. VAT</dd>
           </div>
           <div>
-            <dt>Devis gagnés en plus · marge</dt>
-            <dd>{euros(result.quotes)} HT</dd>
-          </div>
-          <div>
-            <dt>
-              <strong>Avant frais</strong>
-            </dt>
-            <dd>{euros(result.gross)} HT</dd>
-          </div>
-          <div>
-            <dt>Installation et 12 mensualités</dt>
-            <dd>− {euros(fixedFee)} HT</dd>
-          </div>
-          <div>
-            <dt>Part variable du service</dt>
-            <dd>− {euros(result.variable)} HT</dd>
-          </div>
-          <div>
-            <dt>Kit de pièces</dt>
-            <dd>− {euros(kit.costCents)} HT</dd>
+            <dt>Additional quotes won · margin</dt>
+            <dd>{euros(result.quotes)} excl. VAT</dd>
           </div>
           <div>
             <dt>
-              <strong>Après frais</strong>
+              <strong>Before fees</strong>
             </dt>
-            <dd>{euros(result.net)} HT</dd>
+            <dd>{euros(result.gross)} excl. VAT</dd>
+          </div>
+          <div>
+            <dt>Setup and 12 monthly fees</dt>
+            <dd>− {euros(fixedFee)} excl. VAT</dd>
+          </div>
+          <div>
+            <dt>Variable service fee</dt>
+            <dd>− {euros(result.variable)} excl. VAT</dd>
+          </div>
+          <div>
+            <dt>Parts kit</dt>
+            <dd>− {euros(kit.costCents)} excl. VAT</dd>
+          </div>
+          <div>
+            <dt>
+              <strong>After fees</strong>
+            </dt>
+            <dd>{euros(result.net)} excl. VAT</dd>
           </div>
         </dl>
         <div className={styles.stack}>
           <h2>
             {result.gap > 0
-              ? `${wholeEuros(result.gap)} restent à trouver`
-              : `Objectif théorique atteint`}
+              ? `${wholeEuros(result.gap)} still to find`
+              : 'Theoretical target reached'}
           </h2>
           <p>
-            Objectif de sauvegarde : environ {target} d’amélioration du résultat par an. La
-            trésorerie libérée par des paiements plus rapides n’entre pas dans ce calcul.
+            Safeguard target: around {target} in annual profit improvement. Cash released by faster
+            payments is excluded from this calculation.
           </p>
           <p className={styles.small}>
-            Il faut encore vérifier les capacités d’intervention et écarter les doublons entre devis
-            et contrats. Les retours évités ne libèrent pas de salaires.
+            Service capacity still needs checking, and duplicates between quotes and contracts must
+            be removed. Avoided return visits do not save wages.
           </p>
         </div>
         {visits && visited && (
           <p>
-            En Île-de-France, {number(visits.value)} lignes de visite terminée après échéance
-            {distinct && ' (' + number(distinct.value) + ' identifiants distincts)'} sur{' '}
-            {number(visited.value)} contrats, d’après le client, l’équipement et la date. Une piste
-            à vérifier, pas une perte démontrée.
+            In Île-de-France, {number(visits.value)} completed visit rows after expiry
+            {distinct && ` (${number(distinct.value)} distinct IDs)`} across {number(visited.value)}{' '}
+            contracts, matched by customer, equipment and date. A lead to verify, not a proven loss.
           </p>
         )}
         {pending && backlog && (
           <p>
-            {period(pending)} : {number(backlog.value)} devis en attente ou à envoyer, soit{' '}
-            {euros(pending.value)} HT ponctuels. Exclus du calcul annuel.
+            {period(pending)}: {number(backlog.value)} quotes pending or awaiting dispatch,
+            totalling {euros(pending.value)} excl. VAT one-off. Excluded from the annual
+            calculation.
           </p>
         )}
         <details className={styles.proof}>
-          <summary>Comment cette contribution est-elle calculée ?</summary>
+          <summary>How is this contribution calculated?</summary>
           <p>
-            Prix annuels échus × part renouvelée en valeur × marge. Devis tardifs × points de
-            conversion supplémentaires / 100 × marge. Addition des deux marges moins le service et
-            les pièces retenues.
+            Expired annual prices × share renewed by value × margin. Late quotes × extra conversion
+            points / 100 × margin. Sum of both margins minus the service fee and selected parts.
           </p>
           <p>
-            La cible vient de la note de sauvegarde du 15 octobre 2026. Les hypothèses de marge et
-            de conversion sont modifiables, pas mesurées.
+            The target comes from the safeguard memo dated 15 October 2026. Margin and conversion
+            assumptions are editable, not measured.
           </p>
         </details>
         <Proof
@@ -122,47 +118,47 @@ export function Bridge({ metrics, parts }: { metrics: Measures; parts: Part[] })
         />
       </div>
       <aside className={styles.panel}>
-        <h2>Hypothèses à tester</h2>
+        <h2>Assumptions to test</h2>
         <div>
-          <h3>Contrats échus non renouvelés</h3>
+          <h3>Expired unrenewed contracts</h3>
           <p className={styles.small}>
-            {period(expired)} · {count && `${number(count.value)} contrats · `}
-            {euros(expired.value)} HT/an, hors résiliations.
+            {period(expired)} · {count && `${number(count.value)} contracts · `}
+            {euros(expired.value)} excl. VAT/yr, excluding cancellations.
           </p>
           <Adjustment
-            label="Part renouvelée en valeur"
+            label="Share renewed by value"
             value={scenario.renewal}
             onChange={change('renewal')}
           />
           <Adjustment
-            label="Marge sur les contrats"
+            label="Contract margin"
             value={scenario.renewalMargin}
             onChange={change('renewalMargin')}
           />
         </div>
         <div>
-          <h3>Devis envoyés après plus de 10 jours</h3>
+          <h3>Quotes sent after more than 10 days</h3>
           <p className={styles.small}>
-            {period(slow)} · {quotes && `${number(quotes.value)} devis · `}
-            {euros(slow.value)} HT. Le retard n’explique pas seul les ventes perdues.
+            {period(slow)} · {quotes && `${number(quotes.value)} quotes · `}
+            {euros(slow.value)} excl. VAT. Delay alone does not explain lost sales.
           </p>
           <Adjustment
-            label="Gain de conversion en valeur"
+            label="Conversion gain by value"
             value={scenario.conversion}
             unit="points"
             max={20}
             onChange={change('conversion')}
           />
           <Adjustment
-            label="Marge sur les devis"
+            label="Quote margin"
             value={scenario.quoteMargin}
             onChange={change('quoteMargin')}
           />
         </div>
         <div>
-          <h3>Frais de première année</h3>
+          <h3>Year-one fees</h3>
           <Adjustment
-            label="Encaissements nets éligibles simulés"
+            label="Simulated eligible net receipts"
             amount
             max={100_000_000}
             step={1_000_000}
@@ -170,13 +166,13 @@ export function Bridge({ metrics, parts }: { metrics: Measures; parts: Part[] })
             onChange={change('eligibleCents')}
           />
           <p className={styles.small}>
-            Base de la part variable uniquement : {offer.percent} %, plafonnée à {euros(offer.cap)}{' '}
-            HT. Pas d’ajout à la marge.
+            Variable fee base only: {offer.percent}%, capped at {euros(offer.cap)} excl. VAT. Not
+            added to margin.
           </p>
           {kit.vanCount > 0 && kit.totalUses > 0 ? (
             <>
               <Adjustment
-                label="Budget du kit de pièces HT"
+                label="Parts kit budget excl. VAT"
                 amount
                 max={2_000_000}
                 step={50_000}
@@ -184,39 +180,39 @@ export function Bridge({ metrics, parts }: { metrics: Measures; parts: Part[] })
                 onChange={change('kitBudgetCents')}
               />
               <p>
-                Coût retenu : <strong>{euros(kit.costCents)} HT</strong> · {kit.items.length}{' '}
-                référence{kit.items.length === 1 ? '' : 's'}.
+                Selected cost: <strong>{euros(kit.costCents)} excl. VAT</strong> ·{' '}
+                {kit.items.length} {kit.items.length === 1 ? 'part' : 'parts'}.
               </p>
               <p className={styles.small}>
-                Couverture théorique de {number(kit.baselineUses)} à{' '}
-                {number(kit.baselineUses + kit.addedUses)} lignes sur {number(kit.totalUses)} poses.
-                Aucun retour évité présumé.
+                Theoretical coverage from {number(kit.baselineUses)} to{' '}
+                {number(kit.baselineUses + kit.addedUses)} of {number(kit.totalUses)} installed part
+                lines. No avoided return visits are assumed.
               </p>
               {kit.costCents > 1_000_000 && (
                 <p className={styles.annotation}>
-                  Visa de Me Dorval nécessaire avant cet investissement.
+                  Approval from Me Dorval is required before this investment.
                 </p>
               )}
               <details>
-                <summary>Composition et méthode du kit</summary>
+                <summary>Kit contents and method</summary>
                 <p>
-                  Stocks des {kit.vanCount} véhicules et historique des pièces utilisées. Références
-                  hors kit classées par lignes de pose par euro. Une unité par véhicule qui n’en a
-                  pas, sans dépasser le budget. Coût d’achat total déduit la première année.
+                  Stock across the {kit.vanCount} vans and historical parts usage. Non-kit parts are
+                  ranked by installed lines per euro. One unit per van that lacks it, within budget.
+                  Total purchase cost is deducted in year one.
                 </p>
                 {kit.items.length === 0 ? (
-                  <p>Aucun lot retenu avec ce budget.</p>
+                  <p>No parts selected within this budget.</p>
                 ) : (
                   <dl className={styles.ledger}>
                     {kit.items.map((item) => (
                       <div key={item.ref}>
                         <dt>
-                          {item.label} · {item.uses} poses
+                          {item.label} · {item.uses} {item.uses === 1 ? 'install' : 'installs'}
                         </dt>
                         <dd>
-                          {item.quantity} × {euros(item.buyCents)} HT
+                          {item.quantity} × {euros(item.buyCents)} excl. VAT
                           <br />
-                          {euros(item.costCents)} HT
+                          {euros(item.costCents)} excl. VAT
                         </dd>
                       </div>
                     ))}
@@ -225,12 +221,12 @@ export function Bridge({ metrics, parts }: { metrics: Measures; parts: Part[] })
               </details>
             </>
           ) : (
-            <p>Catalogue indisponible : kit hors simulation.</p>
+            <p>Catalogue unavailable: kit excluded from simulation.</p>
           )}
         </div>
         <Button variant="secondary" onClick={() => setScenario(initialScenario)}>
           <RotateCcw size={16} aria-hidden />
-          Rétablir les hypothèses
+          Reset assumptions
         </Button>
       </aside>
     </section>

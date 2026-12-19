@@ -47,51 +47,51 @@ describe('Field work order', () => {
   it('searches the real schedule by people, day and accentless site names', () => {
     expect(searchJobs(jobs, '')).toHaveLength(190);
     expect(searchJobs(jobs, 'Dylan Venissieux lycee Kalda')).toEqual([dylan]);
+    expect(searchJobs(jobs, 'ice maker')).toContain(dylan);
     expect(searchJobs(jobs, 'Yasmine Paris 01/12')).toContain(yasmine);
     expect(searchJobs(jobs, '-0157')).toEqual([yasmine]);
-    expect(searchJobs(jobs, 'AbsentDuPlanning')).toHaveLength(0);
+    expect(searchJobs(jobs, 'NotOnSchedule')).toHaveLength(0);
   });
   it('keeps pre-departure evidence and a usable manual path without media or storage servers', () => {
     const html = render();
     for (const label of [
-      'Observation · cet appareil',
-      'Bon du 23 novembre',
-      'Carte déjà remplacée ?',
-      'Charge à relever sur la plaque',
-      'Confort échu le 28/02/2025',
-      'Voir les bons',
-      'Saisir mon bon',
-      '190 interventions au planning',
+      'Observation · this device',
+      'Work order · 23 November',
+      'Board already replaced?',
+      'Charge to read from nameplate',
+      'Comfort expired on 28/02/2025',
+      'Ice maker Kalda',
+      'View work orders',
+      'Type work order',
+      '190 scheduled jobs',
     ])
       expect(html).toContain(label);
     for (const privateLabel of [
       dylan.id,
       dylan.clientRef,
       dylan.expectedPart!,
-      'Dicter mon bon',
-      'SOS Ancien',
-      'Associer',
-      'Enregistré ici',
-      'Brouillon de facturation',
+      'Dictate work order',
+      'Senior SOS',
+      'Pair',
+      'Saved on this device',
+      'Draft invoice',
     ])
       expect(html).not.toContain(privateLabel);
   });
   it('never exposes a voice-only dead end and gates pairing by actual storage', () => {
     const capabilities = { ...initial.capabilities, transcribe: true, pair: true };
     const html = render({ capabilities });
-    expect(html).toContain('Dicter mon bon');
-    expect(html).toContain('Essayer sans micro');
-    expect(html).not.toContain('Avec caméra');
-    expect(html).not.toContain('Associer');
-    expect(render({ capabilities, storage: 'postgres' })).toContain('Associer');
+    expect(html).toContain('Dictate work order');
+    expect(html).toContain('Try without microphone');
+    expect(html).not.toContain('With camera');
+    expect(html).not.toContain('Pair');
+    expect(render({ capabilities, storage: 'postgres' })).toContain('Pair');
   });
   it('shows unknown and failed states without an active mutation or success mark', () => {
-    expect(render({ ready: false })).toContain('Ouverture du planning…');
-    expect(render({ ready: false })).not.toContain('Saisir mon bon');
-    expect(render({ ready: false, notice: 'Ouverture impossible.' })).toContain(
-      'Recharger le planning',
-    );
-    expect(render({ manifest: { ...manifest, profile: 'full' } })).toContain('SOS Ancien');
+    expect(render({ ready: false })).toContain('Opening schedule…');
+    expect(render({ ready: false })).not.toContain('Type work order');
+    expect(render({ ready: false, notice: 'Unable to open.' })).toContain('Reload schedule');
+    expect(render({ manifest: { ...manifest, profile: 'full' } })).toContain('Senior SOS');
   });
   it('separates declared work from an unrelated leak test proposal and links to human review', () => {
     const facts = { ...emptyFacts(), minutes: 61, completed: true };
@@ -99,16 +99,16 @@ describe('Field work order', () => {
       id: 'test',
       jobId: yasmine.id,
       facts,
-      note: 'Dépannage terminé, 61 min.',
+      note: 'Repair completed, 61 min.',
       createdAt: manifest.scheduleAsOf,
       actions: evaluate(yasmine, facts, catalog, 'test'),
     };
     const html = render({ job: yasmine, cases: [record] });
-    expect(html).toContain('Enregistré ici');
-    expect(html).toContain('217 € HT');
-    expect(html).toContain('145 € HT');
-    expect(html).not.toContain('Contrôle effectué');
-    expect(html).toContain('Voir dans Opérations');
+    expect(html).toContain('Saved on this device');
+    expect(html).toContain('€217 excl. VAT');
+    expect(html).toContain('€145 excl. VAT');
+    expect(html).not.toContain('Leak test done');
+    expect(html).toContain('View in Operations');
     expect(render({ cases: [record] })).not.toContain(record.note);
   });
 });

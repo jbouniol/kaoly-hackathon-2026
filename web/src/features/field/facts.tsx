@@ -24,21 +24,21 @@ type Issue = { name: string; message: string };
 type Editable = Exclude<keyof Draft, 'evidence'>;
 
 const intents: Record<Facts['intent'], string> = {
-  unknown: 'Non précisé',
-  check: 'Demander une vérification',
-  report: 'Faire un compte rendu',
-  part: 'Demander une pièce',
-  quote: 'Demander un devis',
-  eta: 'Vérifier l’heure de passage',
+  unknown: 'Not specified',
+  check: 'Request a check',
+  report: 'Submit a report',
+  part: 'Request a part',
+  quote: 'Request a quote',
+  eta: 'Check arrival time',
 };
 const questions = {
-  completed: 'Intervention terminée ?',
-  leakTestDone: 'Contrôle d’étanchéité fait ?',
+  completed: 'Work completed?',
+  leakTestDone: 'Leak test done?',
 };
 const answers = [
-  [null, 'Non précisé'],
-  [true, 'Oui'],
-  [false, 'Non'],
+  [null, 'Not specified'],
+  [true, 'Yes'],
+  [false, 'No'],
 ] as const;
 const maxItems = 20;
 
@@ -46,10 +46,10 @@ export function makeDraft({ minutes, chargeGrams, parts, ...facts }: Facts): Dra
   return {
     ...facts,
     minutes: minutes?.toString() ?? '',
-    kilograms: chargeGrams === null ? '' : String(chargeGrams / 1000).replace('.', ','),
+    kilograms: chargeGrams === null ? '' : String(chargeGrams / 1000),
     parts: parts.map((item) => ({
       ...item,
-      quantity: String(item.quantity).replace('.', ','),
+      quantity: String(item.quantity),
     })),
   };
 }
@@ -75,14 +75,17 @@ export function validateDraft(draft: Draft, catalog: ReadonlyMap<string, string>
   const time = decimal(duration);
   const minutes = time === '' ? null : Number(time);
   if (minutes !== null && (!/^\d+$/.test(time) || minutes < 1 || minutes > 1440)) {
-    return { name: 'minutes', message: 'Indiquez une durée de 1 à 1 440 minutes, sans décimales.' };
+    return {
+      name: 'minutes',
+      message: 'Enter a duration from 1 to 1,440 minutes, with no decimals.',
+    };
   }
   const charge = decimal(kilograms);
   const chargeGrams = charge === '' ? null : Math.round(Number(charge) * 1000);
   if (chargeGrams !== null && (!/^\d+(?:\.\d{1,3})?$/.test(charge) || chargeGrams > 1000000)) {
     return {
       name: 'charge',
-      message: 'Indiquez une charge de 0 à 1 000 kg, avec trois décimales au maximum.',
+      message: 'Enter a charge from 0 to 1,000 kg, with up to three decimal places.',
     };
   }
   const items: Item[] = [];
@@ -90,7 +93,7 @@ export function validateDraft(draft: Draft, catalog: ReadonlyMap<string, string>
     if (!catalog.has(item.ref)) {
       return {
         name: `part-${i}`,
-        message: 'Choisissez la pièce dans le catalogue ou retirez cette ligne.',
+        message: 'Choose the part from the catalog or remove this line.',
       };
     }
     const amount = decimal(item.quantity);
@@ -98,7 +101,7 @@ export function validateDraft(draft: Draft, catalog: ReadonlyMap<string, string>
     if (!/^\d+(?:\.\d+)?$/.test(amount) || quantity <= 0 || quantity > 1000) {
       return {
         name: `quantity-${i}`,
-        message: 'Indiquez une quantité supérieure à zéro, jusqu’à 1 000.',
+        message: 'Enter a quantity greater than zero, up to 1,000.',
       };
     }
     items.push({ ...item, quantity });
@@ -108,7 +111,7 @@ export function validateDraft(draft: Draft, catalog: ReadonlyMap<string, string>
 
 function partLabel(part: Part) {
   const variant = part.ref.match(/-UNI-(\d+)$/)?.[1];
-  return variant ? `${part.label.trim()} · variante ${variant}` : part.label;
+  return variant ? `${part.label.trim()} · variant ${variant}` : part.label;
 }
 
 function normalize(value: string) {
@@ -148,19 +151,19 @@ function PartPicker({
               setEditing(!editing);
             }}
           >
-            {editing ? 'Annuler' : 'Changer'}
+            {editing ? 'Cancel' : 'Change'}
           </button>
         </div>
       )}
       {open && (
         <>
           <label className={styles.field}>
-            Rechercher une pièce
+            Search for a part
             <input
               type="search"
               name={name}
               value={query}
-              placeholder="Nom, marque ou variante"
+              placeholder="Name, brand or variant"
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') event.preventDefault();
@@ -168,14 +171,14 @@ function PartPicker({
             />
           </label>
           <select
-            aria-label="Pièce du catalogue"
+            aria-label="Catalog part"
             required
             value=""
             onInvalid={(event) =>
               event.currentTarget.setCustomValidity(
                 label
-                  ? 'Choisissez une pièce ou annulez le changement.'
-                  : 'Choisissez une pièce ou retirez cette ligne.',
+                  ? 'Choose a part or cancel the change.'
+                  : 'Choose a part or remove this line.',
               )
             }
             onChange={(event) => {
@@ -185,7 +188,7 @@ function PartPicker({
             }}
           >
             <option value="" disabled>
-              {matches.length ? `Choisir une pièce (${matches.length})` : 'Aucune pièce trouvée'}
+              {matches.length ? `Choose a part (${matches.length})` : 'No part found'}
             </option>
             {matches.map(([ref, text]) => (
               <option key={ref} value={ref}>
@@ -215,7 +218,7 @@ export function FactsEditor({
       new Map(
         parts
           .map((part) => [part.ref, partLabel(part)] as const)
-          .sort(([, a], [, b]) => a.localeCompare(b, 'fr')),
+          .sort(([, a], [, b]) => a.localeCompare(b, 'en')),
       ),
     [parts],
   );
@@ -255,12 +258,12 @@ export function FactsEditor({
       .filter((proof) => proof.field === field)
       .map(({ excerpt }, i) => (
         <p className={styles.source} key={i}>
-          « 
+          “
           {excerpt.replace(
             /\b[A-Z]{2,}-[A-Z]{2,}-\d+\b/g,
-            (ref) => `[${catalog.get(ref) ?? 'pièce à identifier'}]`,
+            (ref) => `[${catalog.get(ref) ?? 'part to identify'}]`,
           )}
-           »
+          ”
         </p>
       ));
   }
@@ -283,7 +286,7 @@ export function FactsEditor({
       <fieldset className={styles.fields} disabled={pending}>
         <div className={styles.field}>
           <label className={styles.field}>
-            Objet du bon
+            Work order purpose
             <select
               value={draft.intent}
               onChange={(event) => change('intent', event.target.value as Facts['intent'])}
@@ -300,7 +303,7 @@ export function FactsEditor({
         <div className={styles.row}>
           <div className={styles.field}>
             <label className={styles.field}>
-              Durée (min)
+              Duration (min)
               <input
                 {...inputProps('minutes')}
                 inputMode="numeric"
@@ -324,10 +327,10 @@ export function FactsEditor({
             {draft.kilograms === '' &&
               knownChargeGrams !== undefined &&
               (knownChargeGrams === null ? (
-                <p className={styles.hint}>À relever sur la plaque</p>
+                <p className={styles.hint}>Read from rating plate</p>
               ) : (
                 <p className={styles.source}>
-                  Fiche machine : {(knownChargeGrams / 1000).toLocaleString('fr-FR')} kg
+                  Machine record: {(knownChargeGrams / 1000).toLocaleString('en-GB')} kg
                 </p>
               ))}
             {feedback('charge')}
@@ -367,7 +370,7 @@ export function FactsEditor({
               {feedback(`part-${i}`)}
               <div className={styles.row}>
                 <label className={styles.field}>
-                  Quantité
+                  Quantity
                   <input
                     {...inputProps(`quantity-${i}`)}
                     inputMode="decimal"
@@ -376,16 +379,16 @@ export function FactsEditor({
                   />
                 </label>
                 <label className={styles.field}>
-                  État
+                  Status
                   <select
                     value={item.state}
                     onChange={(event) =>
                       editPart(i, { state: event.target.value as Item['state'] })
                     }
                   >
-                    <option value="unknown">Non précisé</option>
-                    <option value="needed">À prévoir</option>
-                    <option value="installed">Posée</option>
+                    <option value="unknown">Not specified</option>
+                    <option value="needed">Needed</option>
+                    <option value="installed">Installed</option>
                   </select>
                 </label>
                 <button
@@ -398,7 +401,7 @@ export function FactsEditor({
                     )
                   }
                 >
-                  Retirer
+                  Remove
                 </button>
               </div>
               {feedback(`quantity-${i}`)}
@@ -406,7 +409,7 @@ export function FactsEditor({
           ))}
           {evidence('parts')}
           {parts.length === 0 ? (
-            <p className={styles.hint}>Catalogue de pièces indisponible</p>
+            <p className={styles.hint}>Parts catalog unavailable</p>
           ) : draft.parts.length < maxItems ? (
             <button
               type="button"
@@ -415,10 +418,10 @@ export function FactsEditor({
                 change('parts', [...draft.parts, { ref: '', quantity: '', state: 'unknown' }])
               }
             >
-              Ajouter une pièce
+              Add a part
             </button>
           ) : (
-            <p className={styles.hint}>Limite de 20 pièces atteinte.</p>
+            <p className={styles.hint}>Limit of 20 parts reached.</p>
           )}
         </div>
       </fieldset>
@@ -428,7 +431,7 @@ export function FactsEditor({
         </p>
       )}
       <button type="submit" className={styles.submit} disabled={pending}>
-        {pending ? 'Confirmation en cours…' : error ? 'Réessayer' : 'Confirmer mon bon'}
+        {pending ? 'Confirming…' : error ? 'Try again' : 'Confirm work order'}
       </button>
     </form>
   );

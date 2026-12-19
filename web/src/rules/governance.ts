@@ -1,15 +1,16 @@
 import type { Action, AuditEvent, Candidate } from '../contracts/events';
 import { initialPolicy, type Policy } from '../contracts/policy';
-import { CAPEX_LIMIT, euros, SCHEDULE_START, shortDate } from './common';
+import { CAPEX_LIMIT, euros, SCHEDULE_START, shortDate, vatLabel } from './common';
 
 const AUTONOMY_LIMIT = initialPolicy.autoCents;
 
 function reminderGaps(c: Candidate): string[] {
   const gaps: string[] = [];
-  if (!c.dueDate || c.dueDate >= SCHEDULE_START) gaps.push('Échéance non dépassée ou à confirmer.');
+  if (!c.dueDate || c.dueDate >= SCHEDULE_START)
+    gaps.push('Due date not passed or to be confirmed.');
   if (c.basis !== 'TTC' || c.amountCents === null || c.amountCents <= 0)
-    gaps.push('Vérifier le total TTC de l’établissement.');
-  if (!c.entityRef || !c.sources.length) gaps.push('Établissement ou facture source à vérifier.');
+    gaps.push(`Verify the total ${vatLabel('TTC')} for the site.`);
+  if (!c.entityRef || !c.sources.length) gaps.push('Site or source invoice to verify.');
   return gaps;
 }
 
@@ -37,7 +38,7 @@ export function canAutomate(candidate: Candidate, policy: Policy): boolean {
 export function quoteVisa(amountCents: number | null, policy: Policy): string | null {
   const limit = Math.min(policy.quoteCents, initialPolicy.quoteCents);
   return amountCents === null || amountCents > limit
-    ? `Devis à chiffrer ou supérieur à ${euros(limit)} HT : visa de la direction requis.`
+    ? `Quote to be priced or above ${euros(limit)} ${vatLabel('HT')}: management approval required.`
     : null;
 }
 
@@ -46,7 +47,7 @@ export function candidateAction(candidate: Candidate, policy: Policy): Action {
   const blockers = [...candidate.blockers];
   const reasons = [candidate.detail];
   if (queue === 'collections') {
-    if (dueDate) reasons.push(`Échéance du ${shortDate(dueDate)}.`);
+    if (dueDate) reasons.push(`Due on ${shortDate(dueDate)}.`);
     if (category === 'reminder') blockers.push(...reminderGaps(candidate));
     if (
       blockers.length ||
@@ -54,29 +55,29 @@ export function candidateAction(candidate: Candidate, policy: Policy): Action {
       (amountCents !== null &&
         amountCents > Math.min(policy.financeCents, initialPolicy.financeCents))
     ) {
-      reasons.push('Visa de la direction financière requis avant toute relance.');
+      reasons.push('Finance approval required before sending any reminder.');
     } else if (canAutomate(candidate, policy)) {
-      reasons.push('Sous le seuil : tâche interne autorisée. Aucun message envoyé.');
+      reasons.push('Below threshold: internal task allowed. No message sent.');
     } else if (
       isReplayEligible(candidate) &&
       amountCents !== null &&
       amountCents < policy.autoCents
     ) {
       reasons.push(
-        'Observation : une tâche interne serait possible en mode partagé actif. Aucune relance envoyée.',
+        'Observation mode: an internal task would be allowed in active shared mode. No reminder sent.',
       );
     } else {
       reasons.push(
-        `Revue humaine : le total doit être strictement inférieur à ${euros(Math.min(policy.autoCents, AUTONOMY_LIMIT))} TTC pour une tâche automatique.`,
+        `Human review: total must be strictly below ${euros(Math.min(policy.autoCents, AUTONOMY_LIMIT))} ${vatLabel('TTC')} for an automatic task.`,
       );
     }
   } else if (category === 'capex' && (amountCents === null || amountCents > CAPEX_LIMIT)) {
     blockers.push(
-      'Investissement à chiffrer ou supérieur à 10 000 € : visa de Me Dorval requis, sans fractionnement.',
+      `Investment to be priced or above ${euros(CAPEX_LIMIT)}: Me Dorval's approval required, without splitting.`,
     );
   } else {
     const visa = category === 'quote' ? quoteVisa(amountCents, policy) : null;
-    reasons.push(visa ?? 'Décision humaine requise. Aucune opération automatique.');
+    reasons.push(visa ?? 'Human decision required. No automatic operation.');
   }
   return {
     id,

@@ -1,7 +1,7 @@
 import { CircleCheck } from 'lucide-react';
 import type { StorageMode } from '@/contracts/policy';
 
-const timestamp = new Intl.DateTimeFormat('fr-FR', {
+const timestamp = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Paris',
   dateStyle: 'short',
   timeStyle: 'short',
@@ -30,7 +30,7 @@ export function DecisionMark({
         {role} · <time dateTime={at}>{timestamp.format(new Date(at))}</time>
       </span>
       <span className="w-full font-medium">
-        {storage === 'postgres' ? 'Enregistré dans l’espace partagé' : 'Enregistré ici'}
+        {storage === 'postgres' ? 'Saved in shared workspace' : 'Saved on this device'}
       </span>
     </div>
   );

@@ -1,6 +1,7 @@
 import { stateSchema, type Confirmed, type WorkspaceState } from '@/contracts/http';
 import type { Action, AuditEvent, Candidate, Review } from '@/contracts/events';
 import { initialPolicy, policySchema, type Policy } from '@/contracts/policy';
+import { euros } from '@/rules/common';
 import { candidateAction, isReplayEligible, quoteVisa } from '@/rules/governance';
 
 export function blankState(): WorkspaceState {
@@ -41,7 +42,7 @@ export function projectActions(state: WorkspaceState, candidates: Candidate[]) {
 }
 
 function eventBase() {
-  return { id: crypto.randomUUID(), at: new Date().toISOString(), role: 'Opérations' };
+  return { id: crypto.randomUUID(), at: new Date().toISOString(), role: 'Operations' };
 }
 
 export function localReview(
@@ -55,16 +56,16 @@ export function localReview(
     current.version !== review.expectedVersion ||
     review.policyVersion !== state.policy.version
   )
-    throw new Error('Ce dossier a changé. Relisez-le avant de valider.');
+    throw new Error('This case has changed. Review it before confirming.');
   if (!['draft', 'pending', 'blocked'].includes(current.status))
-    throw new Error('Cette décision est déjà enregistrée.');
+    throw new Error('This decision has already been recorded.');
   if (current.status === 'blocked' && review.decision === 'approve')
-    throw new Error('Ce dossier nécessite une vérification préalable.');
+    throw new Error('Review this case before approving it.');
   const statuses = { hold: 'blocked', reject: 'rejected', approve: 'approved' } as const;
   const labels = {
-    hold: 'Vérification demandée',
-    reject: 'Proposition rejetée',
-    approve: 'Proposition approuvée',
+    hold: 'Review requested',
+    reject: 'Proposal rejected',
+    approve: 'Proposal approved',
   };
   const candidate = candidates.find((item) => item.id === current.id);
   const updated = { ...current, status: statuses[review.decision], version: current.version + 1 };
@@ -88,14 +89,14 @@ export function localReview(
 
 export function localPolicy(state: WorkspaceState, policy: Policy): WorkspaceState {
   const next = policySchema.parse(policy);
-  if (next.mode !== 'shadow')
-    throw new Error('La synchronisation est requise avant toute action partagée.');
-  if (next.version !== state.policy.version) throw new Error('Le seuil a changé. Réessayez.');
+  if (next.mode !== 'shadow') throw new Error('Sync your workspace before taking a shared action.');
+  if (next.version !== state.policy.version)
+    throw new Error('The threshold has changed. Try again.');
   const event: AuditEvent = {
     ...eventBase(),
     caseId: 'policy',
-    label: 'Seuils de simulation modifiés',
-    reason: `Relance : ${next.autoCents / 100} € · Finance : ${next.financeCents / 100} € · Devis : ${next.quoteCents / 100} €`,
+    label: 'Simulation thresholds updated',
+    reason: `Reminder: ${euros(next.autoCents)} · Finance: ${euros(next.financeCents)} · Quote: ${euros(next.quoteCents)}`,
     sources: [],
   };
   return {
@@ -114,7 +115,7 @@ export function exportEvents(events: AuditEvent[], snapshotId: string, scope: st
   const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `brevane-journal-${new Date().toISOString().slice(0, 10)}.json`;
+  link.download = 'brevane-simply-audit-log.json';
   link.click();
   URL.revokeObjectURL(url);
 }

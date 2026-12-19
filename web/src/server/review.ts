@@ -10,7 +10,7 @@ import { candidates } from './snapshot';
 import { ApiError, hash, rpc } from './store';
 
 function eventBase() {
-  return { id: randomUUID(), at: new Date().toISOString(), role: 'Opérations' };
+  return { id: randomUUID(), at: new Date().toISOString(), role: 'Operations' };
 }
 
 export async function decide(ctx: ApiContext, review: Review) {
@@ -21,23 +21,27 @@ export async function decide(ctx: ApiContext, review: Review) {
     (candidate
       ? candidateAction(candidate, state.policy)
       : state.cases.flatMap((record) => record.actions).find((a) => a.id === review.actionId));
-  if (!action) throw new ApiError(404, 'action_not_found', 'Cette action est introuvable.');
+  if (!action) throw new ApiError(404, 'action_not_found', 'Action not found.');
   if (state.policy.mode === 'live_internal' && !ctx.meta.capabilities.liveInternal) {
-    throw new ApiError(503, 'live_disabled', 'Revenez en observation avant de décider.');
+    throw new ApiError(
+      503,
+      'live_disabled',
+      'Switch back to Observation mode before making a decision.',
+    );
   }
   const apply = Boolean(
     candidate && review.decision === 'approve' && canAutomate(candidate, state.policy),
   );
   const labels = {
-    approve: 'Proposition approuvée',
-    reject: 'Proposition rejetée',
-    hold: 'Vérification demandée',
+    approve: 'Proposal approved',
+    reject: 'Proposal rejected',
+    hold: 'Review requested',
   };
   const event: AuditEvent = {
     ...eventBase(),
     caseId: action.caseId,
     actionId: action.id,
-    label: apply ? 'Tâche interne créée, sans envoi' : labels[review.decision],
+    label: apply ? 'Internal task created. No message sent.' : labels[review.decision],
     decision: review.decision,
     reason: review.reason,
     amountCents: action.amountCents,
@@ -56,13 +60,14 @@ export async function decide(ctx: ApiContext, review: Review) {
 
 export async function changePolicy(ctx: ApiContext, policy: Policy) {
   if (policy.mode === 'live_internal' && !ctx.meta.capabilities.liveInternal) {
-    throw new ApiError(503, 'live_disabled', 'Le mode partagé actif est indisponible.');
+    throw new ApiError(503, 'live_disabled', 'Live mode is unavailable in this workspace.');
   }
   const event: AuditEvent = {
     ...eventBase(),
     caseId: 'policy',
-    label: policy.mode === 'shadow' ? 'Seuils d’observation modifiés' : 'Seuils internes modifiés',
-    reason: `Relance : ${euros(policy.autoCents)} · Finance : ${euros(policy.financeCents)} · Devis : ${euros(policy.quoteCents)}`,
+    label:
+      policy.mode === 'shadow' ? 'Observation thresholds updated' : 'Internal thresholds updated',
+    reason: `Reminder: ${euros(policy.autoCents)} · Finance: ${euros(policy.financeCents)} · Quote: ${euros(policy.quoteCents)}`,
     sources: [],
   };
   const next = await rpc(

@@ -1,6 +1,6 @@
 import type { Evidence, Facts } from '../contracts/events';
 import type { Job } from '../contracts/snapshot';
-import { addMonths, RATES, shortDate, type Proposal } from './common';
+import { addMonths, RATES, shortDate, TIER_LABELS, type Proposal } from './common';
 import type { Coverage } from './coverage';
 
 // R290 and R744 are not fluorinated and fall outside this obligation.
@@ -10,7 +10,7 @@ const fluorinatedGwp = new Map([
   ['R452A', 2140],
   ['R449A', 1397],
 ]);
-const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 6 });
+const decimal = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 6 });
 
 export function inspectionMonths(co2Grams: number): 6 | 12 | null {
   if (co2Grams > 50_000_000) return 6;
@@ -27,9 +27,7 @@ export function fluidAction(job: Job, facts: Facts, coverage: Coverage): Proposa
   const evidence: Evidence[] = [
     {
       kind: 'observed',
-      sources: [
-        { table: 'documents/memo_fluides_frigorigenes_2026.md', id: 'Contrôle d’étanchéité' },
-      ],
+      sources: [{ table: 'documents/memo_fluides_frigorigenes_2026.md', id: 'Leak test' }],
     },
   ];
 
@@ -46,19 +44,18 @@ export function fluidAction(job: Job, facts: Facts, coverage: Coverage): Proposa
   }
 
   const gwp = gas && fluorinatedGwp.get(gas);
-  if (!gwp)
-    return blocked('Identifier le fluide', 'Vérifier le fluide sur la plaque signalétique.');
+  if (!gwp) return blocked('Identify refrigerant', 'Check the refrigerant on the rating plate.');
   const grams = asset.chargeGrams ?? facts.chargeGrams;
   if (grams === null || grams < 0) {
     return blocked(
-      'Relever la charge sur la plaque',
-      `Charge de ${asset.gas} inconnue. Impossible de déterminer si le contrôle est obligatoire.`,
+      'Read charge from rating plate',
+      `${asset.gas} charge is unknown. Cannot determine whether a leak test is required.`,
     );
   }
   if (facts.chargeGrams !== null && facts.chargeGrams !== grams) {
     return blocked(
-      'Vérifier la charge sur la plaque',
-      'La charge déclarée diffère de celle du parc.',
+      'Verify charge on rating plate',
+      'The declared charge differs from the asset register.',
     );
   }
 
@@ -66,45 +63,46 @@ export function fluidAction(job: Job, facts: Facts, coverage: Coverage): Proposa
   const months = inspectionMonths(co2Grams);
   if (!months && !facts.leakTestDone) return null;
   reasons.push(
-    `${decimal.format(grams / 1000)} kg de ${asset.gas} × ${gwp} ÷ 1 000 = ${decimal.format(co2Grams / 1_000_000)} t éq. CO₂.`,
+    `${decimal.format(grams / 1000)} kg of ${asset.gas} × ${gwp} ÷ 1,000 = ${decimal.format(co2Grams / 1_000_000)} t CO₂ eq.`,
   );
   if (months) {
-    reasons.push(`Contrôle obligatoire tous les ${months} mois.`);
+    reasons.push(`Mandatory leak test every ${months} months.`);
     const last = asset.lastCheck;
     if (!last || last > job.date || (asset.installed && last < asset.installed)) {
       const missing =
-        'Date du dernier contrôle absente ou incohérente. Vérifier le justificatif et le registre.';
-      if (!facts.leakTestDone)
-        return blocked('Demander le justificatif du dernier contrôle', missing);
+        'Last leak test date is missing or inconsistent. Check the certificate and the register.';
+      if (!facts.leakTestDone) return blocked('Request proof of last leak test', missing);
       reasons.push(missing);
     } else {
       const due = addMonths(last, months);
       if (due > job.date && !facts.leakTestDone) return null;
-      reasons.push(`Dernier contrôle le ${shortDate(last)}. Échéance le ${shortDate(due)}.`);
+      reasons.push(`Last leak test on ${shortDate(last)}. Due on ${shortDate(due)}.`);
     }
   }
 
   if (facts.leakTestDone) {
-    reasons.push('Contrôle déclaré. Valider la fiche avant toute inscription au registre.');
+    reasons.push('Leak test declared. Validate the record before entering it in the register.');
     return {
       ...base,
       kind: 'fluid_register',
-      title: 'Vérifier le contrôle déclaré',
+      title: 'Verify declared leak test',
       status: 'pending',
     };
   }
-  if (coverage.blocked) return blocked('Vérifier la prise en charge du contrôle', coverage.reason);
+  if (coverage.blocked) return blocked('Verify leak test coverage', coverage.reason);
   reasons.push(coverage.reason);
   if (coverage.tier) {
     evidence.push({
       kind: 'observed',
-      sources: [{ table: 'documents/conditions_contrats_2026.md', id: 'Contrôle d’étanchéité' }],
+      sources: [{ table: 'documents/conditions_contrats_2026.md', id: 'Leak test' }],
     });
-    reasons.push(`Contrôle inclus dans la formule ${coverage.tier}, sans supplément.`);
+    reasons.push(
+      `Leak test included in the ${TIER_LABELS[coverage.tier]} plan, at no extra charge.`,
+    );
     return {
       ...base,
       kind: 'fluid_included',
-      title: 'Planifier le contrôle inclus',
+      title: 'Schedule included leak test',
       status: 'pending',
       amountCents: 0,
       basis: 'HT',
@@ -112,13 +110,13 @@ export function fluidAction(job: Job, facts: Facts, coverage: Coverage): Proposa
   }
   evidence.push({
     kind: 'observed',
-    sources: [{ table: 'documents/grille_tarifaire_2026.md', id: 'Contrôle d’étanchéité' }],
+    sources: [{ table: 'documents/grille_tarifaire_2026.md', id: 'Leak test' }],
   });
-  reasons.push('Offre distincte du dépannage. Aucun contrôle enregistré.');
+  reasons.push('Separate offer from the repair visit. No leak test recorded.');
   return {
     ...base,
     kind: 'fluid_offer',
-    title: 'Proposer un contrôle d’étanchéité séparé',
+    title: 'Offer a separate leak test',
     status: 'draft',
     amountCents: RATES[job.branch].leakTest,
     basis: 'HT',

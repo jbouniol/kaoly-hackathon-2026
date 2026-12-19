@@ -4,7 +4,7 @@ import { getPart, shortDate, type Proposal } from './common';
 import type { Coverage } from './coverage';
 
 function stockLine(part: Part): string {
-  return `${part.label} : ${part.stock.Vénissieux} à Lyon, ${part.stock.Gennevilliers} à Paris.`;
+  return `${part.label}: ${part.stock.Vénissieux} in Lyon, ${part.stock.Gennevilliers} in Paris.`;
 }
 
 /** priorReturns contains only resolved returns on the same asset with documented installations. */
@@ -26,33 +26,34 @@ export function duplicateReview(job: Job, catalog: Catalog, coverage: Coverage):
   const evidence: Evidence[] = [
     { kind: 'inferred', sources: [...parentVisit.sources, ...prior.sources] },
   ];
-  const title = part?.family === 'REGUL' ? 'Carte déjà remplacée ?' : 'Pièce déjà remplacée ?';
+  const title =
+    part?.family === 'REGUL' ? 'Control board already replaced?' : 'Part already replaced?';
   return [
     {
       kind: 'duplicate_review',
-      title: `${title} Vérifier avant de repartir.`,
+      title: `${title} Check before returning.`,
       queue: 'field',
       status: 'pending',
       basis: null,
       amountCents: null,
       evidence,
       reasons: [
-        `Diagnostic du ${shortDate(parentVisit.date)} puis retour résolu le ${shortDate(prior.date)} : même machine et même pièce${sameSymptom ? ', même symptôme' : ''}.`,
-        'Rapprochement probable. Vérifier les deux bons avec le dispatch avant le départ. Aucune annulation.',
+        `Diagnosis on ${shortDate(parentVisit.date)} followed by a resolved return visit on ${shortDate(prior.date)}: same unit and same part${sameSymptom ? ', same symptom' : ''}.`,
+        'Probable match. Check both work orders with dispatch before departure. Nothing cancelled.',
         coverage.reason,
       ],
     },
     {
       kind: 'transfer',
-      title: 'Suspendre le transfert de la pièce',
+      title: 'Hold part transfer',
       queue: 'parts',
       status: 'blocked',
       basis: null,
       amountCents: null,
       evidence,
       reasons: [
-        part ? stockLine(part) : 'Référence à vérifier au magasin.',
-        'Pose déjà documentée. Ne pas transférer ni refacturer sans vérifier le retour.',
+        part ? stockLine(part) : 'Part number to verify with the warehouse.',
+        'Installation already documented. Do not transfer or re-bill without checking the return visit.',
       ],
     },
   ];
@@ -71,7 +72,7 @@ export function dispatchReview(job: Job, facts: Facts, catalog: Catalog): Propos
     const part = getPart(catalog, ref);
     if (!part) {
       blocked = true;
-      reasons.push('Référence à préciser avec le magasin.');
+      reasons.push('Confirm the part number with the warehouse.');
       continue;
     }
     if (ref !== job.expectedPart)
@@ -85,35 +86,33 @@ export function dispatchReview(job: Job, facts: Facts, catalog: Catalog): Propos
       .reduce((sum, item) => sum + item.quantity, 0);
     if (part.stock[job.branch] < (requested || 1)) {
       blocked = true;
-      reasons.push('Quantité locale insuffisante. Vérifier le véhicule ou l’approvisionnement.');
+      reasons.push('Insufficient local stock. Check the van or incoming supply.');
     }
   }
   if (!refs.size && !eta) {
     blocked = true;
-    reasons.push('Préciser la pièce et la quantité demandées.');
+    reasons.push('Specify the requested part and quantity.');
   }
   if (job.roster !== 'travail') {
     blocked = true;
-    reasons.push('Disponibilité du technicien à confirmer au planning.');
+    reasons.push('Confirm technician availability on the schedule.');
   }
   if (job.status === 'en_attente_piece') {
     blocked = true;
-    reasons.push('Livraison en attente. Le stock ne prouve pas la réception.');
+    reasons.push('Delivery pending. Stock on hand does not confirm receipt.');
   }
   if (eta) {
-    const state = job.status === 'en_cours' ? 'Intervention en cours' : 'Créneau prévu';
-    reasons.push(
-      `${state} : ${shortDate(job.date)}, ${job.slot}. Pas d’heure d’arrivée confirmée.`,
-    );
+    const state = job.status === 'en_cours' ? 'Visit in progress' : 'Scheduled slot';
+    reasons.push(`${state}: ${shortDate(job.date)}, ${job.slot}. No confirmed arrival time.`);
   } else {
     reasons.push(
-      `Priorité ${job.priority}. Confirmer la livraison et vérifier les autres créneaux avec le dispatch. Aucune réservation.`,
+      `Priority ${job.priority}. Confirm delivery and check other slots with dispatch. Nothing reserved.`,
     );
   }
   return {
     queue: eta ? 'field' : 'parts',
     kind: eta ? 'eta' : 'stock',
-    title: eta ? 'Vérifier le créneau prévu' : 'Vérifier la disponibilité des pièces',
+    title: eta ? 'Check scheduled slot' : 'Check part availability',
     status: blocked ? 'blocked' : 'pending',
     amountCents: null,
     basis: null,

@@ -14,19 +14,17 @@ export function Receipt({ record }: { record: CaseFile }) {
   const { facts, note } = record;
   const factsLine = [
     facts.minutes !== null && `${facts.minutes} min`,
-    facts.chargeGrams !== null && `${(facts.chargeGrams / 1000).toLocaleString('fr-FR')} kg`,
-    facts.completed !== null &&
-      (facts.completed ? 'Intervention terminée' : 'Intervention non terminée'),
-    facts.leakTestDone !== null &&
-      (facts.leakTestDone ? 'Contrôle effectué' : 'Contrôle non effectué'),
+    facts.chargeGrams !== null && `${(facts.chargeGrams / 1000).toLocaleString('en-GB')} kg`,
+    facts.completed !== null && (facts.completed ? 'Visit completed' : 'Visit not completed'),
+    facts.leakTestDone !== null && (facts.leakTestDone ? 'Leak test done' : 'Leak test not done'),
   ]
     .filter(Boolean)
     .join(' · ');
   return (
     <div className="grid gap-4 py-4">
       <DecisionMark
-        label={event?.decision ? event.label : 'Bon confirmé'}
-        role={event?.role ?? 'Terrain'}
+        label={event?.decision ? event.label : 'Work order confirmed'}
+        role={event?.role ?? 'Field'}
         storage={storage}
         at={event?.at ?? record.createdAt}
       />
@@ -37,18 +35,18 @@ export function Receipt({ record }: { record: CaseFile }) {
         {facts.parts.map((item, index) => (
           <p key={index} className="mt-2 text-sm font-medium">
             {item.state === 'installed'
-              ? 'Pose déclarée'
+              ? 'Installation declared'
               : item.state === 'needed'
-                ? 'À prévoir'
-                : 'Pose à vérifier'}{' '}
-            · {item.quantity.toLocaleString('fr-FR')} ×{' '}
-            {parts.find((part) => part.ref === item.ref)?.label ?? 'Pièce à identifier'}
+                ? 'Part to plan'
+                : 'Installation to verify'}{' '}
+            · {item.quantity.toLocaleString('en-GB')} ×{' '}
+            {parts.find((part) => part.ref === item.ref)?.label ?? 'Part to identify'}
           </p>
         ))}
       </div>
       <Button asChild>
         <Link href="/operations">
-          Voir dans Opérations <ArrowRight aria-hidden size={19} />
+          View in Operations <ArrowRight aria-hidden size={19} />
         </Link>
       </Button>
       <ul className="divide-y divide-line">
@@ -71,7 +69,7 @@ export function Receipt({ record }: { record: CaseFile }) {
               {action.reasons.length > 0 && (
                 <details>
                   <summary className="min-h-11 py-2 underline underline-offset-4">
-                    Voir le détail
+                    View details
                   </summary>
                   <ul className="list-disc space-y-1 pl-5 text-muted">
                     {action.reasons.map((reason, i) => (

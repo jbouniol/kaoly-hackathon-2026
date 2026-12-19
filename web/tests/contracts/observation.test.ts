@@ -16,7 +16,7 @@ const item: Candidate = {
   category: 'reminder',
   queue: 'collections',
   title: 'Pausa Café',
-  detail: 'Échéance dépassée',
+  detail: 'Overdue',
   amountCents: 26040,
   basis: 'TTC',
   dueDate: '2026-11-08',
@@ -28,7 +28,7 @@ const decision: Review = {
   expectedVersion: 1,
   policyVersion: 1,
   decision: 'approve',
-  reason: 'Référence vérifiée',
+  reason: 'Reference checked',
 };
 
 describe('single device observation', () => {
@@ -38,19 +38,21 @@ describe('single device observation', () => {
     expect(restored.events).toHaveLength(1);
     expect(restored.events[0]).toMatchObject({
       actionId: item.id,
+      role: 'Operations',
+      label: 'Proposal approved',
       amountCents: 26040,
       replayEligible: true,
     });
     expect(projectActions(restored, [item])).toMatchObject([
       { id: item.id, status: 'approved', version: 2 },
     ]);
-    expect(() => localReview(restored, [item], decision)).toThrow(/changé/);
+    expect(() => localReview(restored, [item], decision)).toThrow(/has changed/);
   });
   it('does not approve a blocked candidate or elevate browser mode', () => {
-    const blocked = { ...item, blockers: ['Preuve manquante'] };
-    expect(() => localReview(blankState(), [blocked], decision)).toThrow(/vérification/);
+    const blocked = { ...item, blockers: ['Missing evidence'] };
+    expect(() => localReview(blankState(), [blocked], decision)).toThrow(/Review this case/);
     expect(() => localPolicy(blankState(), { ...initialPolicy, mode: 'live_internal' })).toThrow(
-      /synchronisation/,
+      /Sync your workspace/,
     );
     expect(
       deserialize(
@@ -61,7 +63,7 @@ describe('single device observation', () => {
   it('invalidates proposals when the threshold changes', () => {
     const next = localPolicy(blankState(), { ...initialPolicy, autoCents: 25000 });
     expect(next.policy.version).toBe(2);
-    expect(() => localReview(next, [item], decision)).toThrow(/changé/);
+    expect(() => localReview(next, [item], decision)).toThrow(/has changed/);
   });
   it('keeps only one copy of an acknowledged work order', () => {
     const now = '2026-12-01T09:00:00Z';
@@ -70,7 +72,7 @@ describe('single device observation', () => {
         id: 'test',
         jobId: 'PLAN-2026-0001',
         facts: emptyFacts(),
-        note: 'Vérifier la carte.',
+        note: 'Check the control board.',
         createdAt: now,
         actions: [],
       },
@@ -78,9 +80,9 @@ describe('single device observation', () => {
         id: 'log',
         caseId: 'test',
         at: now,
-        role: 'Terrain',
-        label: 'Bon enregistré',
-        reason: 'Vérifier',
+        role: 'Technician',
+        label: 'Work order saved',
+        reason: 'Review',
         sources: [],
       },
     };

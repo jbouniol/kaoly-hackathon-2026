@@ -51,7 +51,7 @@ describe('Snapshot reads', () => {
     }
   });
 
-  it('never implies an empty remote journal or zero local decisions', async () => {
+  it('never implies an empty remote audit log or zero local decisions', async () => {
     const { data } = await (await rollup(query())).json();
     expect(data.workspace).toBeNull();
     expect(data.historical).not.toContainEqual(
@@ -86,7 +86,12 @@ describe('Snapshot reads', () => {
       'current',
       'timeformat',
     ]);
-    expect((await weather(query(id))).status).toBe(503);
+    const stale = await weather(query(id));
+    expect(stale.status).toBe(503);
+    expect((await stale.json()).error).toMatchObject({
+      code: 'weather_unavailable',
+      message: 'Current weather is unavailable.',
+    });
     expect((await weather(query(id + '&latitude=9'))).status).toBe(422);
     expect(upstream).toHaveBeenCalledTimes(2);
   });

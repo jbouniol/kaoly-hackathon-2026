@@ -42,7 +42,7 @@ export const POST = route('ingest', async (ctx) => {
     record: {
       id: caseId,
       jobId: job.id,
-      note: voice ? 'Bon dicté et confirmé par le technicien.' : input.text,
+      note: voice ? 'The technician dictated and confirmed this work order.' : input.text,
       facts,
       createdAt: now,
       actions,
@@ -51,9 +51,9 @@ export const POST = route('ingest', async (ctx) => {
       id: local ? `note:${caseId}` : randomUUID(),
       caseId,
       at: now,
-      role: 'Terrain',
-      label: local ? 'Bon enregistré sur cet appareil' : 'Bon transmis pour vérification',
-      reason: review?.title ?? 'Bon à vérifier.',
+      role: 'Technician',
+      label: local ? 'Work order saved on this device' : 'Work order submitted for review',
+      reason: review?.title ?? 'Work order needs review.',
       sources: job.sources,
     },
   };

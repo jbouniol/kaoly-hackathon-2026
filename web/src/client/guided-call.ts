@@ -1,8 +1,8 @@
-import type { CallHandle, GuidedCallOptions } from '../contracts/call';
+import type { CallHandle, CallLocale, GuidedCallOptions } from '../contracts/call';
 import { createGuidePlayback, guideAudioAvailable } from './guide-playback';
 
-const LANGUAGE = 'fr-FR';
-const NO_MIC = 'Micro indisponible. Vous pouvez poser votre question au clavier.';
+const SPEECH_LANG: Record<CallLocale, string> = { en: 'en-US', fr: 'fr-FR' };
+const NO_MIC = 'Microphone unavailable. Type your question instead.';
 const MAX_IDLE_RESTARTS = 2;
 
 // lib.dom provides result types but not the browser-specific recognizer constructors.
@@ -46,6 +46,7 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
 
   let closed = false;
   let muted = false;
+  let locale: CallLocale = options.locale ?? 'en';
   let input: Recognizer | undefined;
   let restart: ReturnType<typeof setTimeout> | undefined;
   let idleRestarts = 0;
@@ -54,11 +55,42 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
     if (playback.stop() && !closed) onPhase('listening');
   }
 
-  function say(text: string) {
+  function say(text: string, lang: CallLocale) {
     if (closed) return;
     onLine('guide', text, true);
     onPhase('thinking');
-    if (!closed) playback.play(text);
+    if (!closed) playback.play(text, lang);
+  }
+
+  function restartListening() {
+    clearTimeout(restart);
+    const previous = input;
+    input = undefined;
+    idleRestarts = 0;
+    const resume = () => {
+      clearTimeout(restart);
+      if (!closed && !muted && !input) listen();
+    };
+    if (previous) {
+      // Wait for the previous recognition session to release the microphone before starting a new one.
+      previous.onend = () => {
+        previous.onend = () => {};
+        resume();
+      };
+      previous.onerror = () => {};
+      previous.abort();
+      restart = setTimeout(resume, 150);
+      return;
+    }
+    resume();
+  }
+
+  function applyLocale(next: CallLocale, notifyGuide: boolean) {
+    if (closed || next === locale) return;
+    locale = next;
+    if (notifyGuide) options.setGuideLocale?.(next);
+    options.onLocale?.(next);
+    if (Recognition && !muted) restartListening();
   }
 
   function ask(question: string) {
@@ -66,7 +98,9 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
     if (closed || !text) return;
     interrupt();
     onLine('user', text, true);
-    say(options.answer(text));
+    const result = options.reply ? options.reply(text) : { text: options.answer(text), locale };
+    applyLocale(result.locale, false);
+    say(result.text, result.locale);
   }
 
   function stopListening() {
@@ -97,7 +131,7 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
       // A fresh recognizer isolates callbacks queued before mute or a browser disconnect.
       const mic = new Recognition();
       input = mic;
-      mic.lang = LANGUAGE;
+      mic.lang = SPEECH_LANG[locale];
       mic.continuous = true;
       mic.interimResults = true;
       mic.onstart = () => {
@@ -153,10 +187,13 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
 
   signal.addEventListener('abort', hangup, { once: true });
   listen();
-  say(options.greeting);
+  say(options.greeting, locale);
   return {
     interrupt,
     ask,
+    setLocale(next) {
+      applyLocale(next, true);
+    },
     mute(value) {
       if (!Recognition || closed || muted === value) return;
       muted = value;
@@ -167,7 +204,7 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
       }
     },
     camera(enabled) {
-      if (enabled && !closed) onNotice('La caméra n’est pas disponible pendant cet appel.');
+      if (enabled && !closed) onNotice('The camera is unavailable on this call.');
     },
     hangup,
   };

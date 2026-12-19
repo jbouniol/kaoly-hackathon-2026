@@ -59,7 +59,7 @@ describe('fluidAction', () => {
         amountCents: 14500,
         basis: 'HT',
       });
-      expect(proposal?.reasons.join(' ')).toContain('37,37666 t');
+      expect(proposal?.reasons.join(' ')).toContain('37.37666 t');
       expect(proposal?.reasons.join(' ')).toContain('21/07/2023');
     },
   );
@@ -71,7 +71,7 @@ describe('fluidAction', () => {
       status: 'pending',
       amountCents: null,
     });
-    expect(proposal?.reasons.join(' ')).toContain('Valider la fiche');
+    expect(proposal?.reasons.join(' ')).toContain('Validate the record');
   });
 
   it('keeps a newly declared check in review if historical evidence is missing', () => {
@@ -82,7 +82,7 @@ describe('fluidAction', () => {
       status: 'pending',
       amountCents: null,
     });
-    expect(proposal?.reasons.join()).toContain('justificatif');
+    expect(proposal?.reasons.join()).toContain('certificate');
   });
 
   it('asks for the plate first, then proof of the last check, without assuming a sale', () => {
@@ -93,13 +93,13 @@ describe('fluidAction', () => {
     };
     expect(fluidAction(lyon, emptyFacts(), noContract)).toMatchObject({
       status: 'blocked',
-      title: expect.stringContaining('plaque'),
+      title: expect.stringContaining('rating plate'),
       amountCents: null,
     });
     const reading = { ...emptyFacts(), chargeGrams: 1280 };
     expect(fluidAction(lyon, reading, noContract)).toMatchObject({
       status: 'blocked',
-      title: expect.stringContaining('justificatif'),
+      title: expect.stringContaining('proof'),
       amountCents: null,
     });
     const withProof = { ...lyon, asset: { ...lyon.asset, lastCheck: '2025-12-01' } };

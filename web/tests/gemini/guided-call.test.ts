@@ -3,9 +3,9 @@ import { guidedSpeechAvailable, openGuidedCall } from '@/client/guided-call';
 import type { GuidedCallOptions } from '@/contracts/call';
 import * as library from '@/client/voice-library';
 
-const greeting = 'Vérifie la plaque sur la machine.';
-const reply = 'La charge reste à confirmer.';
-const local = { name: 'Thomas Compact', lang: 'fr-FR', localService: true };
+const greeting = 'Check the nameplate on the machine.';
+const reply = 'The refrigerant charge still needs to be confirmed.';
+const local = { name: 'Samantha Compact', lang: 'en-US', localService: true };
 const result = (transcript: string, isFinal = true) => ({ 0: { transcript }, isFinal });
 
 class Utterance {
@@ -31,6 +31,7 @@ function browser(speech = true) {
   } satisfies GuidedCallOptions;
   const mics: Mic[] = [];
   class Mic {
+    lang = '';
     constructor() {
       mics.push(this);
     }
@@ -66,7 +67,7 @@ it('checks both APIs without requesting permission and accepts the prefixed reco
   expect(guidedSpeechAvailable()).toBe(true);
   Object.assign(window, { SpeechRecognition: undefined });
   expect(guidedSpeechAvailable()).toBe(false);
-  await expect(openGuidedCall(options)).rejects.toThrow(/clavier/);
+  await expect(openGuidedCall(options)).rejects.toThrow(/Type your question/);
   Object.assign(window, { webkitSpeechRecognition: Mic });
   expect(guidedSpeechAvailable()).toBe(true);
   expect(mics).toHaveLength(0);
@@ -79,36 +80,36 @@ it('checks both APIs without requesting permission and accepts the prefixed reco
   expect(guidedSpeechAvailable()).toBe(false);
 });
 
-it('uses French, interrupts on speech start and sends the whole revised turn exactly once', async () => {
+it('uses US English, interrupts on speech start and sends the whole revised turn exactly once', async () => {
   const { options, mics, speak, cancel } = browser();
   const call = await openGuidedCall(options);
   const [mic] = mics;
-  expect(mic).toMatchObject({ lang: 'fr-FR', continuous: true, interimResults: true });
-  expect(speak.mock.calls[0][0]).toMatchObject({ lang: 'fr-FR', text: greeting });
+  expect(mic).toMatchObject({ lang: 'en-US', continuous: true, interimResults: true });
+  expect(speak.mock.calls[0][0]).toMatchObject({ lang: 'en-US', text: greeting });
   expect(options.onPhase).toHaveBeenLastCalledWith('speaking');
   mic.onspeechstart();
   expect(cancel).toHaveBeenCalledOnce();
   expect(options.onPhase).toHaveBeenLastCalledWith('listening');
-  mic.onresult({ results: [result('Quel', false)] });
-  mic.onresult({ results: [result('Quelle'), result('marque', false)] });
+  mic.onresult({ results: [result('How', false)] });
+  mic.onresult({ results: [result('How much'), result('stock', false)] });
   expect(options.answer).not.toHaveBeenCalled();
-  const first = [result('Quelle'), result(' charge ?')];
+  const first = [result('How much'), result(' refrigerant?')];
   mic.onresult({ results: first });
   mic.onresult({ results: first });
-  expect(options.answer.mock.calls).toEqual([['Quelle charge ?']]);
+  expect(options.answer.mock.calls).toEqual([['How much refrigerant?']]);
   expect(options.onLine.mock.calls).toEqual([
     ['guide', greeting, true],
-    ['user', 'Quel', false],
-    ['user', 'Quelle marque', false],
-    ['user', 'Quelle charge ?', true],
+    ['user', 'How', false],
+    ['user', 'How much stock', false],
+    ['user', 'How much refrigerant?', true],
     ['guide', reply, true],
   ]);
   speak.mock.calls[0][0].onend();
   expect(options.onPhase).toHaveBeenLastCalledWith('speaking');
-  mic.onresult({ results: [...first, result('Et', false)] });
+  mic.onresult({ results: [...first, result('And', false)] });
   expect(cancel).toHaveBeenCalledTimes(2);
-  mic.onresult({ results: [...first, result('Et le contrat ?')] });
-  expect(options.answer).toHaveBeenLastCalledWith('Et le contrat ?');
+  mic.onresult({ results: [...first, result('And the contract?')] });
+  expect(options.answer).toHaveBeenLastCalledWith('And the contract?');
   call.interrupt();
   expect(cancel).toHaveBeenCalledTimes(3);
   expect(mic.abort).not.toHaveBeenCalled();
@@ -122,10 +123,10 @@ it('filters loudspeaker fragments during speech and after cancellation but allow
   const { options, mics, cancel } = browser();
   const call = await openGuidedCall(options);
   const [mic] = mics;
-  mic.onresult({ results: [result('vérifie la plaque', false)] });
+  mic.onresult({ results: [result('check the nameplate', false)] });
   expect(cancel).not.toHaveBeenCalled();
   mic.onspeechstart();
-  const echo = result('verifie la plaque sur la machine');
+  const echo = result('check the nameplate on the machine');
   mic.onresult({ results: [echo] });
   expect(options.onLine).toHaveBeenCalledOnce();
   expect(options.answer).not.toHaveBeenCalled();
@@ -138,10 +139,10 @@ it('filters loudspeaker fragments during speech and after cancellation but allow
 it('accepts short follow-ups even when the browser resets the continuous result list', async () => {
   const { options, mics } = browser();
   const call = await openGuidedCall(options);
-  mics[0].onresult({ results: [result('La plaque ?')] });
-  mics[0].onresult({ results: [result('Et après', false)] });
-  mics[0].onresult({ results: [result('Et après ?')] });
-  expect(options.answer.mock.calls).toEqual([['La plaque ?'], ['Et après ?']]);
+  mics[0].onresult({ results: [result('The nameplate?')] });
+  mics[0].onresult({ results: [result('What next', false)] });
+  mics[0].onresult({ results: [result('What next?')] });
+  expect(options.answer.mock.calls).toEqual([['The nameplate?'], ['What next?']]);
   call.hangup();
 });
 
@@ -152,10 +153,10 @@ it('reads keyboard answers aloud without ever starting audio capture or a camera
   call.mute(false);
   call.camera(true);
   call.ask(' ');
-  call.ask('  Quelle charge ? ');
+  call.ask('  How much refrigerant? ');
   expect(cancel).toHaveBeenCalledOnce();
-  expect(options.answer).toHaveBeenCalledWith('Quelle charge ?');
-  expect(speak.mock.calls[1][0]).toMatchObject({ text: reply, lang: 'fr-FR' });
+  expect(options.answer).toHaveBeenCalledWith('How much refrigerant?');
+  expect(speak.mock.calls[1][0]).toMatchObject({ text: reply, lang: 'en-US' });
   speak.mock.calls[1][0].onend();
   expect(options.onPhase).toHaveBeenLastCalledWith('listening');
   expect(mics).toHaveLength(0);
@@ -167,12 +168,12 @@ it('keeps the keyboard exchange readable when speech synthesis is missing or fai
   const { options, speak } = browser(false);
   const call = await openGuidedCall(options);
   speak.mock.calls[0][0].onerror();
-  expect(options.onNotice).toHaveBeenCalledWith(expect.stringMatching(/Lecture/));
+  expect(options.onNotice).toHaveBeenCalledWith(expect.stringMatching(/Audio unavailable/));
   expect(options.onPhase).toHaveBeenLastCalledWith('listening');
   call.hangup();
   Object.assign(window, { speechSynthesis: undefined });
   const silent = await openGuidedCall(options);
-  silent.ask('Quelle charge ?');
+  silent.ask('How much refrigerant?');
   expect(options.onLine).toHaveBeenLastCalledWith('guide', reply, true);
   expect(speak).toHaveBeenCalledOnce();
   silent.hangup();
@@ -186,15 +187,15 @@ it.each([false, true])('recovers when speech never starts (microphone: %s)', asy
   expect(options.onNotice).not.toHaveBeenCalled();
   speak.mock.calls[0][0].onend();
   speak.mockImplementationOnce(() => undefined);
-  call.ask('Quelle charge ?');
+  call.ask('How much refrigerant?');
   expect(options.onLine).toHaveBeenLastCalledWith('guide', reply, true);
   vi.advanceTimersByTime(2100);
-  expect(options.onNotice).toHaveBeenCalledWith(expect.stringMatching(/Lecture/));
+  expect(options.onNotice).toHaveBeenCalledWith(expect.stringMatching(/Audio unavailable/));
   expect(cancel).toHaveBeenCalledOnce();
   speak.mock.calls[1][0].onstart();
   expect(options.onPhase).toHaveBeenLastCalledWith('listening');
   expect(mics).toHaveLength(speech ? 1 : 0);
-  call.ask('Et la pièce ?');
+  call.ask('And the part?');
   expect(options.onPhase).toHaveBeenLastCalledWith('speaking');
   call.hangup();
 });
@@ -207,21 +208,21 @@ it('discards stale mic events across mute, keeps keyboard input and requires exp
   call.mute(true);
   call.mute(true);
   expect(old.abort).toHaveBeenCalledOnce();
-  old.onresult({ results: [result('Trop tard')] });
+  old.onresult({ results: [result('Too late')] });
   vi.runAllTimers();
   expect(mics).toHaveLength(1);
   expect(options.answer).not.toHaveBeenCalled();
-  call.ask('Au clavier');
+  call.ask('Typed question');
   call.mute(false);
   call.mute(false);
   old.onspeechstart();
-  old.onresult({ results: [result('Toujours trop tard')] });
+  old.onresult({ results: [result('Still too late')] });
   old.onerror({ error: 'aborted' });
   old.onend();
   expect(cancel).toHaveBeenCalledOnce();
   expect(mics).toHaveLength(2);
-  mics[1].onresult({ results: [result('À voix haute')] });
-  expect(options.answer.mock.calls).toEqual([['Au clavier'], ['À voix haute']]);
+  mics[1].onresult({ results: [result('Spoken question')] });
+  expect(options.answer.mock.calls).toEqual([['Typed question'], ['Spoken question']]);
   expect(options.onEnd).not.toHaveBeenCalled();
   call.hangup();
 });
@@ -233,11 +234,11 @@ it('releases playback and recognition once and ignores late events after abort',
   const [mic] = mics;
   controller.abort();
   call.hangup();
-  call.ask('Encore');
+  call.ask('Again');
   call.mute(false);
   mic.onend();
   mic.onerror({ error: 'network' });
-  mic.onresult({ results: [result('Trop tard')] });
+  mic.onresult({ results: [result('Too late')] });
   speak.mock.calls[0][0].onerror();
   vi.runAllTimers();
   await expect(openGuidedCall(options)).rejects.toMatchObject({ name: 'AbortError' });
@@ -257,7 +258,7 @@ it('ends explicitly after a permission denial without retrying', async () => {
   mics[0].onend();
   vi.runAllTimers();
   expect(mics).toHaveLength(1);
-  expect(options.onNotice).toHaveBeenCalledWith(expect.stringMatching(/clavier/));
+  expect(options.onNotice).toHaveBeenCalledWith(expect.stringMatching(/Type your question/));
   expect(options.onEnd.mock.calls).toEqual([['microphone']]);
 });
 
@@ -311,26 +312,26 @@ function clips() {
 
 it('plays only the current clip, reusing the unlocked element even without synthesis', async () => {
   const { options, mics, speak } = browser();
-  options.greeting = 'Passage à 14:00.';
+  options.greeting = 'Visit at 14:00.';
   const { players, play, clip } = clips();
   Object.assign(window, { speechSynthesis: undefined });
   expect(guidedSpeechAvailable()).toBe(true);
   const call = await openGuidedCall(options);
   const [player] = players;
-  expect(clip.mock.calls).toEqual([[options.greeting]]);
+  expect(clip.mock.calls).toEqual([[options.greeting, 'en']]);
   expect(player.src).toBe('/audio/guide/greeting.mp3');
-  expect(options.onLine).toHaveBeenCalledWith('guide', 'Passage à 14:00.', true);
+  expect(options.onLine).toHaveBeenCalledWith('guide', 'Visit at 14:00.', true);
   expect(options.onPhase).toHaveBeenLastCalledWith('thinking');
   player.onplaying();
   expect(options.onPhase).toHaveBeenLastCalledWith('speaking');
   mics[0].onspeechstart();
-  mics[0].onresult({ results: [result('Passage à quatorze heures', false)] });
+  mics[0].onresult({ results: [result('Visit at two p.m.', false)] });
   expect(player.pause).not.toHaveBeenCalled();
-  mics[0].onresult({ results: [result('Et la charge', false)] });
+  mics[0].onresult({ results: [result('And the charge', false)] });
   expect(player.pause).toHaveBeenCalledOnce();
   expect(player.removeAttribute).toHaveBeenCalledWith('src');
   expect(player.load).toHaveBeenCalledOnce();
-  mics[0].onresult({ results: [result('Et la charge ?')] });
+  mics[0].onresult({ results: [result('And the charge?')] });
   expect(players).toHaveLength(1);
   expect(player.src).toBe('/audio/guide/answer.mp3');
   expect(play).toHaveBeenCalledTimes(2);
@@ -355,7 +356,7 @@ it('ignores late player events, timers and play rejections across interruptions 
   expect(player.pause).toHaveBeenCalledOnce();
   expect(options.onPhase).toHaveBeenLastCalledWith('listening');
   call.mute(true);
-  call.ask('Une précision');
+  call.ask('Can you clarify?');
   player.onplaying();
   mics[0].onspeechstart();
   onplaying();
@@ -392,19 +393,19 @@ it.each(['barge-in', 'abort'])(
 );
 
 it.each(['timeout', 'reject', 'error'])(
-  'uses the best installed French voice on clip %s',
+  'uses the best installed English voice on clip %s',
   async (failure) => {
     vi.useFakeTimers();
     const { options, speak } = browser(false);
-    options.greeting = 'Passage à 14:00.';
+    options.greeting = 'Visit at 14:00.';
     const { players, play } = clips();
-    const voice = { name: 'Audrey Premium', lang: 'fr-FR', localService: true };
+    const voice = { name: 'Serena Premium', lang: 'en-GB', localService: true };
     Object.assign(window.speechSynthesis, {
       getVoices: () => [
         { ...voice, localService: false },
-        { ...voice, lang: 'en-US' },
+        { ...voice, lang: 'fr-FR' },
         { ...voice, name: 'Boing Natural' },
-        { ...voice, name: 'Thomas Compact' },
+        { ...voice, name: 'Samantha Compact' },
         voice,
       ],
     });
@@ -415,8 +416,8 @@ it.each(['timeout', 'reject', 'error'])(
     expect(players[0].pause).toHaveBeenCalledOnce();
     expect(speak).toHaveBeenCalledOnce();
     expect(speak.mock.calls[0][0]).toMatchObject({
-      text: 'Passage à 14 heures.',
-      lang: 'fr-FR',
+      text: 'Visit at 2 PM.',
+      lang: 'en-GB',
       voice,
     });
     expect(options.onLine.mock.calls).toEqual([['guide', options.greeting, true]]);
@@ -437,18 +438,18 @@ it('never replays a clip through speech synthesis after playback started', async
   call.hangup();
 });
 
-it('uses Thomas as a last resort and never fetches a remote clip or selects a remote voice', async () => {
+it('uses the compact voice as a last resort and never fetches a remote clip or selects a remote voice', async () => {
   const { options, speak } = browser(false);
   const { clip, players } = clips();
   clip.mockReturnValueOnce('//example.invalid/guide.mp3').mockReturnValue(null);
-  const remote = { ...local, name: 'Voix naturelle', localService: false };
+  const remote = { ...local, name: 'Online Natural', localService: false };
   const voices = [remote, local];
   Object.assign(window.speechSynthesis, { getVoices: () => voices });
   const call = await openGuidedCall(options);
   expect(players).toHaveLength(0);
   expect(speak.mock.calls[0][0]).toMatchObject({ voice: local });
   voices.pop();
-  call.ask('Et le contrat ?');
+  call.ask('And the contract?');
   expect(speak).toHaveBeenCalledOnce();
   expect(options.onLine).toHaveBeenLastCalledWith('guide', reply, true);
   expect(options.onNotice).toHaveBeenCalledOnce();
@@ -457,23 +458,23 @@ it('uses Thomas as a last resort and never fetches a remote clip or selects a re
 
 it('keeps playing through speaker echo but stops on a distinct final question or manual tap', async () => {
   const { options, mics } = browser();
-  options.greeting = 'Le bon indique une charge de 3 kilos de fluide dans la machine.';
+  options.greeting = 'The work order lists a charge of 3 kilos of refrigerant in this unit.';
   const { players } = clips();
   const call = await openGuidedCall(options);
   const [mic] = mics;
   const [player] = players;
   player.onplaying();
   mic.onspeechstart();
-  mic.onresult({ results: [result('une charge de trois kilos', false)] });
-  const echo = result('une charge de trois kilos de fluide dans la machine');
+  mic.onresult({ results: [result('a charge of three kilos', false)] });
+  const echo = result('a charge of three kilos of refrigerant in this unit');
   mic.onresult({ results: [echo] });
   expect(player.pause).not.toHaveBeenCalled();
   expect(options.onPhase).toHaveBeenLastCalledWith('speaking');
   expect(options.answer).not.toHaveBeenCalled();
   mic.onspeechstart();
-  mic.onresult({ results: [echo, result('Pourquoi trois kilos ?')] });
+  mic.onresult({ results: [echo, result('Why three kilos?')] });
   expect(player.pause).toHaveBeenCalledOnce();
-  expect(options.answer).toHaveBeenCalledWith('Pourquoi trois kilos ?');
+  expect(options.answer).toHaveBeenCalledWith('Why three kilos?');
   player.onplaying();
   call.interrupt();
   expect(player.pause).toHaveBeenCalledTimes(2);
@@ -481,22 +482,59 @@ it('keeps playing through speaker echo but stops on a distinct final question or
   call.hangup();
 });
 
-it('stays text-only until a French voice is explicitly reported as local on a later turn', async () => {
+it('stays text-only until an English voice is explicitly reported as local on a later turn', async () => {
   const { options, speak } = browser(false);
   const voices = vi
     .fn()
     .mockReturnValueOnce([])
-    .mockReturnValueOnce([{ name: 'Audrey Premium', lang: 'fr-FR' }])
+    .mockReturnValueOnce([{ name: 'Ava Premium', lang: 'en-US' }])
     .mockReturnValue([local]);
   Object.assign(window.speechSynthesis, { getVoices: voices });
   const call = await openGuidedCall(options);
   expect(options.onLine).toHaveBeenCalledWith('guide', greeting, true);
   expect(options.onPhase).toHaveBeenLastCalledWith('listening');
-  call.ask('La pièce ?');
+  call.ask('The part?');
   expect(speak).not.toHaveBeenCalled();
-  call.ask('Et le stock ?');
+  call.ask('What about stock?');
   expect(voices).toHaveBeenCalledTimes(3);
   expect(speak).toHaveBeenCalledOnce();
   expect(speak.mock.calls[0][0]).toMatchObject({ voice: local, text: reply });
+  call.hangup();
+});
+
+it('switches clip lookup and speech recognition language safely when reply or caller changes locale', async () => {
+  vi.useFakeTimers();
+  const { options, mics } = browser();
+  const { clip } = clips();
+  const onLocale = vi.fn();
+  const setGuideLocale = vi.fn();
+  const call = await openGuidedCall({
+    ...options,
+    onLocale,
+    setGuideLocale,
+    reply: (q) =>
+      q.includes('pièce')
+        ? { text: 'Il en reste 3 à Paris.', locale: 'fr' }
+        : { text: reply, locale: 'en' },
+  });
+  expect(mics[0].lang).toBe('en-US');
+  // Simulate async browser abort before firing onend.
+  mics[0].abort.mockImplementationOnce(() => {});
+  call.ask('Où est la pièce ?');
+  expect(onLocale).toHaveBeenLastCalledWith('fr');
+  expect(clip).toHaveBeenLastCalledWith('Il en reste 3 à Paris.', 'fr');
+  expect(mics).toHaveLength(1);
+  mics[0].onend();
+  expect(mics).toHaveLength(2);
+  expect(mics[1].lang).toBe('fr-FR');
+  // Fallback timer also restarts if a browser skips onend after abort().
+  mics[1].abort.mockImplementationOnce(() => {});
+  call.setLocale?.('en');
+  expect(setGuideLocale).toHaveBeenCalledWith('en');
+  expect(onLocale).toHaveBeenLastCalledWith('en');
+  expect(mics).toHaveLength(2);
+  vi.advanceTimersByTime(150);
+  expect(mics).toHaveLength(3);
+  expect(mics[2].lang).toBe('en-US');
   call.hangup();
 });

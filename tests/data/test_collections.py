@@ -61,7 +61,7 @@ def test_total_includes_not_yet_due_and_future_payment_but_excludes_future_invoi
     (item,) = collections_queue(tables, [])
     assert tables == original
     assert item["amountCents"] == 202080
-    assert "260,40 € TTC" in item["detail"] and item["blockers"]
+    assert "€260.40 incl. VAT" in item["detail"] and item["blockers"]
     assert [s["id"] for s in item["sources"] if s["table"] == SAGE] == [
         "FA2026-000001",
         "B",
@@ -120,7 +120,7 @@ def test_dispute_suspends_whole_establishment_across_branches(ledger):
         "FA2026-000001",
         "LY-F2026-00001",
     }
-    assert "1 140,09 € TTC" in item["detail"]
+    assert "€1,140.09 incl. VAT" in item["detail"]
 
 
 def test_missing_sirets_and_ambiguous_names_do_not_merge(ledger):
@@ -163,7 +163,7 @@ def test_export_provenance_and_unique_coverage_of_every_overdue_invoice():
     tables = {p: load_csv(p) for p in (SAGE, EBP, CRM_IDF, CRM_LYON, IDF, LYON)}
     items = collections_queue(tables, groups(clients(tables)))
     pausa = next(i for i in items if i["entityRef"] == "FA2026-011438")
-    assert "Pausa Café" in pausa["title"] and "0 relance" in pausa["detail"]
+    assert "Pausa Café" in pausa["title"] and "0 reminders" in pausa["detail"]
     assert (pausa["queue"], pausa["category"], pausa["blockers"]) == (
         "collections",
         "reminder",

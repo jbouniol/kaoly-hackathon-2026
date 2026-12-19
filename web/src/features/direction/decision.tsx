@@ -1,3 +1,4 @@
+import { assetTypeLabel } from '@/rules/common';
 import { SourceDrawer } from '@/ui/source-drawer';
 import { processingCost } from './economics';
 import { labeledSources, number } from './evidence';
@@ -7,15 +8,15 @@ import type { Workbench } from '@/contracts/workbench';
 import type { AuditEvent, CaseFile } from '@/contracts/events';
 import styles from './direction.module.css';
 
-const timestamp = new Intl.DateTimeFormat('fr-FR', {
+const timestamp = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Paris',
   dateStyle: 'short',
   timeStyle: 'short',
 });
 const status = {
-  en_cours: 'En cours',
-  planifiee: 'Prévue',
-  en_attente_piece: 'En attente de pièce',
+  en_cours: 'In progress',
+  planifiee: 'Scheduled',
+  en_attente_piece: 'Waiting for parts',
 };
 
 export function latestDecision({
@@ -45,9 +46,9 @@ export function Decision({
 }) {
   const { job, jobs, selectJob, storage, ready } = work;
   return (
-    <aside className={styles.sheet} aria-label="Intervention sélectionnée">
+    <aside className={styles.sheet} aria-label="Selected job">
       <label className={styles.label} htmlFor="direction-job">
-        Intervention à suivre
+        Track a job
       </label>
       <select id="direction-job" value={job.id} onChange={(e) => selectJob(e.target.value)}>
         {jobs.map((item) => (
@@ -57,14 +58,14 @@ export function Decision({
         ))}
       </select>
       <div className={styles.stack}>
-        <span className={styles.label}>Planning d’origine · {status[job.status]}</span>
+        <span className={styles.label}>Original schedule · {status[job.status]}</span>
         <h2>{job.clientName}</h2>
         <p>
-          {job.asset.type} {job.asset.brand} · {job.branch}
+          {assetTypeLabel(job.asset.type)} {job.asset.brand} · {job.branch}
         </p>
         <p>
           {job.techName} ·{' '}
-          {new Date(job.date).toLocaleDateString('fr-FR', {
+          {new Date(job.date).toLocaleDateString('en-GB', {
             timeZone: 'UTC',
             day: 'numeric',
             month: 'long',
@@ -74,10 +75,10 @@ export function Decision({
       </div>
       <div className={styles.stack} aria-live="polite">
         <span className={styles.label}>
-          {storage === 'browser' ? 'Observation · cet appareil' : 'Espace partagé'}{' '}
+          {storage === 'browser' ? 'Observation · this device' : 'Shared workspace'}{' '}
         </span>
         {!ready ? (
-          <p role="status">{work.notice ? 'Journal indisponible.' : 'Lecture du journal…'}</p>
+          <p role="status">{work.notice ? 'Log unavailable.' : 'Loading log…'}</p>
         ) : (
           <>
             {event ? (
@@ -89,30 +90,30 @@ export function Decision({
                 {event.reason && event.reason !== record?.note && <p>{event.reason}</p>}
               </>
             ) : (
-              !record && <p>Aucune décision pour cette intervention.</p>
+              !record && <p>No decision recorded for this job.</p>
             )}
-            {record?.note && <blockquote>« {record.note} »</blockquote>}
+            {record?.note && <blockquote>“{record.note}”</blockquote>}
           </>
         )}
-        <p className={styles.small}>Le planning d’origine reste inchangé.</p>
+        <p className={styles.small}>The original schedule is unchanged.</p>
       </div>
       <div className={styles.actions}>
         <Link className={styles.primary} href={record ? '/operations' : '/'}>
-          {record ? 'Revoir dans Opérations' : 'Ouvrir le bon'}
+          {record ? 'Review in Operations' : 'Open work order'}
           <ArrowUpRight size={18} aria-hidden />
         </Link>
-        {record && <Link href="/">Voir le bon</Link>}
+        {record && <Link href="/">View work order</Link>}
       </div>
       <SourceDrawer
         sources={labeledSources([...job.sources, ...(event?.sources ?? [])])}
-        label="Voir les références"
+        label="View sources"
       />
       {work.ready && <TreatmentCost usage={work.usage} />}
     </aside>
   );
 }
 
-const currency = new Intl.NumberFormat('fr-FR', {
+const currency = new Intl.NumberFormat('en-GB', {
   style: 'currency',
   currency: 'USD',
   currencyDisplay: 'code',
@@ -123,28 +124,25 @@ function TreatmentCost({ usage }: Pick<Workbench, 'usage'>) {
   return (
     <details className={styles.usage}>
       <summary>
-        Coût de traitement ·{' '}
-        <strong>{usd === null ? 'non disponible' : currency.format(usd)}</strong>
+        Processing cost · <strong>{usd === null ? 'unavailable' : currency.format(usd)}</strong>
       </summary>
       <p>
-        Ensemble de la session, tous dossiers confondus. Mesures déclarées par le navigateur ou
-        relevées par le serveur. Estimation technique distincte du prix du service.
+        This estimate covers all cases in this session, based on browser or server records. It is
+        separate from the service fee.
       </p>
-      {usd === null && (
-        <p>Aucun total sans mesure complète et tarif renseigné pour chaque traitement.</p>
-      )}
+      {usd === null && <p>A total requires usage and pricing for every request.</p>}
       <ul>
         {rows.map((row) => (
           <li key={row.id}>
             <strong>
-              {row.origin === 'client' ? 'Navigateur' : 'Serveur'} ·{' '}
-              {row.costUsd === null ? 'tarif indisponible' : currency.format(row.costUsd)}
+              {row.origin === 'client' ? 'Browser' : 'Server'} ·{' '}
+              {row.costUsd === null ? 'rate unavailable' : currency.format(row.costUsd)}
             </strong>
             <p>
-              Unités d’entrée : {row.inputTokens === null ? 'inconnues' : number(row.inputTokens)} ·
-              de sortie : {row.outputTokens === null ? 'inconnues' : number(row.outputTokens)}
+              Input units: {row.inputTokens === null ? 'unknown' : number(row.inputTokens)} · Output
+              units: {row.outputTokens === null ? 'unknown' : number(row.outputTokens)}
             </p>
-            {row.seconds !== null && <p>Durée : {number(row.seconds)} s</p>}
+            {row.seconds !== null && <p>Duration: {number(row.seconds)} s</p>}
           </li>
         ))}
       </ul>

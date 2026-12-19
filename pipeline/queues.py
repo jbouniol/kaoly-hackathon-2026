@@ -18,8 +18,8 @@ def customer_reviews(customers: dict, groups: list[dict]) -> list[dict]:
                 "queue": "contracts",
                 "category": "crosswalk",
                 "entityRef": ref,
-                "title": f"Comparer les fiches · {members[0]['name']}",
-                "detail": f"{' et '.join(branches)} : {len(members)} fiches portent le même SIRET. Valider le lien sans fusion ni transfert de contrat.",
+                "title": f"Compare customer records · {members[0]['name']}",
+                "detail": f"{' and '.join(branches)}: {len(members):,} records share a SIRET. Verify the link without merging accounts or transferring contracts.",
                 "amountCents": None,
                 "basis": None,
                 "dueDate": None,
@@ -39,10 +39,8 @@ def renewals(tables: Tables, customers: dict) -> list[dict]:
         expired = row["statut"] == "échu non renouvelé"
         if expired and row["date_fin"] and row["date_fin"] <= FINANCE_CUTOFF:
             due = row["date_fin"]
-            label = "Contrat échu"
-            detail = (
-                "Échéance dépassée. Vérifier le parc et proposer une nouvelle offre."
-            )
+            label = "Expired contract"
+            detail = "The contract has expired. Check the equipment register and make a new offer."
         elif row["statut"] == "actif" and row["dernier_renouvellement"]:
             # Only flag contracts with an explicit anniversary due within one month.
             renewed = date.fromisoformat(row["dernier_renouvellement"])
@@ -53,13 +51,16 @@ def renewals(tables: Tables, customers: dict) -> list[dict]:
             due = previous_month.replace(
                 day=min(anniversary.day, previous_month.day)
             ).isoformat()
-            label = "Renouvellement à vérifier"
-            detail = "Échéance estimée d’après le dernier renouvellement. Vérifier la proposition avant toute reconduction."
+            label = "Check renewal"
+            detail = "Estimated expiry based on the last renewal. Check the offer before renewing."
         else:
             continue
         ref = row["contrat_id"]
         customer, proof = customers[row["client_ref"]]
         name = customer.get("raison_sociale") or customer["Nom"]
+        tier = {"Essentiel": "Essential", "Confort": "Comfort"}.get(
+            row["formule"], row["formule"]
+        )
         results.append(
             {
                 "id": f"renewal:{ref}",
@@ -67,7 +68,7 @@ def renewals(tables: Tables, customers: dict) -> list[dict]:
                 "category": "renewal",
                 "entityRef": ref,
                 "title": f"{label} · {name}",
-                "detail": f"{row['formule']} · {detail} Prix annuel de référence, non acquis.",
+                "detail": f"{tier} · {detail} Annual reference price, not secured revenue.",
                 "amountCents": cents(row["prix_annuel_ht"]),
                 "basis": "HT",
                 "dueDate": due,
@@ -96,24 +97,25 @@ def rescheduling(tables: Tables, schedule: list[dict], parts: dict) -> list[dict
         part = parts[job["expectedPart"]]
         stock = part["stock"]
         sources = list(job["sources"])
-        blockers = ["Livraison non confirmée."]
+        blockers = ["Delivery not confirmed."]
         detail = [
             f"{job['priority']} · {part['label']}",
-            f"Stock : {stock['Vénissieux']} à Lyon, {stock['Gennevilliers']} à Paris.",
+            f"Stock: {stock['Vénissieux']:,} in Lyon, {stock['Gennevilliers']:,} in Paris.",
         ]
         if booked[tech, day, slot] > 1:
-            blockers.append("Chevauchement dans le planning initial.")
+            blockers.append("Overlapping jobs in the original schedule.")
         if job["roster"] != "travail":
-            blockers.append("Disponibilité initiale à vérifier.")
+            blockers.append("Check availability for the original slot.")
         if job["priorReturns"]:
             blockers.insert(
-                0, "Pose déjà documentée : vérifier le retour avant tout transfert."
+                0,
+                "Installation already recorded. Check the return visit before transferring the part.",
             )
             sources.extend(job["parentVisit"]["sources"])
             sources.extend(job["priorReturns"][0]["sources"])
             if any(s.get("field") == "Saisi le" for s in sources):
                 blockers.append(
-                    "Date de saisie papier inconnue : confirmer le bon auprès du dispatch."
+                    "Paper entry date unknown. Confirm the work order with dispatch."
                 )
         else:
             for new_day, new_slot in slots:
@@ -129,20 +131,18 @@ def rescheduling(tables: Tables, schedule: list[dict], parts: dict) -> list[dict
                     sources.append(proof)
                 next_date = date.fromisoformat(new_day).strftime("%d/%m")
                 detail.append(
-                    f"Option après réception : {next_date} à {new_slot[:5]}, sous réserve du trajet et de l’accord du client. Aucune réservation."
+                    f"Possible slot after delivery: {next_date} at {new_slot[:5]}, subject to travel time and customer approval. Not booked."
                 )
                 break
             else:
-                detail.append(
-                    "Pas de créneau ultérieur identifié sur le planning de ce technicien."
-                )
+                detail.append("No later slot found on this technician’s schedule.")
         results.append(
             {
                 "id": f"reschedule:{job['id']}",
                 "queue": "parts",
                 "category": "reschedule",
                 "entityRef": job["id"],
-                "title": f"Retour à vérifier · {job['clientName']}",
+                "title": f"Check return visit · {job['clientName']}",
                 "detail": " ".join(detail),
                 "amountCents": None,
                 "basis": None,

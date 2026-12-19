@@ -98,27 +98,27 @@ export default function OperationsPage() {
       <div className={s.work}>
         {desk.notice ? (
           <button className={s.link} onClick={() => window.location.reload()}>
-            Recharger les dossiers
+            Reload cases
           </button>
         ) : (
-          <p role="status">Lecture des bons…</p>
+          <p role="status">Loading work orders…</p>
         )}
       </div>
     );
   return (
     <div className={s.work} data-open={opened && !!active}>
       <header className={s.toolbar}>
-        <h1>Revue des dossiers</h1>
+        <h1>Operations</h1>
         <button className={s.back} ref={back} onClick={() => setOpened(false)}>
           <ArrowLeft size={18} aria-hidden />
-          Retour à la file
+          Back to queue
         </button>
         <div className={s.tools}>
           <Thresholds desk={desk} item={active} />
           {desk.events.length > 0 && (
             <button className={s.link} onClick={desk.exportAudit}>
               <Download size={18} aria-hidden />
-              Exporter le journal
+              Export log
             </button>
           )}
         </div>
@@ -128,7 +128,7 @@ export default function OperationsPage() {
           {desk.events[0].label} · {desk.events[0].reason}
         </p>
       )}
-      <nav className={s.tabs} aria-label="Files de travail">
+      <nav className={s.tabs} aria-label="Work queues">
         {names.map((queue) => (
           <button key={queue} aria-pressed={current === queue} onClick={() => switchQueue(queue)}>
             {queues[queue]}{' '}
@@ -148,11 +148,11 @@ export default function OperationsPage() {
             <Search size={18} aria-hidden />
             <input
               type="search"
-              aria-label="Rechercher dans la file"
+              aria-label="Search this queue"
               placeholder={
                 current === 'collections'
-                  ? 'Client, facture, montant…'
-                  : 'Client, technicien, note…'
+                  ? 'Customer, invoice, amount…'
+                  : 'Customer, technician, note…'
               }
               value={search}
               onChange={(e) => switchQueue(current, e.target.value, category)}
@@ -161,19 +161,19 @@ export default function OperationsPage() {
           {candidates.length > 0 && (current === 'contracts' || current === 'collections') && (
             <select
               className={s.category}
-              aria-label="Type de dossier"
+              aria-label="Case type"
               value={category}
               onChange={(e) => switchQueue(current, search, e.target.value)}
             >
-              <option value="">Tous les dossiers</option>
+              <option value="">All cases</option>
               {current === 'contracts' ? (
                 <>
-                  <option value="renewal">Renouvellements</option>
-                  <option value="dispute">Litiges</option>
-                  <option value="crosswalk">Fiches à rapprocher</option>
+                  <option value="renewal">Renewals</option>
+                  <option value="dispute">Disputes</option>
+                  <option value="crosswalk">Records to match</option>
                 </>
               ) : (
-                <option value="comparable">Relances comparables pour le rejeu</option>
+                <option value="comparable">Follow-ups eligible for replay</option>
               )}
             </select>
           )}
@@ -196,7 +196,7 @@ export default function OperationsPage() {
                   </span>
                   {record && action && <span className={s.snippet}>{record.note}</span>}
                   <span className={s.rowMeta}>
-                    <b data-state={status}>{status ? states[status] : 'À lire'}</b>
+                    <b data-state={status}>{status ? states[status] : 'To read'}</b>
                     {action?.amountCents != null
                       ? amount(action.amountCents, action.basis)
                       : record
@@ -209,7 +209,7 @@ export default function OperationsPage() {
             })}
             {results.length > limit && (
               <button className={s.link} onClick={() => setLimit(limit + 30)}>
-                Afficher la suite ({results.length - limit})
+                Show more ({results.length - limit})
               </button>
             )}
             {!results.length && (
@@ -219,21 +219,21 @@ export default function OperationsPage() {
                   desk.manifest.capabilities.includes('queues') &&
                   current !== 'field'
                     ? desk.notice
-                      ? 'Dossiers indisponibles.'
-                      : 'Lecture des dossiers…'
+                      ? 'Cases unavailable.'
+                      : 'Loading cases…'
                     : query || category
-                      ? 'Aucun bon à vérifier avec ces filtres.'
+                      ? 'No cases match these filters.'
                       : current === 'field'
-                        ? 'Aucun bon confirmé sur le terrain.'
-                        : 'Aucun dossier dans cette file.'}
+                        ? 'No confirmed field reports yet.'
+                        : 'This queue is empty.'}
                 </p>
                 {query || category ? (
                   <button className={s.link} onClick={() => switchQueue(current)}>
-                    Effacer les filtres
+                    Clear filters
                   </button>
                 ) : (
                   <Link className={s.link} href="/">
-                    Revenir au terrain
+                    Back to Field
                   </Link>
                 )}
               </div>

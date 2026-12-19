@@ -157,7 +157,7 @@ it('streams PTT, plays only PCM parts, and reports the latest counts once', asyn
   expect(send.mock.calls[0][0]).toEqual({ activityStart: {} });
   expect(send.mock.calls[1][0].audio.mimeType).toBe('audio/pcm;rate=16000');
   emit({
-    serverContent: { inputTranscription: { text: 'La carte' } },
+    serverContent: { inputTranscription: { text: 'The board' } },
     usageMetadata: { promptTokenCount: 2 },
   });
   const done = capture.stop();
@@ -167,7 +167,7 @@ it('streams PTT, plays only PCM parts, and reports the latest counts once', asyn
   const audio = { inlineData: { data: 'AAA=', mimeType: 'audio/pcm;rate=24000' } };
   emit({
     serverContent: {
-      inputTranscription: { text: ' non posée', finished: true },
+      inputTranscription: { text: ' not installed', finished: true },
       outputTranscription: { text: 'Question' },
       modelTurn: { parts: [audio, audio] },
     },
@@ -177,7 +177,7 @@ it('streams PTT, plays only PCM parts, and reports the latest counts once', asyn
   await Promise.all([done, capture.stop()]);
   expect(createBuffer).toHaveBeenCalledWith(1, 1, 24000);
   expect(stopAudio).toHaveBeenCalledTimes(2);
-  expect(options.onText).toHaveBeenLastCalledWith('La carte non posée');
+  expect(options.onText).toHaveBeenLastCalledWith('The board not installed');
   expect(close).toHaveBeenCalledTimes(1);
   expect(post.mock.calls.map(([path]) => path)).toEqual(['/api/live/token', '/api/live/usage']);
   expect(JSON.parse(String(post.mock.calls[1][1]?.body))).toEqual({
@@ -203,15 +203,15 @@ it('waits for late input negation and the separate final marker after turnComple
   const capture = await openCapture(options);
   record();
   const done = capture.stop();
-  emit({ serverContent: { inputTranscription: { text: 'Carte' }, turnComplete: true } });
+  emit({ serverContent: { inputTranscription: { text: 'Board' }, turnComplete: true } });
   await Promise.resolve();
   expect(close).not.toHaveBeenCalled();
-  emit({ serverContent: { inputTranscription: { text: ' non posée', finished: false } } });
+  emit({ serverContent: { inputTranscription: { text: ' not installed', finished: false } } });
   await Promise.resolve();
   expect(close).not.toHaveBeenCalled();
   emit({ serverContent: { inputTranscription: { finished: true } } });
   await done;
-  expect(options.onText.mock.calls).toEqual([['Carte'], ['Carte non posée']]);
+  expect(options.onText.mock.calls).toEqual([['Board'], ['Board not installed']]);
   expect(close).toHaveBeenCalledOnce();
   expect(post.mock.calls.map(([path]) => path)).toEqual(['/api/live/token', '/api/live/usage']);
   expect(options.onError).not.toHaveBeenCalled();
@@ -228,7 +228,7 @@ it.each([true, false])(
     const capture = await openCapture({ ...options, transcribe });
     record();
     const done = capture.stop();
-    emit({ serverContent: { inputTranscription: { text: 'Carte' }, turnComplete: true } });
+    emit({ serverContent: { inputTranscription: { text: 'Board' }, turnComplete: true } });
     await vi.advanceTimersByTimeAsync(7000);
     await done;
     expect(close).toHaveBeenCalledOnce();
@@ -238,7 +238,7 @@ it.each([true, false])(
       expect(options.onError).not.toHaveBeenCalled();
     } else {
       expect(post).toHaveBeenCalledTimes(2);
-      expect(options.onError).toHaveBeenCalledWith(expect.stringContaining('incomplète'));
+      expect(options.onError).toHaveBeenCalledWith(expect.stringContaining('Incomplete dictation'));
     }
   },
 );
@@ -268,7 +268,7 @@ it('falls back only with permission, respecting the 45-second bound and WAV layo
 
 it('rejects a non-ephemeral token without attempting Live or unauthorized transcription', async () => {
   post.mockResolvedValue(Response.json({ data: { ...token, token: 'invalid' } }));
-  await expect(openCapture(options)).rejects.toThrow('Dictée indisponible');
+  await expect(openCapture(options)).rejects.toThrow('Dictation unavailable');
   expect(sdk.init).not.toHaveBeenCalled();
   expect(post).toHaveBeenCalledTimes(1);
   expect(stopTrack).toHaveBeenCalledTimes(1);
@@ -321,7 +321,7 @@ it('releases a microphone granted after the pending prompt was cancelled', async
   );
   const opening = openCapture({ ...options, signal: controller.signal });
   controller.abort();
-  await expect(opening).rejects.toThrow('interrompue');
+  await expect(opening).rejects.toThrow('Dictation interrupted');
   grant(stream);
   await Promise.resolve();
   expect(stopTrack).toHaveBeenCalledOnce();
@@ -336,7 +336,7 @@ it('ends Live immediately on abort without submitting the fallback note', async 
   const capture = await openCapture({ ...options, signal: controller.signal });
   record();
   controller.abort();
-  emit({ serverContent: { inputTranscription: { text: 'Trop tard' } } });
+  emit({ serverContent: { inputTranscription: { text: 'Too late' } } });
   await capture.stop();
   expect(stopTrack).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();
@@ -356,7 +356,7 @@ it('keeps a late usage receipt after completed controls unmount', async () => {
   record();
   const done = capture.stop();
   emit({
-    serverContent: { inputTranscription: { text: 'Fin', finished: true }, turnComplete: true },
+    serverContent: { inputTranscription: { text: 'Done', finished: true }, turnComplete: true },
   });
   await done;
   controller.abort();
@@ -372,11 +372,11 @@ it('replaces a partial transcript with the full permitted note on connection los
     .mockResolvedValueOnce(note());
   const capture = await openCapture(options);
   record();
-  emit({ serverContent: { inputTranscription: { text: 'Début' } }, goAway: {} });
+  emit({ serverContent: { inputTranscription: { text: 'Start' } }, goAway: {} });
   record();
   await capture.stop();
   expect(close).toHaveBeenCalledOnce();
-  expect(options.onText.mock.calls).toEqual([['Début'], ['Note']]);
+  expect(options.onText.mock.calls).toEqual([['Start'], ['Note']]);
   const form = post.mock.calls[2][1]?.body as FormData;
   expect((form.get('audio') as File).size).toBe(44 + 1280);
 });
@@ -389,14 +389,14 @@ it('warns that a camera was refused without stopping the microphone', async () =
   getMedia.mockResolvedValueOnce(stream).mockRejectedValueOnce(new Error('denied'));
   const capture = await openCapture({ ...options, camera: true });
   await vi.waitFor(() =>
-    expect(options.onError).toHaveBeenCalledWith(expect.stringMatching(/caméra/i)),
+    expect(options.onError).toHaveBeenCalledWith(expect.stringMatching(/camera/i)),
   );
   expect(stopTrack).not.toHaveBeenCalled();
   record();
   expect(send.mock.calls[1][0].audio).toBeDefined();
   const done = capture.stop();
   emit({
-    serverContent: { inputTranscription: { text: 'Fin', finished: true }, turnComplete: true },
+    serverContent: { inputTranscription: { text: 'Done', finished: true }, turnComplete: true },
   });
   await done;
   expect(stopTrack).toHaveBeenCalledOnce();

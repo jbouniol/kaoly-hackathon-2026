@@ -22,9 +22,9 @@ it('requests the two sites only on demand, once per site, and keeps the availabl
   const fetcher = vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValueOnce(Response.json({ data: reading }))
-    .mockResolvedValueOnce(Response.json({ error: { message: 'Indisponible' } }, { status: 503 }));
+    .mockResolvedValueOnce(Response.json({ error: { message: 'Unavailable' } }, { status: 503 }));
   const html = renderToStaticMarkup(<Weather jobs={jobs} />);
-  expect(html).toContain('Météo actuelle des agences');
+  expect(html).toContain('Current branch weather');
   expect(html).not.toContain('°C');
   expect(fetcher).not.toHaveBeenCalled();
   expect(await loadWeather(jobs)).toEqual([

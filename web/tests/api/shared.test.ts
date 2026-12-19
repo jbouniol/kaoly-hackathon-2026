@@ -87,6 +87,10 @@ describe('Shared storage transport', () => {
       .mockRejectedValueOnce(new Error('private server details'));
     const expired = await session(write({}));
     expect(expired.status).toBe(401);
+    expect((await expired.json()).error).toMatchObject({
+      code: 'expired',
+      message: 'Session expired. Start a new demo session.',
+    });
     expect(expired.headers.get('set-cookie')).toContain('Max-Age=0');
     const unavailable = await queue(new Request(origin, { headers: { cookie } }));
     expect(unavailable.status).toBe(503);

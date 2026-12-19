@@ -77,8 +77,8 @@ function LinkReview({
   }
   return (
     <Dialog
-      title="Relier ces fiches clients ?"
-      description="Confirmez uniquement l’identité de l’établissement. Les contrats et les factures restent distincts. Cette décision sera inscrite au journal des opérations."
+      title="Link these customer records?"
+      description="Confirm only that both records refer to the same site. Contracts and invoices stay separate. The decision will appear in the operations log."
       open={!!draft}
       locked={pending}
       onOpenChange={(open) => {
@@ -88,25 +88,22 @@ function LinkReview({
       }}
       trigger={
         <Button type="button" variant="secondary">
-          <Link2 size={18} aria-hidden /> Vérifier le lien
+          <Link2 size={18} aria-hidden /> Review match
         </Button>
       }
     >
       <div className="grid gap-3">
         <p>
-          SIRET commun : <strong>{group.siret}</strong>
+          Shared SIRET: <strong>{group.siret}</strong>
         </p>
         {group.members.map((member) => (
           <p key={member.id}>
             <strong>{member.branch}</strong> · {member.name}
           </p>
         ))}
-        <SourceDrawer
-          sources={labeledSources(candidate.sources)}
-          label="Voir les lignes d’origine"
-        />
+        <SourceDrawer sources={labeledSources(candidate.sources)} label="View source rows" />
         <label>
-          Motif de validation
+          Reason for approval
           <textarea
             required
             className="bs-input mt-1"
@@ -119,20 +116,20 @@ function LinkReview({
         </label>
         {changed ? (
           <p className="text-danger" role="alert">
-            Cette proposition a changé. Fermez puis vérifiez de nouveau les deux fiches.
+            This match has changed. Close this window and review both records again.
           </p>
         ) : (
           error && (
             <p className="text-danger" role="alert">
-              Décision non enregistrée. Vérifiez la connexion puis réessayez.
+              Decision not saved. Check your connection and try again.
             </p>
           )
         )}
         <Button disabled={!reason.trim() || pending || changed} onClick={submit}>
-          {pending ? 'Enregistrement…' : error ? 'Réessayer' : 'Confirmer le lien'}
+          {pending ? 'Saving…' : error ? 'Try again' : 'Confirm match'}
         </Button>
         <Button disabled={pending} variant="plain" onClick={() => setDraft(undefined)}>
-          Annuler
+          Cancel
         </Button>
       </div>
     </Dialog>
@@ -150,12 +147,12 @@ export function Crosswalk({ groups, work }: { groups: Group[]; work: Workbench }
     group.members.length === 2 &&
     candidate.sources.length >= 2 &&
     (action.status === 'draft' || action.status === 'pending');
-  const state = confirmed ? 'Lien confirmé' : rejected ? 'Lien refusé' : 'Lien à vérifier';
+  const state = confirmed ? 'Match confirmed' : rejected ? 'Match rejected' : 'Match to review';
   const StatusIcon = confirmed ? Check : rejected ? Unlink : Link2;
   return (
-    <section className={styles.crosswalk} aria-label="Rapprochement des fiches clients">
+    <section className={styles.crosswalk} aria-label="Match customer records">
       <label className={styles.label} htmlFor="direction-link">
-        Fichiers clients · {groups.length} SIRET communs aux deux agences
+        Customer records · {groups.length} SIRET numbers shared by both branches
       </label>
       <select id="direction-link" value={group.siret} onChange={(e) => setSelected(e.target.value)}>
         {groups.map((g) => (
@@ -187,13 +184,11 @@ export function Crosswalk({ groups, work }: { groups: Group[]; work: Workbench }
           {state}
         </strong>
       </div>
-      <p className={styles.small}>
-        SIRET {group.siret} · Ni fusion des comptes, ni transfert de contrat.
-      </p>
+      <p className={styles.small}>SIRET {group.siret} · No account merger or contract transfer.</p>
       {event && (
         <p>
           {event.reason} · {event.role} ·{' '}
-          {new Date(event.at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}
+          {new Date(event.at).toLocaleString('en-GB', { timeZone: 'Europe/Paris' })}
         </p>
       )}
       <div className={styles.actions}>
@@ -207,13 +202,13 @@ export function Crosswalk({ groups, work }: { groups: Group[]; work: Workbench }
           />
         )}
         {candidate && (
-          <SourceDrawer sources={labeledSources(candidate.sources)} label="Comparer les sources" />
+          <SourceDrawer sources={labeledSources(candidate.sources)} label="Compare sources" />
         )}
       </div>
       {!canConfirm && !confirmed && !rejected && (
         <p className={styles.small}>
           {candidate?.blockers.join(' ') ||
-            'Validation indisponible. Vérifier les deux fiches en agence.'}
+            'Approval unavailable. Check both records at the branch.'}
         </p>
       )}
     </section>

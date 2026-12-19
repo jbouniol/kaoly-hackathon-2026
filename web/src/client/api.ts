@@ -31,8 +31,8 @@ export async function request<T>(
   if (!response.ok || !json || !('data' in json)) {
     const fallback =
       response.status === 409
-        ? 'Ce dossier a changé. Relisez-le avant de valider.'
-        : 'Service indisponible. Votre saisie est conservée.';
+        ? 'This case has changed. Review it before confirming.'
+        : 'Service unavailable. Your entry is still here.';
     throw new RequestError(json?.error?.message ?? fallback, response.status);
   }
   return json;

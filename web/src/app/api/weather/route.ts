@@ -27,7 +27,7 @@ export const GET = route('weather', async ({ request }) => {
   }).catch(() => null);
   const result = weather.safeParse(response?.ok ? await response.json().catch(() => null) : null);
   if (!result.success || Math.abs(Date.now() - result.data.current.time * 1000) > 60 * 60 * 1000) {
-    throw new ApiError(503, 'weather_unavailable', 'Météo actuelle indisponible.', true);
+    throw new ApiError(503, 'weather_unavailable', 'Current weather is unavailable.', true);
   }
   const { time, temperature_2m: temperatureC } = result.data.current;
   return {

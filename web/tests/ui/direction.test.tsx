@@ -29,7 +29,7 @@ function metric(key: string, value: number): Metric {
     value,
     from: '2026-01-01',
     to: '2026-11-30',
-    unit: 'centimes TTC',
+    unit: 'cents incl. VAT',
     denominator: null,
     numerator: null,
     formula: '',
@@ -63,7 +63,7 @@ describe('Executive scenarios', () => {
     );
     expect(html).toContain('Simulation');
     expect(html).toContain(euros(45_394_530));
-    expect(html).not.toContain('Dont échu');
+    expect(html).not.toContain('Of which overdue');
   });
   it('keeps the value-weighted annual margin separate from faster collection, fees and actual kit cost', () => {
     expect(contribution(30_626_000, 781_650_731, initialScenario, 0)).toEqual({
@@ -116,7 +116,7 @@ const candidate: Candidate = {
   category: 'crosswalk',
   entityRef: group.siret,
   queue: 'contracts',
-  title: 'Comparer les fiches',
+  title: 'Compare customer records',
   detail: '',
   amountCents: null,
   basis: null,
@@ -163,7 +163,7 @@ describe('Management follows the actual decision', () => {
     expect(schedule).toContain('190');
     expect(schedule).toContain('Gennevilliers');
     expect(schedule).toContain('Vénissieux');
-    expect(schedule).not.toContain('Lien confirmé');
+    expect(schedule).not.toContain('Match confirmed');
     const terms = renderToStaticMarkup(<Offer work={launch} />);
     expect(terms).toContain(euros(5_630_000));
     expect(terms).toContain(euros(9_630_000));
@@ -171,13 +171,13 @@ describe('Management follows the actual decision', () => {
   it('draws a solid connection only after the matching approval is logged', () => {
     const state = blankState();
     const pending = { ...work, actions: projectActions(state, work.candidates) };
-    expect(renderToStaticMarkup(<Branches work={pending} />)).toContain('Lien à vérifier');
+    expect(renderToStaticMarkup(<Branches work={pending} />)).toContain('Match to review');
     const approved = localReview(state, work.candidates, {
       actionId: candidate.id,
       expectedVersion: 1,
       policyVersion: 1,
       decision: 'approve',
-      reason: 'Fiches contrôlées',
+      reason: 'Records verified',
     });
     const reviewed = { ...work, ...approved, actions: projectActions(approved, work.candidates) };
     expect(renderToStaticMarkup(<Branches work={reviewed} />)).toContain('data-state="confirmed"');
@@ -189,14 +189,14 @@ describe('Management follows the actual decision', () => {
     ])
       expect(inspectLink(group, { ...reviewed, events }).confirmed).toBe(true);
     expect(renderToStaticMarkup(<Branches work={{ ...reviewed, events: [] }} />)).not.toContain(
-      'Lien confirmé',
+      'Match confirmed',
     );
   });
   it('isolates events of other interventions even when newer and returned first', () => {
     const at = '2026-12-01T12:00:00Z';
     const item = {
       id: 'first',
-      note: 'Revoir la pose',
+      note: 'Review the installation',
       createdAt: at,
       facts: emptyFacts(),
       actions: [],
@@ -205,11 +205,11 @@ describe('Management follows the actual decision', () => {
     const event = {
       caseId: item.id,
       id: 'decision',
-      label: 'À vérifier',
-      reason: 'Contrôle',
+      label: 'To check',
+      reason: 'Check',
       at,
       sources: [],
-      role: 'Opérations',
+      role: 'Operations',
     };
     const other = { ...event, caseId: 'other', at: '2026-12-02T12:00:00Z' };
     expect(latestDecision({ job: work.job, cases: [item], events: [other, event] })).toEqual({
@@ -236,12 +236,12 @@ it.runIf(manifest.profile === 'full')(
     const metrics = new Map(rows.map((row) => [row.key, row]));
     const workload = renderToStaticMarkup(<Workload metrics={metrics} jobs={jobs} />);
     expect(workload.match(/<aside/g)).toHaveLength(1);
-    expect(workload).toMatch(/<aside[^>]*>.*Météo actuelle des agences.*<\/aside>/);
-    expect(workload).toContain('31,25 %');
+    expect(workload).toMatch(/<aside[^>]*>.*Current branch weather.*<\/aside>/);
+    expect(workload).toContain('31.25%');
     expect(workload).toContain('20 / 64');
     const bridge = renderToStaticMarkup(<Bridge metrics={metrics} parts={parts} />);
     expect(bridge).toContain(euros(31_294_962));
-    expect(bridge).toContain('Composition et méthode du kit');
+    expect(bridge).toContain('Kit contents and method');
     expect(bridge).not.toContain('NaN');
   },
 );

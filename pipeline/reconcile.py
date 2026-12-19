@@ -134,22 +134,26 @@ def reconcile(tables: Tables) -> list[dict]:
         if pick:
             used.add(pick.id)
             gap = (date.fromisoformat(issued) - pick.day).days
-            blockers = ["Rapprochement et tarif à valider"]
+            blockers = ["Verify the match and the rate"]
             if len(options) > 1:
-                blockers.append("Plusieurs bons possibles")
+                blockers.append("Several work orders could match")
             if claims[pick.id] > 1:
-                blockers.append("Bon candidat à plusieurs factures")
+                blockers.append("This work order could match several invoices")
             if pick.unknown_coverage:
-                blockers.append("Couverture à vérifier")
+                blockers.append("Check contract coverage")
             if pick.entered > issued:
-                blockers.append("Saisie postérieure à la facture")
+                blockers.append("Work order entered after invoicing")
             if gap >= 6 * 7:
-                blockers.append("Délai de six semaines atteint")
+                blockers.append("Six-week deadline reached")
         else:
-            blockers = ["Bons déjà proposés" if options else "Aucun bon compatible"]
+            blockers = [
+                "Work orders already proposed for other invoices"
+                if options
+                else "No compatible work order"
+            ]
         amount = cents(invoice["Total HT"])
         if amount is None:
-            blockers.append("Montant HT inconnu")
+            blockers.append("Amount excluding VAT unknown")
         evidence = [pick, *others] if pick else others
         matches.append(
             {

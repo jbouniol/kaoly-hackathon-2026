@@ -1,13 +1,17 @@
-import type { GuidedCallOptions } from '@/contracts/call';
+import type { CallLocale, GuidedCallOptions } from '@/contracts/call';
 import { spokenText, voiceClip } from '@/client/voice-library';
 
-const NO_VOICE = 'Lecture vocale indisponible. Les réponses restent visibles à l’écran.';
+const NO_VOICE = 'Audio unavailable. You can still read the replies on screen.';
 const START_TIMEOUT_MS = 2000;
 const ECHO_TAIL_MS = 1800;
-const SMALL_NUMBERS =
-  'zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize dix-sept dix-huit dix-neuf vingt'.split(
+const SMALL_NUMBERS: Record<CallLocale, string[]> = {
+  en: 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(
     ' ',
-  );
+  ),
+  fr: 'zero,un,deux,trois,quatre,cinq,six,sept,huit,neuf,dix,onze,douze,treize,quatorze,quinze,seize,dix sept,dix huit,dix neuf,vingt'.split(
+    ',',
+  ),
+};
 
 function synthesis() {
   if (typeof window === 'undefined' || typeof window.SpeechSynthesisUtterance !== 'function')
@@ -20,21 +24,24 @@ export function guideAudioAvailable() {
   return typeof window !== 'undefined' && (typeof window.Audio === 'function' || !!synthesis());
 }
 
-function voiceRank(voice: SpeechSynthesisVoice) {
+function voiceRank(voice: SpeechSynthesisVoice, locale: CallLocale) {
   const label = `${voice.name} ${voice.voiceURI}`;
-  if (voice.localService !== true || !/^fr([-_]fr)?$/i.test(voice.lang)) return -1;
+  const prefix = locale === 'fr' ? /^fr(?:[-_]|$)/i : /^en(?:[-_]|$)/i;
+  if (voice.localService !== true || !prefix.test(voice.lang)) return -1;
   if (/novelty|eloquence|grandma|grandpa|boing|whisper|zarvox|bubbles/i.test(label)) return -1;
-  if (/neural|natural|naturel|premium/i.test(label)) return 4;
-  if (/enhanced|améliorée?|siri/i.test(label)) return 3;
-  return /compact|thomas/i.test(label) ? 1 : 2;
+  if (/neural|natural|premium/i.test(label)) return 4;
+  if (/enhanced|siri/i.test(label)) return 3;
+  return /compact/i.test(label) ? 1 : 2;
 }
 
-function words(text: string) {
+function words(text: string, locale: CallLocale) {
+  const numbers = SMALL_NUMBERS[locale];
   return text
     .toLowerCase()
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
-    .replace(/\b\d{1,2}\b/g, (digits) => SMALL_NUMBERS[Number(digits)] ?? digits)
+    .replace(/\b([ap])\.m\./g, '$1m')
+    .replace(/\b\d{1,2}\b/g, (digits) => numbers[Number(digits)] ?? digits)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
@@ -52,6 +59,7 @@ export function createGuidePlayback({
 }: Pick<GuidedCallOptions, 'onNotice' | 'onPhase'>) {
   let audio: HTMLAudioElement | undefined;
   let current: Attempt | undefined;
+  let lastLocale: CallLocale = 'en';
   let tail = '';
   let echoUntil = 0;
 
@@ -68,9 +76,10 @@ export function createGuidePlayback({
     return true;
   }
 
-  function play(text: string) {
-    const speech = spokenText(text);
-    const url = voiceClip(text);
+  function play(text: string, locale: CallLocale = 'en') {
+    lastLocale = locale;
+    const speech = spokenText(text, locale);
+    const url = voiceClip(text, locale);
 
     function attempt(clip: string | null): void {
       const turn: Attempt = { clip: !!clip };
@@ -78,7 +87,7 @@ export function createGuidePlayback({
       function started() {
         if (current !== turn || turn.spoken !== undefined) return;
         clearTimeout(turn.deadline);
-        turn.spoken = words(speech);
+        turn.spoken = words(speech, locale);
         onPhase('speaking');
       }
       function finish(failed: boolean) {
@@ -116,11 +125,11 @@ export function createGuidePlayback({
         if (!output) return fail();
         const voices = output.getVoices?.() ?? [];
         const best = voices
-          .filter((voice) => voiceRank(voice) >= 0)
-          .sort((a, b) => voiceRank(b) - voiceRank(a))[0];
+          .filter((voice) => voiceRank(voice, locale) >= 0)
+          .sort((a, b) => voiceRank(b, locale) - voiceRank(a, locale))[0];
         if (!best) return fail();
         const utterance = new window.SpeechSynthesisUtterance(speech);
-        utterance.lang = 'fr-FR';
+        utterance.lang = best.lang || (locale === 'fr' ? 'fr-FR' : 'en-US');
         utterance.voice = best;
         utterance.onstart = started;
         utterance.onend = end;
@@ -139,8 +148,8 @@ export function createGuidePlayback({
   }
 
   // Web Speech has no acoustic reference. Filter only current speech and its recognition tail.
-  function isEcho(text: string) {
-    const heard = words(spokenText(text));
+  function isEcho(text: string, locale: CallLocale = lastLocale) {
+    const heard = words(spokenText(text, locale), locale);
     if (!heard) return false;
     return [current?.spoken, performance.now() < echoUntil ? tail : ''].some(
       (spoken) =>

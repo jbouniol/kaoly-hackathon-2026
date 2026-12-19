@@ -171,6 +171,6 @@ describe('warrantyActions', () => {
       { ...catalog, parts },
     );
     expect(result).toMatchObject({ status: 'blocked', amountCents: null });
-    expect(result.reasons.join(' ')).toContain('accès au portail');
+    expect(result.reasons.join(' ')).toContain('access to the Inoxa distributor portal');
   });
 });

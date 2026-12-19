@@ -10,19 +10,18 @@ const branches = [
 
 export function Branches({ work }: { work: Workbench }) {
   const { jobs, manifest } = work;
-  if (!work.ready && work.notice)
-    return <p role="alert">Planning indisponible. Rechargez la page.</p>;
-  if (!work.ready) return <p role="status">Lecture du planning…</p>;
-  if (!jobs.length) return <p>Planning indisponible. Aucun total calculé.</p>;
+  if (!work.ready && work.notice) return <p role="alert">Schedule unavailable. Reload the page.</p>;
+  if (!work.ready) return <p role="status">Loading schedule…</p>;
+  if (!jobs.length) return <p>Schedule unavailable. No totals to display.</p>;
   const dates = jobs.map((job) => job.date).sort();
   const groups = intersiteGroups(work.groups);
   return (
-    <section className={styles.tree} aria-label="Interventions par agence">
+    <section className={styles.tree} aria-label="Jobs by branch">
       <header>
         <strong className={styles.value}>{jobs.length}</strong>
-        <h2>interventions au planning</h2>
+        <h2>jobs on the schedule</h2>
         <p className={styles.small}>
-          Du {shortDate(dates[0])} au {shortDate(dates[dates.length - 1])}
+          From {shortDate(dates[0])} to {shortDate(dates[dates.length - 1])}
         </p>
       </header>
       <figure>
@@ -46,11 +45,11 @@ export function Branches({ work }: { work: Workbench }) {
                   {city} <span>· {year}</span>
                 </h3>
                 <p className={styles.small}>{branch}</p>
-                <strong>{local.length} interventions</strong>
-                <p>{local.filter((job) => job.status === 'en_cours').length} en cours</p>
+                <strong>{local.length} jobs</strong>
+                <p>{local.filter((job) => job.status === 'en_cours').length} in progress</p>
                 <p>
-                  {local.filter((job) => job.status === 'en_attente_piece').length} en attente de
-                  pièce
+                  {local.filter((job) => job.status === 'en_attente_piece').length} waiting for
+                  parts
                 </p>
               </div>
             );
@@ -58,17 +57,17 @@ export function Branches({ work }: { work: Workbench }) {
         </div>
         {!groups.length && (
           <figcaption className={styles.small}>
-            Le planning rassemble les deux agences. Les fiches clients restent distinctes.
+            Both branches share a schedule. Customer records remain separate.
           </figcaption>
         )}
       </figure>
       {groups.length > 0 && <Crosswalk work={work} groups={groups} />}
       <details>
-        <summary>Source du planning</summary>
+        <summary>Schedule source</summary>
         <p>
-          Planning des interventions · {shortDate(manifest.scheduleAsOf.slice(0, 10))}. Une ligne
-          par intervention, regroupée par agence. Les dates indiquent la fondation à Paris et le
-          rachat à Lyon, d’après l’organigramme du 1ᵉʳ décembre 2026.
+          Job schedule as of {shortDate(manifest.scheduleAsOf.slice(0, 10))}. One row per job,
+          grouped by branch. The years mark the founding of the Paris branch and the acquisition of
+          the Lyon branch, as recorded in the organisation chart dated 1 December 2026.
         </p>
       </details>
     </section>

@@ -122,7 +122,7 @@ describe('Deployment switches', () => {
     vi.stubEnv('GEMINI_API_KEY', ' ');
     const disabled = { extract: false, voice: false, transcribe: false };
     expect(geminiCapabilities()).toEqual(disabled);
-    expect(await extract('Vérifier la carte', job)).toEqual({ facts: emptyFacts(), usage: null });
+    expect(await extract('Check the board', job)).toEqual({ facts: emptyFacts(), usage: null });
     expect((await issue(post(request))).status).toBe(503);
     expect((await transcribe(post(request))).status).toBe(503);
     vi.stubEnv('GEMINI_API_KEY', crypto.randomUUID());
@@ -150,6 +150,22 @@ describe('Draft evidence', () => {
       }),
     );
     expect((await extract(note, job)).facts).toEqual(emptyFacts());
+    const enPart = `1 ${job.expectedPart} installed`;
+    const enTest = 'Leak test not performed';
+    completion(
+      JSON.stringify({
+        ...emptyFacts(),
+        parts: [{ ref: job.expectedPart, quantity: 1, state: 'installed' }],
+        leakTestDone: true,
+        evidence: [
+          { field: 'parts', excerpt: enPart },
+          { field: 'leakTestDone', excerpt: enTest },
+        ],
+      }),
+    );
+    expect((await extract(`${enPart}? No, not installed. ${enTest}.`, job)).facts).toEqual(
+      emptyFacts(),
+    );
     const ref = job.expectedPart;
     completion(
       JSON.stringify({
@@ -159,6 +175,33 @@ describe('Draft evidence', () => {
       }),
     );
     expect((await extract(`${ref} posée`, job)).facts).toEqual(emptyFacts());
+  });
+
+  it('retains supported quantities, state and English units as editable declarations', async () => {
+    const statements = {
+      parts: `I installed one ${job.expectedPart}`,
+      chargeGrams: 'Charge: 1.28 kg of R404A',
+      minutes: '1 hour 1 minute',
+      completed: 'Job completed',
+      leakTestDone: 'Leak test not performed',
+    };
+    const facts = {
+      ...emptyFacts(),
+      parts: [{ ref: job.expectedPart, quantity: 1, state: 'installed' }],
+      minutes: 61,
+      chargeGrams: 1280,
+      completed: true,
+      leakTestDone: false,
+    };
+    completion(
+      JSON.stringify({
+        ...facts,
+        evidence: Object.entries(statements).map(([field, excerpt]) => ({ field, excerpt })),
+      }),
+    );
+    const draft = await extract(Object.values(statements).join('. '), job);
+    expect(draft.facts).toEqual({ ...facts, evidence: expect.any(Array) });
+    expect(draft.facts.evidence).toHaveLength(5);
   });
 
   it('retains supported quantities, state and French units as editable declarations', async () => {
@@ -189,7 +232,7 @@ describe('Draft evidence', () => {
   });
 
   it('restricts context, validates excerpts and preserves the original usage counters', async () => {
-    const note = 'Une heure et une minute. La carte Kalda n’a pas été posée.';
+    const note = 'One hour and one minute. The Kalda board was not installed.';
     completion(
       JSON.stringify({
         ...emptyFacts(),
@@ -197,9 +240,9 @@ describe('Draft evidence', () => {
         chargeGrams: 1280,
         parts: [{ ref: job.expectedPart, quantity: 1, state: 'installed' }],
         evidence: [
-          { field: 'minutes', excerpt: 'Une heure et une minute' },
-          { field: 'chargeGrams', excerpt: 'un kilo' },
-          { field: 'parts', excerpt: 'carte Kalda' },
+          { field: 'minutes', excerpt: 'One hour and one minute' },
+          { field: 'chargeGrams', excerpt: 'one kilo' },
+          { field: 'parts', excerpt: 'Kalda board' },
         ],
       }),
     );
@@ -237,12 +280,12 @@ describe('Draft evidence', () => {
     JSON.stringify({
       ...emptyFacts(),
       minutes: 1441,
-      evidence: [{ field: 'intent', excerpt: 'Vérifier' }],
+      evidence: [{ field: 'intent', excerpt: 'Check' }],
       intent: 'check',
     }),
   ])('rejects untrusted output: %s', async (output) => {
     completion(output);
-    const result = await extract('Vérifier la carte', job);
+    const result = await extract('Check the board', job);
     expect(result.facts).toEqual(emptyFacts());
     expect(result.usage?.outputTokens).toBe(0);
   });
@@ -250,7 +293,7 @@ describe('Draft evidence', () => {
   it('uses minimal reasoning only for the explicit Helium profile', async () => {
     vi.stubEnv('GEMINI_EXTRACT_MODEL', 'gemini-helium');
     completion(JSON.stringify(emptyFacts()));
-    await extract('Vérifier la carte', job);
+    await extract('Check the board', job);
     expect(wire[0].body).toMatchObject({
       model: 'gemini-helium',
       generation_config: { thinking_level: 'minimal', max_output_tokens: 2048 },
@@ -271,7 +314,7 @@ describe('Draft evidence', () => {
         { status: 400 },
       ),
     );
-    await extract('Vérifier la carte', job);
+    await extract('Check the board', job);
     expect(warn).toHaveBeenCalledWith('simply.provider.failure', {
       operation: 'extract',
       status: 400,
@@ -279,13 +322,13 @@ describe('Draft evidence', () => {
       option: 'schema',
       durationMs: expect.any(Number),
     });
-    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/Vérifier|private diagnostic/);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/Check|private diagnostic/);
   });
 
   it('reports a bounded timeout without logging the note, headers or error message', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     transport.mockRejectedValueOnce(new DOMException('private diagnostic', 'TimeoutError'));
-    expect(await extract('Vérifier la carte', job)).toEqual({ facts: emptyFacts(), usage: null });
+    expect(await extract('Check the board', job)).toEqual({ facts: emptyFacts(), usage: null });
     expect(transport).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith('simply.provider.failure', {
       operation: 'extract',
@@ -293,7 +336,7 @@ describe('Draft evidence', () => {
       hasResponse: false,
       durationMs: expect.any(Number),
     });
-    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/Vérifier|private diagnostic/);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/Check|private diagnostic/);
   });
 });
 
@@ -438,7 +481,7 @@ describe('Short voice notes', () => {
     expect(transport).not.toHaveBeenCalled();
   });
 
-  it('sends inline French audio with no storage and returns only editable text and usage', async () => {
+  it('sends inline English audio with no storage and returns only editable text and usage', async () => {
     const bytes = new Uint8Array(44 + 32_000);
     bytes.set(
       Buffer.from(
@@ -446,7 +489,7 @@ describe('Short voice notes', () => {
         'hex',
       ),
     );
-    completion('La carte Kalda n’a pas été posée.');
+    completion('The Kalda board was not installed.');
     const response = await transcribe(post(audioForm(bytes)));
     expect(response.status).toBe(200);
     const { data, meta } = await response.json();
@@ -457,12 +500,15 @@ describe('Short voice notes', () => {
         store: false,
         input: [{ type: 'audio', mime_type: 'audio/wav' }],
         generation_config: {
-          transcription_config: { language_codes: ['fr-FR'], mode: { type: 'verbatim' } },
+          transcription_config: {
+            language_codes: ['en-US', 'fr-FR'],
+            mode: { type: 'verbatim' },
+          },
         },
       },
     });
     expect(data).toMatchObject({
-      text: 'La carte Kalda n’a pas été posée.',
+      text: 'The Kalda board was not installed.',
       source: 'voice',
       usage: { seconds: 1, id: meta.requestId, origin: 'server', costUsd: null },
     });

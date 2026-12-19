@@ -13,20 +13,20 @@ it('preserves unknown facts and explicit negative answers without defaulting a s
 
 it('invalidates only the corrected field’s excerpts and never silently restores them', () => {
   const duration = { field: 'minutes', excerpt: '61 minutes' };
-  const charge = { field: 'chargeGrams', excerpt: '9,53 kg' };
+  const charge = { field: 'chargeGrams', excerpt: '9.53 kg' };
   const initial = makeDraft({
     ...emptyFacts(),
     minutes: 61,
     chargeGrams: 9530,
     evidence: [duration, charge],
   });
-  expect(initial.kilograms).toBe('9,53');
+  expect(initial.kilograms).toBe('9.53');
   const corrected = editDraft(initial, 'kilograms', '1,001');
   expect(validateDraft(corrected, catalog)).toMatchObject({
     chargeGrams: 1001,
     evidence: [duration],
   });
-  expect(editDraft(corrected, 'kilograms', '9,53').evidence).toEqual([duration]);
+  expect(editDraft(corrected, 'kilograms', '9.53').evidence).toEqual([duration]);
   expect(initial.evidence).toEqual([duration, charge]);
 });
 

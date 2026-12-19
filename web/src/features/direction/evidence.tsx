@@ -4,17 +4,17 @@ import { euros, shortDate } from '@/rules/common';
 import { SourceDrawer } from '@/ui/source-drawer';
 import styles from './direction.module.css';
 
-const numbers = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+const numbers = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 export const number = numbers.format;
 export const wholeEuros = (cents: number) => euros(Math.round(cents / 100) * 100);
 export type Measures = Map<string, Metric>;
 
 const sourceLabels: Record<string, string> = {
-  'finance/factures_idf_sage.csv': 'Facturation de Paris',
-  'finance/factures_lyon_ebp.csv': 'Facturation de Lyon',
-  'crm/clients_idf_sellsy.csv': 'Fichier clients de Paris',
-  'crm/clients_lyon_ebp.csv': 'Fichier clients de Lyon',
-  'telephonie/appels_aircall.csv': 'Journal des appels',
+  'finance/factures_idf_sage.csv': 'Paris billing',
+  'finance/factures_lyon_ebp.csv': 'Lyon billing',
+  'crm/clients_idf_sellsy.csv': 'Paris customer register',
+  'crm/clients_lyon_ebp.csv': 'Lyon customer register',
+  'telephonie/appels_aircall.csv': 'Call log',
 };
 export function labeledSources(sources: Source[]) {
   return sources.map((source) => ({
@@ -24,11 +24,11 @@ export function labeledSources(sources: Source[]) {
 }
 
 export function period({ from, to }: Metric) {
-  return from === to ? `Au ${shortDate(to)}` : `Du ${shortDate(from)} au ${shortDate(to)}`;
+  return from === to ? `As of ${shortDate(to)}` : `From ${shortDate(from)} to ${shortDate(to)}`;
 }
 
 export function Proof({
-  title = 'Sources et méthode',
+  title = 'Sources & method',
   metrics,
 }: {
   title?: string;
@@ -43,22 +43,22 @@ export function Proof({
         <div key={m.key}>
           <strong>
             <EvidenceLabel kind={m.evidenceKind} /> · {period(m)} ·{' '}
-            {m.unit.startsWith('centimes')
-              ? `${euros(m.value)} ${m.unit.slice(9)}`
+            {m.unit.startsWith('cents ')
+              ? `${euros(m.value)} ${m.unit.slice(6)}`
               : `${number(m.value)} ${m.unit}`}
           </strong>
           <p>{m.formula}</p>
           {m.numerator !== null && m.denominator !== null && (
             <p>
-              {m.key === 'cash_daily' ? `${euros(m.numerator)} TTC` : number(m.numerator)} /{' '}
+              {m.key === 'cash_daily' ? `${euros(m.numerator)} incl. VAT` : number(m.numerator)} /{' '}
               {number(m.denominator)}
-              {m.key === 'cash_daily' ? ' jours' : ''}
+              {m.key === 'cash_daily' ? ' days' : ''}
             </p>
           )}
         </div>
       ))}
       <SourceDrawer
-        label="Exemples de lignes sources"
+        label="Sample source rows"
         sources={labeledSources(available.flatMap((m) => m.sources))}
       />
     </details>
@@ -82,7 +82,7 @@ export function Adjustment({
   step?: number;
   amount?: boolean;
 }) {
-  const formatted = amount ? euros(value) : `${number(value)} ${unit}`;
+  const formatted = amount ? euros(value) : `${number(value)}${unit === '%' ? '' : ' '}${unit}`;
   return (
     <label className={styles.adjustment}>
       <span>

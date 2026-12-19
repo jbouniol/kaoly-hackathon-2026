@@ -89,15 +89,15 @@ def test_only_facts_known_at_cutoff_and_eligible_at_issue_are_used():
     (match,) = reconcile(_tables(invoices, slips))
     assert match["visitId"] == "same" and match["gapDays"] == 0
     assert not match["ambiguous"] and match["status"] == "proposed"
-    assert "Saisie postérieure à la facture" in match["blockers"]
-    assert "Couverture à vérifier" in match["blockers"]
+    assert "Work order entered after invoicing" in match["blockers"]
+    assert "Check contract coverage" in match["blockers"]
 
 
 def test_search_window_does_not_extend_the_accounting_deadline():
     slips = [_slip("S", "01/10/26", Etat="CLIENT ABSENT"), _slip("old", "30/09/26")]
     (match,) = reconcile(_tables([_invoice("A")], slips))
     assert match["gapDays"] == 60 and not match["alternatives"]
-    assert "Délai de six semaines atteint" in match["blockers"]
+    assert "Six-week deadline reached" in match["blockers"]
 
 
 @pytest.mark.parametrize(

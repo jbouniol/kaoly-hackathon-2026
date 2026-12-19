@@ -21,12 +21,14 @@ import {
   CALL_SECONDS,
   type CallEnd,
   type CallHandle,
+  type CallLocale,
   type CallMode,
   type CallPhase,
   type CallSpeaker,
 } from '@/contracts/call';
 import type { Part } from '@/contracts/snapshot';
 import type { StorageMode } from '@/contracts/policy';
+import { assetTypeLabel } from '@/rules/common';
 import { companionQuestions } from '@/rules/companion';
 import { Button } from '@/ui/primitives/button';
 import styles from './companion-call.module.css';
@@ -52,21 +54,21 @@ export function updateTranscript(lines: Line[], next: Line): Line[] {
 }
 
 const modes: Record<CallMode, string> = {
-  live: 'Conversation libre',
-  guided: 'Guide vocal du bon',
-  text: 'Guide sans micro',
+  live: 'Free-form conversation',
+  guided: 'Work order voice guide',
+  text: 'Guide without microphone',
 };
 const phases: Record<CallPhase, string> = {
-  listening: 'À l’écoute',
-  speaking: 'Le compagnon répond',
-  thinking: 'Réflexion en cours',
+  listening: 'Listening',
+  speaking: 'Companion is speaking',
+  thinking: 'Thinking',
 };
 const endings: Record<CallEnd, string> = {
-  hangup: 'Appel terminé.',
-  timeout: 'Appel terminé : durée maximale atteinte.',
-  hidden: 'Appel arrêté en quittant le bon.',
-  connection: 'Connexion interrompue. Réessayez ou continuez sans micro.',
-  microphone: 'Micro indisponible. Vous pouvez poser vos questions par écrit.',
+  hangup: 'Call ended.',
+  timeout: 'Call ended: maximum duration reached.',
+  hidden: 'Call stopped after leaving the work order.',
+  connection: 'Connection lost. Try again or continue without microphone.',
+  microphone: 'Microphone unavailable. You can type your questions.',
 };
 
 function clock(seconds: number) {
@@ -85,7 +87,7 @@ function Duration() {
     return () => window.clearInterval(interval);
   }, []);
   return (
-    <span role="timer" aria-label="Durée de l’appel">
+    <span role="timer" aria-label="Call duration">
       {clock(elapsed)} / {clock(CALL_SECONDS)}
     </span>
   );
@@ -97,35 +99,35 @@ export function Consent({ mode, start }: { mode: CallMode; start: (mode: CallMod
       <h3>{modes[mode]}</h3>
       {mode === 'live' ? (
         <p>
-          Parlez librement du dossier. Le son et les informations techniques du bon sont transmis au
-          service vocal. La caméra reste coupée tant que vous ne l’activez pas.
+          Speak freely about this job. Audio and technical details from the work order are sent to
+          the voice service. The camera stays off unless you turn it on.
         </p>
       ) : (
         <>
           <p>
-            Ce guide s’appuie sur le bon. Posez une question sur la machine, le stock ou le contrat.
+            This guide uses the work order and replies in English or French. Ask a question about
+            the unit, stock, or contract.
           </p>
           {mode === 'guided' ? (
             <p>
-              La reconnaissance vocale du navigateur peut envoyer votre voix à son service de
-              transcription.
+              Your browser’s speech recognition listens in one language at a time and may send your
+              voice to its transcription service. Use the EN / FR button to switch the microphone.
             </p>
           ) : (
             <p>
-              Choisissez ou écrivez une question. Le guide lit sa réponse à voix haute si votre
-              appareil le permet.
+              Choose or type a question. The guide reads its reply aloud if your device supports it.
             </p>
           )}
         </>
       )}
       <p className={styles.confidentiality}>
-        Cette conversation ne modifie ni votre note ni le bon. Les échanges disparaissent à la fin
-        de l’appel.
+        This conversation does not change your note or the work order. Messages disappear when the
+        call ends.
       </p>
       {mode !== 'text' && (
         <Button type="button" onClick={() => start(mode)}>
           <PhoneCall aria-hidden size={20} />
-          Démarrer l’appel
+          Start call
         </Button>
       )}
       <Button
@@ -134,7 +136,7 @@ export function Consent({ mode, start }: { mode: CallMode; start: (mode: CallMod
         onClick={() => start('text')}
       >
         <MicOff aria-hidden size={19} />
-        Continuer sans micro
+        Continue without microphone
       </Button>
     </div>
   );
@@ -195,7 +197,7 @@ function Transcript({ lines }: { lines: Line[] }) {
       ref={container}
       className={styles.transcript}
       role="region"
-      aria-label="Échanges de cet appel"
+      aria-label="Call transcript"
       tabIndex={0}
       onPointerDown={() => tracker.current?.startReview()}
       onWheel={() => tracker.current?.startReview()}
@@ -207,7 +209,7 @@ function Transcript({ lines }: { lines: Line[] }) {
       <ol ref={content}>
         {lines.map((line, index) => (
           <li key={index} data-speaker={line.speaker}>
-            <strong>{line.speaker === 'user' ? 'Vous' : 'Compagnon'}</strong>
+            <strong>{line.speaker === 'user' ? 'You' : 'Companion'}</strong>
             <p>{line.text}</p>
           </li>
         ))}
@@ -245,7 +247,7 @@ export function CompanionCall({ part, disabled, open, onOpenChange }: Props) {
       <Dialog.Trigger asChild>
         <Button className={styles.trigger} disabled={disabled} type="button">
           <PhoneCall size={24} aria-hidden />
-          Appeler le compagnon
+          Call companion
         </Button>
       </Dialog.Trigger>
       {ended && (
@@ -269,24 +271,30 @@ export function CompanionCall({ part, disabled, open, onOpenChange }: Props) {
   );
 }
 
-const detailQuestion = 'Tu peux préciser ?';
+const detailQuestions: Record<CallLocale, string> = {
+  en: 'More details',
+  fr: 'Plus de détails',
+};
 
 export function QuickQuestions({
   questions,
   hasReply,
+  locale = 'en',
   ask,
 }: {
   questions: string[];
   hasReply: boolean;
+  locale?: CallLocale;
   ask: (value: string) => void;
 }) {
+  const detailLabel = detailQuestions[locale];
   return (
-    <div className={styles.questions} role="group" aria-label="Questions sur ce bon">
+    <div className={styles.questions} role="group" aria-label="Questions about this work order">
       {questions.map((value, index) => {
         const detail = index === 0 && hasReply;
         return (
-          <button type="button" key={value} onClick={() => ask(detail ? detailQuestion : value)}>
-            {detail ? 'Plus de détails' : value}
+          <button type="button" key={value} onClick={() => ask(detail ? detailLabel : value)}>
+            {detail ? detailLabel : value}
             <ArrowUpRight size={18} aria-hidden />
           </button>
         );
@@ -304,6 +312,8 @@ interface CallKeysProps {
   phase: CallPhase | null;
   muted: boolean;
   camera: boolean;
+  locale?: CallLocale;
+  toggleLocale?: () => void;
   toggleMute: () => void;
   toggleCamera: () => void;
   interrupt: () => void;
@@ -313,29 +323,45 @@ export function CallKeys({
   phase,
   muted,
   camera,
+  locale = 'en',
+  toggleLocale,
   toggleMute,
   toggleCamera,
   interrupt,
 }: CallKeysProps) {
-  if (mode === 'text' && !canInterrupt(phase)) return null;
+  const showLocale = mode !== 'live' && !!toggleLocale;
+  if (mode === 'text' && !canInterrupt(phase) && !showLocale) return null;
   return (
     <div className={styles.keys}>
       {mode !== 'text' && (
         <Button variant="secondary" type="button" aria-pressed={muted} onClick={toggleMute}>
           {muted ? <MicOff aria-hidden size={18} /> : <Mic aria-hidden size={18} />}
-          {muted ? 'Réactiver' : 'Couper le micro'}
+          {muted ? 'Unmute' : 'Mute microphone'}
         </Button>
       )}
       {canInterrupt(phase) && (
         <Button variant="secondary" type="button" onClick={interrupt}>
           <Hand aria-hidden size={18} />
-          Interrompre
+          Interrupt
+        </Button>
+      )}
+      {showLocale && (
+        <Button
+          variant="secondary"
+          type="button"
+          aria-pressed={locale === 'fr'}
+          aria-label={
+            locale === 'en' ? 'Switch voice language to French' : 'Switch voice language to English'
+          }
+          onClick={toggleLocale}
+        >
+          {locale === 'en' ? 'EN · Switch to FR' : 'FR · Switch to EN'}
         </Button>
       )}
       {mode === 'live' && (
         <Button variant="secondary" type="button" aria-pressed={camera} onClick={toggleCamera}>
           {camera ? <VideoOff aria-hidden size={18} /> : <Video aria-hidden size={18} />}
-          {camera ? 'Couper la caméra' : 'Activer la caméra'}
+          {camera ? 'Turn off camera' : 'Turn on camera'}
         </Button>
       )}
     </div>
@@ -361,6 +387,7 @@ function CallSheet({
   const [notice, setNotice] = useState('');
   const [muted, setMuted] = useState(false);
   const [camera, setCamera] = useState(false);
+  const [locale, setLocale] = useState<CallLocale>('en');
   const [question, setQuestion] = useState('');
   const session = useRef<Session | null>(null);
   const meter = useRef<HTMLSpanElement>(null);
@@ -420,10 +447,14 @@ function CallSheet({
     try {
       const handle = await openCall({
         mode: nextMode,
+        locale,
         job,
         part,
         signal,
         onUsage: recordUsage,
+        onLocale(next) {
+          if (!signal.aborted) setLocale(next);
+        },
         onPhase(value) {
           if (!signal.aborted) setPhase(value);
         },
@@ -437,7 +468,7 @@ function CallSheet({
         },
         onNotice(message) {
           if (signal.aborted) return;
-          if (/cam[eé]ra.*(?:indisponible|refus|coup|arr[eê]t)/i.test(message)) setCamera(false);
+          if (/camera.*(?:unavailable|denied|refused|stopped|off)/i.test(message)) setCamera(false);
           setNotice(message);
         },
         onEnd(reason) {
@@ -464,14 +495,14 @@ function CallSheet({
   const listening = phase === 'listening';
   const silent = mode === 'text' || muted;
   const state = !connected
-    ? 'Ouverture de l’appel…'
+    ? 'Starting call…'
     : listening && silent
       ? muted
-        ? 'Micro coupé'
-        : 'À vous de poser une question'
+        ? 'Microphone muted'
+        : 'Ask a question'
       : phase
         ? phases[phase]
-        : 'Appel ouvert';
+        : 'Call connected';
   return (
     <Dialog.Content
       className={styles.sheet}
@@ -490,12 +521,12 @@ function CallSheet({
       <div className={styles.head}>
         <Dialog.Title>
           <PhoneCall aria-hidden size={18} />
-          Compagnon
+          Companion
         </Dialog.Title>
-        {connected ? <Duration /> : <span>{clock(CALL_SECONDS)} max.</span>}
+        {connected ? <Duration /> : <span>{clock(CALL_SECONDS)} max</span>}
         {!mode && (
           <Dialog.Close asChild>
-            <Button type="button" variant="plain" aria-label="Fermer">
+            <Button type="button" variant="plain" aria-label="Close">
               <X aria-hidden size={20} />
             </Button>
           </Dialog.Close>
@@ -505,7 +536,7 @@ function CallSheet({
         <div className={styles.site}>
           <h2>{job.clientName}</h2>
           <Dialog.Description>
-            {job.asset.type} {job.asset.brand} · {job.branch}
+            {assetTypeLabel(job.asset.type)} {job.asset.brand} · {job.branch}
           </Dialog.Description>
         </div>
         {notice && (
@@ -537,8 +568,8 @@ function CallSheet({
               {connected && canInterrupt(phase) && (
                 <p>
                   {!silent
-                    ? 'Parlez pour m’interrompre, ou touchez « Interrompre ».'
-                    : 'Touchez « Interrompre » pour couper la réponse.'}
+                    ? 'Speak to interrupt, or tap “Interrupt”.'
+                    : 'Tap “Interrupt” to stop the reply.'}
                 </p>
               )}
             </div>
@@ -546,8 +577,9 @@ function CallSheet({
             {connected && (
               <>
                 <QuickQuestions
-                  questions={companionQuestions(job)}
+                  questions={companionQuestions(job, locale)}
                   hasReply={phase === 'speaking' || lines.some((line) => line.speaker === 'guide')}
+                  locale={locale}
                   ask={ask}
                 />
                 <form
@@ -563,8 +595,8 @@ function CallSheet({
                     type="text"
                     autoComplete="off"
                     maxLength={500}
-                    aria-label="Poser une question"
-                    placeholder="Posez une autre question…"
+                    aria-label="Ask a question"
+                    placeholder="Ask another question…"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
                   />
@@ -572,7 +604,7 @@ function CallSheet({
                     type="submit"
                     variant="secondary"
                     disabled={!question.trim()}
-                    aria-label="Poser ma question"
+                    aria-label="Send question"
                   >
                     <SendHorizontal aria-hidden size={20} />
                   </Button>
@@ -590,6 +622,12 @@ function CallSheet({
               phase={phase}
               muted={muted}
               camera={camera}
+              locale={locale}
+              toggleLocale={() => {
+                const next: CallLocale = locale === 'en' ? 'fr' : 'en';
+                setLocale(next);
+                session.current?.handle?.setLocale?.(next);
+              }}
               interrupt={() => session.current?.handle?.interrupt()}
               toggleMute={() => {
                 setMuted(!muted);
@@ -605,7 +643,7 @@ function CallSheet({
           )}
           <Button type="button" className={styles.hangup} onClick={() => end('hangup')}>
             <PhoneOff aria-hidden size={20} />
-            Raccrocher
+            Hang up
           </Button>
         </footer>
       )}

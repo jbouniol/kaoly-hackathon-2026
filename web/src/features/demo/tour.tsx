@@ -3,9 +3,15 @@
 import { ArrowRight, ArrowUpRight, Check, CornerUpLeft, FileSearch, Timer } from 'lucide-react';
 import Link from 'next/link';
 import { useWorkbench } from '@/client/session';
-import { when } from '@/features/field/labels';
 import { Button } from '@/ui/primitives/button';
 import styles from './tour.module.css';
+
+const visitDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+const outcomes = { approve: 'Approved', hold: 'On hold', reject: 'Rejected' };
 
 export function Tour() {
   const { jobs, selectJob, cases, events, metrics, ready, capabilities, notice } = useWorkbench();
@@ -14,19 +20,18 @@ export function Tour() {
   if (!ready || !job) {
     return (
       <section className={styles.guide}>
-        <h1>Visite guidée</h1>
+        <h1>Guided tour</h1>
         {!ready ? (
           notice ? (
             <Button variant="secondary" onClick={() => window.location.reload()}>
-              Réessayer d’ouvrir le planning
+              Retry loading the schedule
             </Button>
           ) : (
-            <p role="status">Lecture du planning…</p>
+            <p role="status">Loading the schedule…</p>
           )
         ) : (
           <p role="alert">
-            Le bon de Dylan ne figure pas dans ce planning.{' '}
-            <Link href="/">Choisir une autre intervention</Link>
+            Dylan’s job is not on this schedule. <Link href="/">Choose another job</Link>
           </p>
         )}
       </section>
@@ -43,30 +48,33 @@ export function Tour() {
   const hasCash = ['cash_open', 'cash_daily'].every((key) =>
     metrics.some((metric) => metric.key === key),
   );
+  const entry =
+    capabilities.voice || capabilities.transcribe ? 'Try without microphone' : 'Type work order';
+  const review = capabilities.extract ? 'Review my note' : 'Complete work order';
   const steps = [
     {
       time: '0:15',
-      role: 'Terrain · Ouvrir le bon de Dylan',
+      role: 'Field · Open Dylan’s work order',
       href: '/',
       task: note
-        ? 'Relisez votre note avant de passer à la file Terrain dans Opérations.'
-        : `Ouvrez « Voir les bons ». ${capabilities.voice || capabilities.transcribe ? 'Dictez ou écrivez' : 'Écrivez'} « Vérifier la carte avant le départ », puis confirmez le bon.`,
-      status: note && 'Bon enregistré',
+        ? 'Check your note, then open the Field queue in Operations.'
+        : `Select “${entry}”. Type “Check the board before leaving”. Choose “${review}”, check the facts, then select “Confirm work order”.`,
+      status: note && 'Work order saved',
     },
     {
       time: '0:55',
-      role: 'Opérations · Vérifier le retour',
+      role: 'Operations · Check the return visit',
       href: '/operations',
-      task: 'Dans la file Terrain, comparez les deux bons. Choisissez « Suspendre », indiquez pourquoi et confirmez. Vérifiez le journal.',
-      status: decision?.label,
+      task: 'In the Field queue, compare the two records. Select “Hold”, give a reason and confirm. Check the log.',
+      status: decision?.decision && outcomes[decision.decision],
     },
     {
       time: '1:15',
-      role: 'Direction · Suivre la décision',
+      role: 'Management · Trace the decision',
       href: '/direction',
       task: hasCash
-        ? 'Relisez la décision. Dans « Trésorerie », simulez un délai plus court, puis consultez le prix du « Contrat de service ».'
-        : 'Retrouvez la dernière décision sur le bon de Dylan. Ouvrez « Contrat de service » pour voir le prix et les conditions.',
+        ? 'Find the decision, simulate faster payment and check the service contract price.'
+        : 'Find the latest decision on Dylan’s job. Open the service contract to check the price and terms.',
     },
   ];
 
@@ -74,12 +82,12 @@ export function Tour() {
     <section className={styles.guide} aria-labelledby="tour-title">
       <div className={styles.intro}>
         <p className={styles.kicker}>
-          <Timer size={18} aria-hidden /> Visite guidée · 1 min 45 s
+          <Timer size={18} aria-hidden /> Guided tour · 1 min 45 s
         </p>
-        <h1 id="tour-title">Dylan doit-il repartir vendredi ?</h1>
+        <h1 id="tour-title">Should Dylan go back on Friday?</h1>
         <p>
-          À Lyon, Dylan doit retourner au lycée pour changer une carte de commande. D’après un bon
-          papier, elle a déjà été remplacée.
+          Dylan is due back at a school in Lyon to replace a control board. A paper work order says
+          someone has already replaced it.
         </p>
       </div>
 
@@ -89,28 +97,26 @@ export function Tour() {
             {job.branch} · {job.techName}
           </p>
           <h2>{job.clientName}</h2>
-          <p>
-            {job.asset.type} {job.asset.brand}
-          </p>
+          <p>{job.asset.brand} ice machine</p>
           <dl className={styles.evidence}>
             {previous && (
               <div>
-                <dt>Bon du {when(previous.date)}</dt>
-                <dd>Carte remplacée</dd>
+                <dt>Repair · {visitDate.format(new Date(previous.date))}</dt>
+                <dd>Board replaced</dd>
               </div>
             )}
             <div>
-              <dt>Retour du {when(job.date)}</dt>
-              <dd>Carte attendue</dd>
+              <dt>Return · {visitDate.format(new Date(job.date))}</dt>
+              <dd>Awaiting board</dd>
             </div>
           </dl>
           <p className={styles.review}>
-            <FileSearch size={20} aria-hidden /> Même machine, même pièce. Est-ce la même panne ?
-            Vérifiez avant de décider du déplacement.
+            <FileSearch size={20} aria-hidden /> Same machine, same part. Is it the same fault?
+            Check before sending Dylan back.
           </p>
         </article>
 
-        <nav aria-label="Étapes du parcours" className={styles.steps}>
+        <nav aria-label="Tour steps" className={styles.steps}>
           {steps.map((step) => (
             <Link
               key={step.href}
@@ -134,8 +140,8 @@ export function Tour() {
             </Link>
           ))}
           <p className={styles.return}>
-            <CornerUpLeft size={18} aria-hidden /> Revenez ici avec « Visite guidée » dans le menu
-            ou le bouton Retour du navigateur.
+            <CornerUpLeft size={18} aria-hidden /> Return here with “Guided tour” in the menu or
+            your browser’s Back button.
           </p>
         </nav>
       </div>
@@ -143,11 +149,11 @@ export function Tour() {
       <footer className={styles.finish}>
         <div>
           <span className={styles.clock}>1:35</span>
-          <strong>De la note à la décision</strong>
+          <strong>From note to decision</strong>
         </div>
         <p>
-          Le technicien confirme les faits. Les règles de gestion vérifient le dossier. L’équipe
-          décide, sans modifier le planning d’origine.
+          The technician confirms the facts. After the rule checks, the team records its decision
+          without changing the original schedule.
         </p>
         <div>
           <a
@@ -155,7 +161,7 @@ export function Tour() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Voir le schéma en anglais <ArrowUpRight size={18} aria-hidden />
+            View the workflow <ArrowUpRight size={18} aria-hidden />
           </a>
           <Link
             href="/"
@@ -163,7 +169,7 @@ export function Tour() {
               if (otherJob) selectJob(otherJob.id);
             }}
           >
-            {otherJob ? 'Essayer le bon de Yasmine' : 'Explorer les interventions'}{' '}
+            {otherJob ? 'Try Yasmine’s work order' : 'Browse jobs'}{' '}
             <ArrowRight size={18} aria-hidden />
           </Link>
         </div>

@@ -2,9 +2,9 @@ import type { Evidence } from '@/contracts/events';
 
 const labels = {
   observed: 'Source',
-  declared: 'Déclaré',
-  inferred: 'À vérifier',
-  scenario: 'Simulation',
+  declared: 'Declared',
+  inferred: 'To verify',
+  scenario: 'Scenario',
 };
 export function EvidenceLabel({ kind }: { kind: Evidence['kind'] }) {
   return (

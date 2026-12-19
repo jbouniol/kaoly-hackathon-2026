@@ -151,7 +151,7 @@ it('greets only after setup, then keeps the same full-duplex session across turn
     mode: 'call',
   });
   expect(send).toHaveBeenCalledWith({
-    text: expect.stringMatching(/bonjour|salue|français|accueille|présente|commence|demande/i),
+    text: expect.stringMatching(/hello|greet|english|priority|start|question/i),
   });
   expect(getMedia.mock.calls[0][0].audio).toMatchObject({
     echoCancellation: true,
@@ -166,21 +166,21 @@ it('greets only after setup, then keeps the same full-duplex session across turn
     audio: { data: expect.any(String), mimeType: 'audio/pcm;rate=16000' },
   });
   expect(atob(send.mock.calls.at(-1)![0].audio!.data!).length).toBe(640);
-  emit({ serverContent: { outputTranscription: { text: 'La carte' } } });
+  emit({ serverContent: { outputTranscription: { text: 'The board' } } });
   emit({
-    serverContent: { outputTranscription: { text: ' ?', finished: true }, turnComplete: true },
+    serverContent: { outputTranscription: { text: '?', finished: true }, turnComplete: true },
   });
-  emit({ serverContent: { inputTranscription: { text: 'Carte' } } });
-  emit({ serverContent: { inputTranscription: { text: ' non posée', finished: true } } });
+  emit({ serverContent: { inputTranscription: { text: 'Board' } } });
+  emit({ serverContent: { inputTranscription: { text: ' not installed', finished: true } } });
   emit({
-    serverContent: { outputTranscription: { text: 'Compris', finished: true }, turnComplete: true },
+    serverContent: { outputTranscription: { text: 'Got it', finished: true }, turnComplete: true },
   });
   expect(events.onLine.mock.calls).toEqual([
-    ['guide', 'La carte', false],
-    ['guide', 'La carte ?', true],
-    ['user', 'Carte', false],
-    ['user', 'Carte non posée', true],
-    ['guide', 'Compris', true],
+    ['guide', 'The board', false],
+    ['guide', 'The board?', true],
+    ['user', 'Board', false],
+    ['user', 'Board not installed', true],
+    ['guide', 'Got it', true],
   ]);
   expect(session.close).not.toHaveBeenCalled();
   expect(sdk.connect).toHaveBeenCalledOnce();
@@ -193,7 +193,7 @@ it('releases the microphone on setup cancellation and closes a late session with
   const opening = open();
   await vi.waitFor(() => expect(sdk.connect).toHaveBeenCalledOnce());
   controller.abort();
-  await expect(opening).rejects.toThrow('annulé');
+  await expect(opening).rejects.toThrow('Call canceled');
   expect(mic.stop).toHaveBeenCalledOnce();
   expect(closeContext).toHaveBeenCalledOnce();
   setup.resolve(session);
@@ -205,7 +205,7 @@ it('releases the microphone on setup cancellation and closes a late session with
 
 it('rejects a session without setupComplete before emitting text or audio', async () => {
   sdk.connect.mockResolvedValueOnce({ ...session, setupComplete: undefined });
-  await expect(open()).rejects.toThrow('Connexion interrompue');
+  await expect(open()).rejects.toThrow('Connection lost');
   expect(mic.stop).toHaveBeenCalledOnce();
   expect(closeContext).toHaveBeenCalledOnce();
   expect(session.close).toHaveBeenCalledOnce();
@@ -228,15 +228,15 @@ it.each(['speech', 'server', 'interrupt', 'ask'])(
     } else if (reason === 'server') emit({ serverContent: { interrupted: true } });
     else if (reason === 'interrupt') call.interrupt();
     else {
-      const question = 'Quelle pièce vérifier ?';
+      const question = 'Which part should I check?';
       call.ask(question);
       expect(events.onLine).toHaveBeenCalledWith('user', question, true);
       expect(send).toHaveBeenCalledWith({ text: question });
     }
     expect(stop).toHaveBeenCalledTimes(2);
     play();
-    emit({ serverContent: { outputTranscription: { text: 'Retard', finished: true } } });
-    expect(events.onLine).not.toHaveBeenCalledWith('guide', 'Retard', true);
+    emit({ serverContent: { outputTranscription: { text: 'Late', finished: true } } });
+    expect(events.onLine).not.toHaveBeenCalledWith('guide', 'Late', true);
     expect(start).toHaveBeenCalledTimes(2);
     speak();
     expect(send.mock.calls.at(-1)![0].audio).toBeDefined();
@@ -250,7 +250,7 @@ it.each(['speech', 'server', 'interrupt', 'ask'])(
 it('can interrupt the next spoken question before the first response audio arrives', async () => {
   const call = await open();
   emit({ serverContent: { turnComplete: true } });
-  emit({ serverContent: { inputTranscription: { text: 'Quelle pièce ?', finished: true } } });
+  emit({ serverContent: { inputTranscription: { text: 'Which part?', finished: true } } });
   expect(events.onPhase).toHaveBeenLastCalledWith('thinking');
   call.interrupt();
   expect(events.onPhase).toHaveBeenLastCalledWith('listening');
@@ -259,13 +259,13 @@ it('can interrupt the next spoken question before the first response audio arriv
   play();
   emit({
     serverContent: {
-      outputTranscription: { text: 'Réponse interrompue', finished: true },
+      outputTranscription: { text: 'Interrupted reply', finished: true },
       turnComplete: true,
     },
   });
   expect(start).not.toHaveBeenCalled();
-  expect(events.onLine.mock.calls).toEqual([['user', 'Quelle pièce ?', true]]);
-  emit({ serverContent: { inputTranscription: { text: 'Et le stock ?', finished: true } } });
+  expect(events.onLine.mock.calls).toEqual([['user', 'Which part?', true]]);
+  emit({ serverContent: { inputTranscription: { text: 'What about stock?', finished: true } } });
   play();
   expect(start).toHaveBeenCalledTimes(2);
   expect(events.onPhase).toHaveBeenLastCalledWith('speaking');
@@ -334,8 +334,8 @@ it('closes once, reports latest counts without summing, ignores late input and o
   const count = send.mock.calls.length;
   speak();
   play();
-  emit({ serverContent: { inputTranscription: { text: 'Retard', finished: true } } });
-  call.ask('Encore ?');
+  emit({ serverContent: { inputTranscription: { text: 'Late', finished: true } } });
+  call.ask('Again?');
   expect(send).toHaveBeenCalledTimes(count);
   expect(start).not.toHaveBeenCalled();
   expect(events.onLine).not.toHaveBeenCalled();

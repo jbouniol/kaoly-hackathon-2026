@@ -22,11 +22,11 @@ describe('Companion call consent', () => {
     const consent = (mode: 'live' | 'guided' | 'text') =>
       renderToStaticMarkup(<Consent mode={mode} start={start} />);
     for (const mode of ['live', 'guided', 'text'] as const)
-      expect(consent(mode)).toContain('Continuer sans micro');
-    expect(consent('guided')).toContain('service de transcription');
-    expect(consent('guided')).toContain('Démarrer l’appel');
-    expect(consent('live')).toContain('caméra reste coupée');
-    expect(consent('text')).not.toContain('Démarrer l’appel');
+      expect(consent(mode)).toContain('Continue without microphone');
+    expect(consent('guided')).toContain('transcription service');
+    expect(consent('guided')).toContain('Start call');
+    expect(consent('live')).toContain('camera stays off');
+    expect(consent('text')).not.toContain('Start call');
     expect(start).not.toHaveBeenCalled();
   });
   it('blocks dictation controls during a call', () => {
@@ -95,41 +95,41 @@ describe('Short-lived transcript', () => {
     expect(viewport.scrollTop).toBe(480);
   });
   it('replaces cumulative fragments even when speakers overlap and a final arrives late', () => {
-    const draft = updateTranscript([], { speaker: 'guide', text: 'Le bon', final: false });
-    const interrupted = updateTranscript(draft, { speaker: 'user', text: 'Quand', final: false });
+    const draft = updateTranscript([], { speaker: 'guide', text: 'The work order', final: false });
+    const interrupted = updateTranscript(draft, { speaker: 'user', text: 'When', final: false });
     const final = updateTranscript(interrupted, {
       speaker: 'guide',
-      text: 'Le bon du 23',
+      text: 'The 23 Nov work order',
       final: true,
     });
     const updated = updateTranscript(final, {
       speaker: 'user',
-      text: 'Quand exactement ?',
+      text: 'When exactly?',
       final: false,
     });
     const duplicate = updateTranscript(updated, {
       speaker: 'guide',
-      text: 'Le bon du 23',
+      text: 'The 23 Nov work order',
       final: true,
     });
     expect(duplicate).toEqual([
-      { speaker: 'guide', text: 'Le bon du 23', final: true },
-      { speaker: 'user', text: 'Quand exactement ?', final: false },
+      { speaker: 'guide', text: 'The 23 Nov work order', final: true },
+      { speaker: 'user', text: 'When exactly?', final: false },
     ]);
-    expect(draft[0].text).toBe('Le bon');
+    expect(draft[0].text).toBe('The work order');
     const turn = updateTranscript(duplicate, {
       speaker: 'user',
-      text: 'Quand exactement ?',
+      text: 'When exactly?',
       final: true,
     });
     expect(
-      updateTranscript(turn, { speaker: 'guide', text: 'Le 23 novembre.', final: true }),
+      updateTranscript(turn, { speaker: 'guide', text: 'On 23 November.', final: true }),
     ).toHaveLength(3);
   });
   it('closes an utterance on an empty final without dropping the words already heard', () => {
-    const partial = updateTranscript([], { speaker: 'user', text: 'Quelle pièce ?', final: false });
+    const partial = updateTranscript([], { speaker: 'user', text: 'Which part?', final: false });
     const closed = updateTranscript(partial, { speaker: 'user', text: '', final: true });
-    expect(closed).toEqual([{ speaker: 'user', text: 'Quelle pièce ?', final: true }]);
+    expect(closed).toEqual([{ speaker: 'user', text: 'Which part?', final: true }]);
     expect(updateTranscript(closed, { speaker: 'guide', text: ' ', final: false })).toBe(closed);
   });
   it('retains at most six recent utterances', () => {
@@ -146,21 +146,21 @@ describe('Short-lived transcript', () => {
 
 describe('Companion follow-ups', () => {
   it('keeps real repeated answers after a completed turn but drops duplicate final events', () => {
-    const answer = { speaker: 'guide', text: 'Le bon du 23.', final: true } as const;
+    const answer = { speaker: 'guide', text: 'The 23 Nov work order.', final: true } as const;
     const first = updateTranscript([], answer);
     expect(updateTranscript(first, answer)).toBe(first);
-    const repeat = updateTranscript(first, { speaker: 'user', text: 'Répète', final: true });
+    const repeat = updateTranscript(first, { speaker: 'user', text: 'Repeat', final: true });
     expect(updateTranscript(repeat, answer).map((line) => line.text)).toEqual([
-      'Le bon du 23.',
-      'Répète',
-      'Le bon du 23.',
+      'The 23 Nov work order.',
+      'Repeat',
+      'The 23 Nov work order.',
     ]);
   });
   it('offers more detail in place of the first suggestion, keeping stock and contract', () => {
     const questions = [
-      'Pourquoi vérifier le retour ?',
-      'Où est la pièce ?',
-      'Quel contrat couvre la machine ?',
+      'Why check the return?',
+      'Where is the part?',
+      'Which contract covers this unit?',
     ];
     const prompts = (hasReply: boolean) =>
       renderToStaticMarkup(
@@ -169,7 +169,7 @@ describe('Companion follow-ups', () => {
     expect(prompts(false)).toContain(questions[0]);
     const response = prompts(true);
     expect(response).not.toContain(questions[0]);
-    expect(response).toContain('Plus de détails');
+    expect(response).toContain('More details');
     expect(response).toContain(questions[1]);
     expect(response).toContain(questions[2]);
   });
@@ -188,10 +188,10 @@ describe('Companion follow-ups', () => {
       );
     expect(controls('text', 'listening')).toBe('');
     expect(controls('text', null)).toBe('');
-    expect(controls('text', 'thinking')).toContain('Interrompre');
+    expect(controls('text', 'thinking')).toContain('Interrupt');
     for (const mode of ['live', 'guided'] as const) {
-      expect(controls(mode, 'listening')).not.toContain('Interrompre');
-      expect(controls(mode, 'listening')).toContain('Couper le micro');
+      expect(controls(mode, 'listening')).not.toContain('Interrupt');
+      expect(controls(mode, 'listening')).toContain('Mute microphone');
     }
   });
   it('keeps interruption enabled when muted, with a camera only for a live call', () => {
@@ -208,12 +208,12 @@ describe('Companion follow-ups', () => {
         />,
       );
     for (const mode of ['live', 'guided', 'text'] as const) {
-      expect(controls(mode)).toContain('Interrompre');
+      expect(controls(mode)).toContain('Interrupt');
       expect(controls(mode)).not.toContain('disabled');
     }
-    expect(controls('live')).toContain('Activer la caméra');
-    expect(controls('guided')).toContain('Réactiver');
-    expect(controls('guided')).not.toContain('caméra');
-    expect(controls('text')).not.toContain('Réactiver');
+    expect(controls('live')).toContain('Turn on camera');
+    expect(controls('guided')).toContain('Unmute');
+    expect(controls('guided')).not.toContain('camera');
+    expect(controls('text')).not.toContain('Unmute');
   });
 });

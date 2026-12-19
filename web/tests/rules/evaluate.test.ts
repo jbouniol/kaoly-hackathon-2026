@@ -38,10 +38,10 @@ describe('scheduled work orders', () => {
     for (const facts of [emptyFacts(), { ...emptyFacts(), minutes: 61, completed: true }]) {
       const actions = evaluate(lyon, facts, catalog, 'review');
       expect(actions[0]).toMatchObject({ kind: 'duplicate_review', status: 'pending' });
-      expect(actions[0].title).toContain('Carte déjà remplacée');
+      expect(actions[0].title).toContain('Control board already replaced');
       const reasons = actions.flatMap((a) => a.reasons).join();
-      expect(reasons).toContain('Confort échu le 28/02/2025');
-      expect(reasons).toContain('0 à Lyon, 3 à Paris');
+      expect(reasons).toContain('Comfort expired on 28/02/2025');
+      expect(reasons).toContain('0 in Lyon, 3 in Paris');
       expect(
         actions[0].evidence
           .filter((e) => e.kind === 'inferred')
@@ -87,7 +87,9 @@ describe('scheduled work orders', () => {
     const job = scheduled('PLAN-2026-0167');
     const result = evaluate(job, { ...emptyFacts(), minutes: 90 }, catalog, 'ambiguous');
     expect(
-      result.some((a) => a.status === 'blocked' && a.reasons.join().includes('clients différents')),
+      result.some(
+        (a) => a.status === 'blocked' && a.reasons.join().includes('two different customers'),
+      ),
     ).toBe(true);
     expect(result.every((a) => a.amountCents === null)).toBe(true);
   });
@@ -135,13 +137,13 @@ describe('scheduled work orders', () => {
       quoteCents: 50000,
     });
     expect(lowered.find((a) => a.kind === 'quote')?.reasons.join()).toContain(
-      'visa de la direction',
+      'management approval',
     );
     expect(
       evaluate(paris, facts, catalog, 'default')
         .find((a) => a.kind === 'quote')
         ?.reasons.join(),
-    ).not.toContain('visa de la direction');
+    ).not.toContain('management approval');
   });
   it('limits ETA to the schedule and blocks it when delivery is unconfirmed', () => {
     const result = evaluate(

@@ -25,8 +25,8 @@ type CaptureOptions = {
 
 const MAX_SECONDS = 45;
 const MAX_BYTES = MAX_SECONDS * RATE * 2;
-const UNAVAILABLE = 'Dictée indisponible. Vous pouvez saisir votre note.';
-const CANCELLED = 'Dictée interrompue.';
+const UNAVAILABLE = 'Dictation unavailable. You can type your note.';
+const CANCELLED = 'Dictation interrupted.';
 
 function wave(frames: ArrayBuffer[], bytes: number) {
   const header = new DataView(new ArrayBuffer(44));
@@ -50,7 +50,7 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
   if (options.signal?.aborted || document.hidden) throw new Error(CANCELLED);
   if (options.voice === false && options.transcribe !== true) throw new Error(UNAVAILABLE);
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined') {
-    throw new Error('Micro indisponible. Vous pouvez saisir votre note.');
+    throw new Error('Microphone unavailable. You can type your note.');
   }
   const lifetime = new AbortController();
   const input = new AbortController();
@@ -103,14 +103,14 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
     if (signal.aborted) return;
     cancel();
     options.onError(
-      transcript.trim() ? 'Dictée incomplète. Vérifiez la fin de votre note.' : UNAVAILABLE,
+      transcript.trim() ? 'Incomplete dictation. Check the end of your note.' : UNAVAILABLE,
     );
   }
 
   function cameraUnavailable() {
     if (input.signal.aborted || !cameraRequested) return;
     cameraRequested = false;
-    options.onError('Caméra indisponible. La dictée continue sans image.');
+    options.onError('Camera unavailable. You can keep dictating without video.');
   }
 
   function lost() {
@@ -178,8 +178,7 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
         transcript = data.text.trim();
         if (transcript) options.onText(transcript);
       } else if (!completed && (bytes || transcript.trim())) return fail();
-      if (!transcript.trim())
-        options.onError('Aucune parole reconnue. Réessayez ou saisissez votre note.');
+      if (!transcript.trim()) options.onError('No speech detected. Try again or type your note.');
     } catch {
       fail();
     } finally {
@@ -205,7 +204,7 @@ export async function openCapture(options: CaptureOptions): Promise<{ stop: () =
     },
     { signal },
   );
-  let error = 'Micro indisponible. Autorisez son accès ou saisissez votre note.';
+  let error = 'Microphone unavailable. Allow microphone access or type your note.';
   try {
     context = new AudioContext();
     player = playback(context);

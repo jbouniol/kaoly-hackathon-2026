@@ -163,7 +163,7 @@ export async function connectLive(
     !(Date.parse(data.expiresAt) > Date.now()) ||
     !meta?.requestId
   )
-    throw new Error('Connexion indisponible.');
+    throw new Error('Connection unavailable.');
   const setup = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
   const { GoogleGenAI } = await abortable(import('@google/genai'), setup);
   setup.throwIfAborted();
@@ -200,7 +200,7 @@ export async function connectLive(
   });
   if (setup.aborted || !session.setupComplete) {
     session.close();
-    throw new Error('Connexion interrompue.');
+    throw new Error('Connection lost.');
   }
 
   function send(input: LiveSendRealtimeInputParameters) {

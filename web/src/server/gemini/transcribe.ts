@@ -13,9 +13,9 @@ const sampleRate = 16_000;
 const bytesPerSecond = sampleRate * 2;
 const maxSeconds = 45;
 
-const oversized = () => new ApiError(413, 'too_large', 'Limitez la note à 45 secondes.');
+const oversized = () => new ApiError(413, 'too_large', 'Keep your voice note under 45 seconds.');
 const invalid = () =>
-  new ApiError(422, 'invalid_audio', 'Note illisible. Réessayez ou saisissez votre note.');
+  new ApiError(422, 'invalid_audio', 'Could not read the recording. Try again or type your note.');
 
 async function readNote(request: Request) {
   const contentType = request.headers.get('content-type');
@@ -77,7 +77,7 @@ export async function transcribe(ctx: ApiContext) {
   const unavailable = new ApiError(
     503,
     'transcription_unavailable',
-    'Dictée indisponible. Saisissez votre note.',
+    'Dictation unavailable. Type your note instead.',
     true,
   );
   if (!model || !ctx.meta.capabilities.transcribe) throw unavailable;
@@ -93,11 +93,18 @@ export async function transcribe(ctx: ApiContext) {
         input: [{ type: 'audio', data: audio.toString('base64'), mime_type: 'audio/wav' }],
         generation_config: {
           transcription_config: {
-            language_codes: ['fr-FR'],
+            language_codes: ['en-US', 'fr-FR'],
             custom_vocabulary: [
               job.asset.brand,
-              'fluide frigorigène',
-              'contrôle d’étanchéité',
+              job.asset.type,
+              'HVAC',
+              'commercial kitchen',
+              'refrigerant charge',
+              'leak test',
+              'froid commercial',
+              'cuisine professionnelle',
+              'charge fluide',
+              'contrôle étanchéité',
             ].filter(Boolean),
             mode: { type: 'verbatim' },
           },

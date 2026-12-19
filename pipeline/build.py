@@ -57,12 +57,12 @@ def quality(
         for j in schedule
     )
     return [
-        f"{duplicates} lignes de visite identiques dédupliquées pour les rapprochements ; les volumes bruts restent distincts.",
-        f"{unlinked} poses sans bon identifiable, conservées dans la demande de pièces, sans attribution à un dossier.",
-        f"{durations} durées de visite manquantes ou invalides après dédoublonnage, sans valorisation de durée.",
-        f"{pending} bons lyonnais sans saisie confirmée à la clôture ; une pose documentée peut justifier une vérification, jamais une facture.",
-        f"{unknown} missions avec fluide et charge inconnue.",
-        f"Missions à vérifier pour divergence client entre parc et planning : {conflicts}.",
+        f"Excluded {duplicates:,} identical visit rows from matching. Raw counts still include them.",
+        f"{unlinked:,} part installations count towards demand but have no identifiable work order or case.",
+        f"After deduplication, {durations:,} visits lack a valid duration. No labour value was calculated for them.",
+        f"{pending:,} Lyon work orders had no confirmed entry date at close. A recorded installation alone warrants a check, not an invoice.",
+        f"{unknown:,} jobs list a refrigerant but no charge quantity.",
+        f"Jobs to review because the schedule and equipment register list different customers: {conflicts:,}.",
     ]
 
 
@@ -121,9 +121,9 @@ def snapshot(profile: str) -> dict[str, bytes]:
         )
         warnings.extend(
             [
-                f"{unidentified} fiches sans SIRET exploitable, conservées séparément.",
-                f"{unresolved} bons lyonnais sans technicien unique confirmé par le planning.",
-                "Les liens sans référence directe sont des hypothèses. Une date de saisie papier inconnue ne vaut pas dépôt.",
+                f"Kept {unidentified:,} records separate because they lack a valid SIRET.",
+                f"The roster does not identify a single technician for {unresolved:,} Lyon work orders.",
+                "Matches without a direct reference are tentative. A paper work order with no entry date does not prove submission.",
             ]
         )
     encoded = {f"{name}.json": encode(data) for name, data in outputs.items()}

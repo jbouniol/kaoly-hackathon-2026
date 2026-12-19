@@ -25,7 +25,7 @@ describe('limits on internal collection tasks', () => {
     expect(canAutomate(reminder, initialPolicy)).toBe(false);
     expect(canAutomate(reminder, live)).toBe(true);
     expect(candidateAction(reminder, initialPolicy).reasons.join()).toContain('Observation');
-    expect(candidateAction(reminder, low).reasons.join()).toContain('250');
+    expect(candidateAction(reminder, low).reasons.join()).toContain('€250 incl. VAT');
     const action = actionSchema.parse(candidateAction(reminder, live));
     expect(action).toMatchObject({
       id: reminder.id,
@@ -65,11 +65,11 @@ describe('limits on internal collection tasks', () => {
   it('routes high amounts and disputes for explicit review', () => {
     const reasons = (c: Partial<Candidate>) =>
       candidateAction({ ...reminder, ...c }, live).reasons.join();
-    expect(reasons({ amountCents: 200000 })).not.toContain('direction financière');
-    expect(reasons({ amountCents: 200001 })).toContain('direction financière');
-    expect(reasons({ blockers: ['Litige'] })).toContain('direction financière');
+    expect(reasons({ amountCents: 200000 })).not.toContain('Finance approval');
+    expect(reasons({ amountCents: 200001 })).toContain('Finance approval');
+    expect(reasons({ blockers: ['Litige'] })).toContain('Finance approval');
     expect(reasons({ queue: 'field', category: 'quote', amountCents: 2000001 })).toContain(
-      'direction',
+      'management approval',
     );
     expect(reasons({ queue: 'parts', category: 'capex', amountCents: 1000000 })).not.toContain(
       'Dorval',

@@ -14,8 +14,8 @@ function pricingEvidence(parts: Facts['parts'], catalog: Catalog): Evidence[] {
     {
       kind: 'observed',
       sources: [
-        { table: 'documents/grille_tarifaire_2026.md', id: 'Tarifs 2026' },
-        { table: 'documents/conditions_contrats_2026.md', id: 'Couverture et retours' },
+        { table: 'documents/grille_tarifaire_2026.md', id: '2026 rates' },
+        { table: 'documents/conditions_contrats_2026.md', id: 'Coverage and returns' },
         ...parts
           .filter(({ ref }) => getPart(catalog, ref))
           .map(({ ref }) => ({
@@ -34,13 +34,13 @@ function quote(facts: Facts, catalog: Catalog, cover: Coverage, policy: Policy):
     return {
       kind: 'quote',
       queue: 'field',
-      title: 'Vérifier le périmètre du devis',
+      title: 'Verify quote scope',
       status: 'blocked',
       amountCents: null,
       basis: null,
       reasons: [
         cover.reason,
-        'Pièces incluses dans la formule Premium. Justifier toute prestation hors contrat avant de la chiffrer.',
+        'Parts are included in the Premium plan. Justify any out-of-contract work before pricing it.',
       ],
       evidence: pricingEvidence([], catalog),
     };
@@ -56,19 +56,19 @@ function quote(facts: Facts, catalog: Catalog, cover: Coverage, policy: Policy):
           items.map((line) => ({ ...line, state: 'installed' })),
           catalog,
         )
-      : { amountCents: null, reasons: ['Préciser les articles à prévoir et leur quantité.'] };
+      : { amountCents: null, reasons: ['Specify the items required and their quantity.'] };
   const { amountCents, reasons } = estimate;
   const visa = quoteVisa(amountCents, policy);
   return {
     kind: 'quote',
     queue: 'field',
-    title: 'Préparer le devis des pièces',
+    title: 'Prepare parts quote',
     status: amountCents === null ? 'blocked' : 'draft',
     amountCents,
     basis: amountCents === null ? null : 'HT',
     reasons: [
       ...reasons,
-      'Visite avant devis offerte. Main-d’œuvre éventuelle à chiffrer séparément.',
+      'Pre-quote visit is complimentary. Any labor to be quoted separately.',
       ...(visa ? [visa] : []),
     ],
     evidence: pricingEvidence(items, catalog),
@@ -82,7 +82,7 @@ function invoice(job: Job, facts: Facts, catalog: Catalog, cover: Coverage): Pro
         amountCents: null,
         reasons: [
           cover.reason,
-          'Le planning ne confirme pas le début de l’intervention. Vérifier le bon avant tout calcul.',
+          'The schedule does not confirm that the visit has started. Verify the work order before calculating.',
         ],
       }
     : priceVisit(
@@ -100,15 +100,15 @@ function invoice(job: Job, facts: Facts, catalog: Catalog, cover: Coverage): Pro
   return {
     kind: 'invoice',
     queue: 'field',
-    title: amountCents === null ? 'Compléter le bon avant facturation' : 'Brouillon de facturation',
+    title: amountCents === null ? 'Complete work order before billing' : 'Draft invoice',
     status: amountCents === null ? 'blocked' : 'draft',
     amountCents,
     basis: amountCents === null ? null : 'HT',
     reasons: [
       ...reasons,
       facts.completed === true
-        ? 'Fin déclarée. Rapport à valider, aucune facture émise.'
-        : 'Estimation provisoire. Fin et rapport à confirmer.',
+        ? 'Completion declared. Report to be validated; no invoice issued.'
+        : 'Provisional estimate. Completion and report to be confirmed.',
     ],
     evidence: pricingEvidence(
       facts.parts.filter((line) => line.state === 'installed'),
@@ -151,7 +151,7 @@ export function evaluate(
       queue: 'contracts',
       kind: 'coverage',
       status: 'blocked',
-      title: 'Vérifier le contrat de la machine',
+      title: 'Verify unit contract',
       reasons: [cover.reason],
       amountCents: null,
       basis: null,
@@ -165,8 +165,8 @@ export function evaluate(
       queue: 'field',
       kind: 'review',
       status: 'pending',
-      title: 'Vérifier le bon d’intervention',
-      reasons: [cover.reason, 'Contrôler la note et les justificatifs avec le technicien.'],
+      title: 'Verify work order',
+      reasons: [cover.reason, 'Check the note and supporting documents with the technician.'],
       amountCents: null,
       basis: null,
       evidence: [],

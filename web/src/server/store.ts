@@ -26,7 +26,7 @@ export function hasDatabase() {
 
 export function requireDatabase(ctx: ApiContext) {
   if (ctx.meta.storage !== 'postgres' || !hasDatabase()) {
-    throw new ApiError(503, 'browser_only', 'Cette opération nécessite un espace partagé.');
+    throw new ApiError(503, 'browser_only', 'This action requires a shared workspace.');
   }
 }
 
@@ -35,11 +35,11 @@ export function emptyState(): WorkspaceState {
 }
 
 const failures = {
-  expired: [401, 'Session expirée. Ouvrez une nouvelle démonstration.'],
-  conflict: [409, 'Ce dossier a changé. Relisez-le avant de valider.'],
-  invalid: [422, 'Les informations fournies ne correspondent pas au dossier.'],
-  blocked: [422, 'Cette décision est bloquée. Vérifiez les justificatifs.'],
-  limited: [429, 'Trop de demandes. Réessayez dans une minute.'],
+  expired: [401, 'Session expired. Start a new demo session.'],
+  conflict: [409, 'This case has changed. Review it before confirming.'],
+  invalid: [422, 'These details do not match the case.'],
+  blocked: [422, 'Decision blocked. Check the supporting records.'],
+  limited: [429, 'Too many requests. Try again in a minute.'],
 } as const;
 
 const resultSchema = z.union([
@@ -67,7 +67,7 @@ export async function rpc<T>(
   const unavailable = new ApiError(
     503,
     'storage_unavailable',
-    'Espace partagé indisponible. Réessayez sans changer de session.',
+    'Shared workspace unavailable. Try again in this session.',
     true,
   );
   const url = process.env.SUPABASE_URL;

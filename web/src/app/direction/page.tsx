@@ -21,26 +21,26 @@ export default function DirectionPage() {
   const sections = [
     {
       id: 'branches',
-      label: 'Agences',
-      heading: work.ready && event?.label ? event.label : 'Vérifier les retours avant le départ',
+      label: 'Branches',
+      heading: work.ready && event?.label ? event.label : 'Management',
       available: true,
     },
     {
       id: 'cash',
-      label: 'Trésorerie',
-      heading: 'Réduire les délais de paiement',
+      label: 'Cash flow',
+      heading: 'Collect payments sooner',
       available: work.ready && metrics.has('cash_open') && metrics.has('cash_daily'),
     },
     {
       id: 'bridge',
-      label: 'Résultat',
-      heading: 'Mesurer l’écart au million annuel',
+      label: 'Profit',
+      heading: 'How far are we from the €1m annual target?',
       available: work.ready && metrics.has('expired_value') && metrics.has('slow_quotes_value'),
     },
     {
       id: 'load',
-      label: 'Charge',
-      heading: 'Où les équipes perdent-elles du temps ?',
+      label: 'Workload',
+      heading: 'Where are teams losing time?',
       available: work.ready && metrics.has('calls_total') && metrics.has('calls_missed'),
     },
   ].filter((section) => section.available);
@@ -48,7 +48,7 @@ export default function DirectionPage() {
   return (
     <div className={styles.board}>
       <div className={styles.heading}>
-        <h1>{offerOpen ? 'Contrat de service' : current.heading}</h1>
+        <h1>{offerOpen ? 'Service agreement' : current.heading}</h1>
         <Button
           variant="secondary"
           type="button"
@@ -56,13 +56,13 @@ export default function DirectionPage() {
           aria-pressed={offerOpen}
         >
           <FileText size={18} aria-hidden />
-          {offerOpen ? 'Retour au suivi' : 'Contrat de service'}
+          {offerOpen ? 'Back to management' : 'Service agreement'}
         </Button>
       </div>
       {offerOpen && <Offer work={work} />}
       <div hidden={offerOpen}>
         {sections.length > 1 && (
-          <div className={styles.tabs} role="group" aria-label="Indicateurs de direction">
+          <div className={styles.tabs} role="group" aria-label="Management metrics">
             {sections.map((section) => (
               <button
                 key={section.id}

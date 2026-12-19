@@ -1,7 +1,7 @@
 import { Tour } from '@/features/demo/tour';
 
 export const metadata = {
-  title: 'Visite guidée',
+  title: 'Guided tour',
 };
 
 export default function DemoPage() {

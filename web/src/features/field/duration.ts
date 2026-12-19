@@ -2,50 +2,52 @@ import { emptyFacts, type Facts } from '@/contracts/events';
 
 const words = [
   'zero',
-  'une',
-  'deux',
-  'trois',
-  'quatre',
-  'cinq',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
   'six',
-  'sept',
-  'huit',
-  'neuf',
-  'dix',
-  'onze',
-  'douze',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
 ];
 function quantity(value: string) {
   return /^\d+$/.test(value) ? Number(value) : words.indexOf(value);
 }
 
 function minutesIn(value: string): number | null {
-  const minutes = /^([a-z]+|\d{1,4})\s*(?:minutes?|min|mn)$/.exec(value);
+  const minutes = /^([a-z]+|\d{1,4})\s*(?:minutes?|mins?|mn)$/.exec(value);
   if (minutes) return quantity(minutes[1]);
   const hours =
-    /^([a-z]+|\d{1,2})\s*(?:heures?|h)(?:\s*(?:et )?([a-z]+|\d{1,2})\s*(?:minutes?|min|mn)|\s*(\d{2}))?$/.exec(
+    /^([a-z]+|\d{1,2})\s*(?:hours?|hrs?|h)(?:\s*(?:and\s+)?([a-z]+|\d{1,2})\s*(?:minutes?|mins?|mn)|\s*(\d{2}))?$/.exec(
       value,
     );
   if (!hours) return null;
+  const whole = quantity(hours[1]);
   const extra = quantity(hours[2] ?? hours[3] ?? '0');
-  if (extra < 0 || extra >= 60) return null;
-  return 60 * quantity(hours[1]) + extra;
+  if (whole < 0 || extra < 0 || extra >= 60) return null;
+  return 60 * whole + extra;
 }
 
 // Only a whole work-duration clause is admissible, never just a time-shaped substring.
 const workPrefix =
-  /^(?:j'ai travaille|nous avons travaille|duree(?: d'intervention| de l'intervention| du depannage| de travail)?|temps (?:de travail|d'intervention|(?:passe )?sur (?:place|site))|(?:intervention|depannage) (?:de|a dure))(?: sur (?:place|site))?(?:\s*:\s*|\s+)/;
-const onSite = / sur (?:place|site)$/;
-const timeUnit = /(?:^|[^a-z])(?:h|heures?|minutes?|min|mn|secondes?|jours?)(?![a-z])/;
+  /^(?:(?:(?:i|we) )?(?:worked|spent)|(?:(?:work|visit|job|repair|service|site) )?duration|(?:(?:work|working|visit|job|repair|service) )?time(?: spent)?|(?:time )?spent on (?:site|location)|(?:the )?(?:visit|job|repair|service|work) (?:took|lasted)|(?:visit|job|repair|service) (?:of|for))(?: (?:on (?:site|location)|for))?(?:\s*:\s*|\s+)/;
+const onSite = / on (?:site|location)$/;
+const timeUnit = /(?:^|[^a-z])(?:h|hrs?|hours?|minutes?|mins?|mn|seconds?|secs?|days?)(?![a-z])/;
 const uncertain =
-  /[?~≈]|\b(?:environ|vers|presque|approximati(?:f|ve|vement)|a peu pres|a confirmer|a verifier|incertain(?:e)?|peut etre|peut-etre|je crois|je pense|de memoire|estimee?|prevue?|probablement|entre|ou|plus|moins|maximum|minimum|sauf|demain|rdv|rendez[- ]vous|trajets?|route|deplacements?|transport|aller|retour|attente)\b/;
+  /[?~≈]|\b(?:about|around|roughly|approx(?:imate(?:ly)?)?|nearly|almost|close to|or so|to confirm|to verify|to check|tbc|tbd|uncertain|unsure|maybe|perhaps|possibly|i think|i believe|i guess|from memory|estimated?|planned|scheduled|expected|probably|likely|between|or|more|less|over|under|at least|at most|plus|minus|maximum|minimum|except|tomorrow|appointment|appt|travel(?:l?ing)?|drive|driving|road|commute|transit|transport|round trip|outbound|return trip|wait(?:ing)?|delay)\b|\bat\s+\d|\d\s*(?:am|pm)\b|\b[ap]\.m\./;
 
-const negation = /\b(?:pas|non|jamais|aucune?|ni)\b/;
+const negation =
+  /\b(?:not|no|never|neither|nor|none|nothing|didn't|don't|haven't|wasn't|weren't|isn't|aren't|can't|couldn't|won't|wouldn't|without)\b/;
 // Only unambiguously unrelated, complete denials may stand next to a duration.
 const partDenial =
-  /^(?:je n'ai pas (?:remplace|change|pose) (?:la|de) (?:carte|piece)|(?:aucune|pas de) (?:carte|piece)(?: (?:remplacee|changee|posee))?)$/;
+  /^(?:(?:(?:i|we) )?(?:did not|didn't|have not|haven't) (?:replace|change|install|fit|swap) (?:the|a|any) (?:control )?(?:board|part)s?|(?:no|without(?: any)?) (?:control )?(?:board|part)s?(?: (?:was |were )?(?:replaced|changed|installed|fitted|swapped))?)$/;
 const testDenial =
-  /^(?:je n'ai pas (?:fait|effectue|realise) (?:de|le)|aucun|pas de) controle(?: d'etancheite)?(?: (?:fait|effectue|realise))?$/;
+  /^(?:(?:(?:i|we) )?(?:did not|didn't|have not|haven't) (?:run|do|perform|carry out|complete) (?:the|a|any)|no|without(?: any)?) (?:leak|tightness) tests?(?: (?:was |were )?(?:run|done|performed|carried out|completed))?$/;
 
 function normalize(text: string) {
   return text
@@ -59,13 +61,22 @@ function normalize(text: string) {
 
 export function localDuration(text: string): Facts | null {
   const note = normalize(text);
-  if (uncertain.test(note) || /\d\s*:\s*\d|\d\s*[,.]\s*\d+\s*(?:h|min|mn)/.test(note)) return null;
+  if (
+    uncertain.test(note) ||
+    /\d\s*:\s*\d|\d\s*[,.]\s*\d+\s*(?:hours?|hrs?|h|minutes?|mins?|mn)/.test(note)
+  )
+    return null;
   const clauses = text
     .split(/[;!\n]|[,.](?!\d)/)
     .map((excerpt) => ({ excerpt, clause: normalize(excerpt) }));
   for (const { clause } of clauses) {
     if (!negation.test(clause)) continue;
-    if (!clause.split(' et ').every((part) => partDenial.test(part) || testDenial.test(part)))
+    if (
+      !clause
+        .replace(/^and\s+/, '')
+        .split(' and ')
+        .every((part) => partDenial.test(part) || testDenial.test(part))
+    )
       return null;
   }
   const timed = clauses.filter(({ clause }) => timeUnit.test(clause));
@@ -75,8 +86,8 @@ export function localDuration(text: string): Facts | null {
   if (excerpt.length > 320) return null;
   if (!workPrefix.test(clause) && !onSite.test(clause)) return null;
   const duration = clause.replace(workPrefix, '').replace(onSite, '');
-  // A location does not distinguish a clock reading from elapsed time.
-  if (/^\d+\s*h/.test(duration) && !/\b(?:travaille|duree|temps|a dure)\b/.test(clause))
+  // A location or bare visit label does not distinguish a clock reading from elapsed time.
+  if (/^\d+\s*h/.test(duration) && !/\b(?:worked|spent|duration|time|took|lasted)\b/.test(clause))
     return null;
   const minutes = minutesIn(duration);
   if (minutes === null || minutes < 1 || minutes > 1440) return null;

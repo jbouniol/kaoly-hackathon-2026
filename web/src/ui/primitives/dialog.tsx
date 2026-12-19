@@ -34,7 +34,7 @@ export function Dialog({
             <div className="bs-dialog-top">
               <Primitive.Title>{title}</Primitive.Title>
               <Primitive.Close asChild>
-                <Button type="button" variant="plain" aria-label="Fermer" disabled={locked}>
+                <Button type="button" variant="plain" aria-label="Close" disabled={locked}>
                   <X size={22} aria-hidden />
                 </Button>
               </Primitive.Close>

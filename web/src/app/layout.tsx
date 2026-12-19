@@ -5,8 +5,8 @@ import { Shell } from '@/ui/shell';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Brévane Simply · Terrain', template: '%s · Brévane Simply' },
-  description: 'Bons d’intervention, planning et suivi des opérations de Brévane Froid & Cuisine.',
+  title: { default: 'Brévane Simply · Field', template: '%s · Brévane Simply' },
+  description: 'Work orders, schedule, and operations tracking for Brévane Froid & Cuisine.',
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = {
@@ -19,7 +19,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const job = jobs.find((item) => item.id === 'PLAN-2026-0001') ?? jobs[0];
   const part = job.expectedPart ? catalog.parts[job.expectedPart] : undefined;
   return (
-    <html lang="fr">
+    <html lang="en">
       <body>
         <WorkbenchProvider initialJob={job} initialPart={part} manifest={manifest}>
           <Shell>{children}</Shell>

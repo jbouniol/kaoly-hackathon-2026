@@ -5,6 +5,7 @@ import { CalendarDays, Clock3, ClipboardList, UserRound } from 'lucide-react';
 import { useWorkbench } from '@/client/session';
 import type { Job } from '@/contracts/snapshot';
 import { emptyFacts } from '@/contracts/events';
+import { assetTypeLabel } from '@/rules/common';
 import { coverage } from '@/rules/coverage';
 import { fluidAction } from '@/rules/fluids';
 import { Button } from '@/ui/primitives/button';
@@ -40,17 +41,17 @@ function Equipment({ job }: { job: Job }) {
       )}
       <div>
         <p className="bs-label text-muted">
-          Équipement{asset.installed ? ` · ${asset.installed.slice(0, 4)}` : ''}
+          Equipment{asset.installed ? ` · ${asset.installed.slice(0, 4)}` : ''}
         </p>
         <p className="text-xl leading-7 font-semibold">
-          {asset.type} {asset.brand}
+          {assetTypeLabel(asset.type)} {asset.brand}
         </p>
         {asset.gas && (
           <p className="text-muted">
             {asset.gas} ·{' '}
             {asset.chargeGrams === null
-              ? 'Charge à relever sur la plaque'
-              : `${(asset.chargeGrams / 1000).toLocaleString('fr-FR')} kg`}
+              ? 'Charge to read from nameplate'
+              : `${(asset.chargeGrams / 1000).toLocaleString('en-GB')} kg`}
           </p>
         )}
       </div>
@@ -63,7 +64,7 @@ function CaseHeader({ job }: { job: Job }) {
     <>
       <header className={styles.identification}>
         <span className="bs-label">
-          <ClipboardList aria-hidden size={18} /> Bon d’intervention
+          <ClipboardList aria-hidden size={18} /> Work order
         </span>
         <span>
           {jobTypes[job.type]} · {job.priority}
@@ -109,7 +110,7 @@ function WorkSheet() {
           {ready && (
             <>
               <span className="hidden text-muted sm:inline">
-                {jobs.length} interventions au planning · {job.date.slice(0, 4)}
+                {jobs.length} scheduled jobs · {job.date.slice(0, 4)}
               </span>
               <JobPicker disabled={capturing || calling} dirty={dirty} />
             </>
@@ -129,13 +130,13 @@ function WorkSheet() {
                   <>
                     {part && (
                       <div className="border-b border-line py-4">
-                        <p className="bs-label text-muted">Pièce attendue</p>
+                        <p className="bs-label text-muted">Expected part</p>
                         <p className="text-lg font-semibold">{part.label}</p>
                       </div>
                     )}
                     {inspection && inspection.kind !== 'fluid_review' && (
                       <div className="my-4">
-                        <p className="bs-label text-muted">Étanchéité</p>
+                        <p className="bs-label text-muted">Leak test</p>
                         <p className="text-lg font-semibold">{inspection.title}</p>
                         {inspection.reasons.slice(0, 3).map((line) => (
                           <p className="text-muted" key={line}>
@@ -169,10 +170,10 @@ function WorkSheet() {
                 </>
               ) : notice ? (
                 <Button variant="secondary" onClick={() => window.location.reload()}>
-                  Recharger le planning
+                  Reload schedule
                 </Button>
               ) : (
-                <p role="status">Ouverture du planning…</p>
+                <p role="status">Opening schedule…</p>
               )}
             </div>
           </div>

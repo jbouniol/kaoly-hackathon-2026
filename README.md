@@ -1,26 +1,26 @@
 # Brévane Simply
 
-**[Live app](https://brevane-simply.vercel.app)** · **[Guided demo · 1 min 45 s](https://brevane-simply.vercel.app/demo)** · [Build & Operations](docs/assets/orchestration.svg) · [Mermaid source](docs/assets/orchestration.mmd)
+**[Live app](https://brevane-simply.vercel.app)** · **[Guided tour · 1 min 45 s](https://brevane-simply.vercel.app/demo)** · [Build & Operations](docs/assets/orchestration.svg) · [Mermaid source](docs/assets/orchestration.mmd)
 
 **Should Dylan drive back to the school on Friday?** The Lyon schedule says an ice machine is waiting for a control board. A paper work order says it was already replaced. Simply puts both records in front of the technician and dispatcher before anyone sends another part.
 
 ## Try it in 60 seconds
 
-[Open the French work order](https://brevane-simply.vercel.app) and keep the same browser tab as you change roles. No application account or microphone is required.
+[Open the work order](https://brevane-simply.vercel.app) and keep the same browser tab as you change roles. No application account or microphone is required.
 
-1. **Terrain** · Open Dylan’s visit to **Self Lycée Jean Moulin Sud 20**. Choose **Essayer sans micro** or, if dictation is unavailable, **Saisir mon bon**. Type `Vérifier la carte avant le départ` or your own note. **Relire mon bon** calls the optional extraction service to suggest facts. To skip it, choose **Saisir les détails à la main**. If extraction is disabled, **Compléter mon bon** opens manual entry directly. Check the facts and select **Confirmer mon bon**.
-2. **Opérations** · In the **Terrain** queue, compare the work order and schedule. Select **Suspendre**, give a reason and confirm. Check the timestamped journal.
-3. **Direction** · Find that reason on the selected job. The original schedule is unchanged. A review is neither a cancelled trip nor a saving.
+1. **Field** · Open Dylan’s visit to **Self Lycée Jean Moulin Sud 20**. Select **Try without microphone** or, if dictation is unavailable, **Type work order**. Type `Check the board before leaving` or your own note. **Review my note** asks the optional extraction service to suggest facts. To skip it, select **Enter details manually**. If extraction is disabled, **Complete work order** opens manual entry directly. Check the facts and select **Confirm work order**.
+2. **Operations** · In the **Field** queue, compare the work order and schedule. Select **Hold**, give a reason and confirm. Check the timestamped log or select **Export log**.
+3. **Management** · Find that reason on the selected job. The original schedule is unchanged. A review is neither a cancelled trip nor a saving.
 
-In **Observation · cet appareil**, decisions stay in the browser. The role switcher changes views, not permissions. The demo does not contact customers, issue invoices or write to an ERP.
+In **Observation · this device**, decisions stay in the browser. The role switcher changes views, not permissions. The demo does not contact customers, issue invoices or write to an ERP.
 
 ### Hands-free guidance
 
-**Appeler le compagnon** is separate from work order dictation. Guided mode uses fixed rules to answer questions from the selected job. Tap a topic or type without a microphone. Compatible browsers support French speech recognition and spoken replies. The microphone requires explicit consent; your browser may send audio to its speech service. You can interrupt a reply at any time.
+**Call companion** is separate from **Dictate work order**. Guided mode uses fixed rules to answer questions about the selected job in **English or French** — it detects the language of each turn and replies in kind, with an `EN / FR` toggle to switch the browser’s speech recognizer (`en-US` / `fr-FR`, since browser speech recognition listens in one language at a time). Tap a topic or type without a microphone. The microphone requires explicit consent; your browser may send audio to its speech service. You can interrupt a reply at any time.
 
-The guide selects each answer from the current job at runtime. The matching French audio is prepared offline with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) and the `ff_siwis` voice. Only the selected MP3 is requested. No microphone recording or customer note is used to generate these clips. The device’s French speech synthesizer is a fallback if a clip cannot start.
+The guide selects each answer from the current job at runtime. Matching English (`af_heart`) and French (`ff_siwis`) audio clips are prepared offline with [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) and [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). Only the selected MP3 is requested. No microphone recording or customer note is used to generate these clips. The device’s local speech synthesizer is a fallback if a clip cannot start.
 
-Neither the work order nor the journal includes a conversation transcript. Free-form conversation requires server-side quotas backed by a database and stays off without one.
+Neither the work order nor the log includes a conversation transcript. Free-form conversation requires server-side quotas backed by a database and stays off without one.
 
 ## What the records show
 
@@ -36,7 +36,7 @@ Neither the work order nor the journal includes a conversation transcript. Free-
 
 Brévane’s [safeguard plan](data/documents/procedure_sauvegarde_2026-10.md) calls for better cash flow with the existing team. The [contract register](data/contrats/contrats_maintenance.csv) has **223** rows marked `échu non renouvelé`, totalling **€306,260** in annual fees. This is a review list, not recovered revenue. Terminated contracts are excluded.
 
-[Proposed terms](web/src/features/direction/offer.tsx), excluding VAT: **€9,500 setup + €3,900/month** for both branches. The variable fee is 5% of additional net cash collected on eligible recovered invoices, renewals and warranty claims, reconciled by finance and capped at €40,000. Faster payment alone earns no fee. **Year one: €56,300–€96,300.** No return is guaranteed; major spending remains subject to approval.
+[Proposed terms](web/src/features/direction/offer.tsx), excl. VAT: **€9,500 setup + €3,900/month** for both branches. The variable fee is 5% of additional net cash collected on eligible recovered invoices, renewals and warranty claims, reconciled by finance and capped at €40,000. Faster payment alone earns no fee. **Year one: €56,300–€96,300.** No return is guaranteed; major spending remains subject to approval.
 
 ## Build & Operations
 
@@ -64,7 +64,7 @@ pnpm --dir web build
 
 Vercel uses `web` as its project root. Generate the snapshot before deployment. The `data:derive` pre-build step applies the TypeScript rules to that snapshot to produce billing aggregates, invoice price checks and a vehicle kit plan. Run it before type checking; the production build repeats it. The manual browser workflow needs no provider keys. Keep optional credentials on the server.
 
-The French recordings are already included. To refresh them after changing the guide, install FFmpeg with `libmp3lame`, download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) outside the repository, then run `uv run --python 3.12 scripts/render_voice.py /path/to/weights` from the repository root. No model weights are deployed.
+The English and French recordings are already included. To refresh them after changing the guide, install FFmpeg with `libmp3lame`, download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) outside the repository, then run `uv run --python 3.12 scripts/render_voice.py /path/to/weights` from the repository root. No model weights are deployed.
 
 | Start here | Purpose |
 | --- | --- |

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowUpRight, Check, ChevronDown, Pause, X } from 'lucide-react';
+import { assetTypeLabel, TIER_LABELS } from '@/rules/common';
 import { canAutomate } from '@/rules/governance';
 import { DecisionMark } from '@/ui/decision-mark';
 import { EvidenceLabel } from '@/ui/evidence-label';
@@ -25,29 +26,35 @@ type ReviewDesk = Pick<
   'events' | 'parts' | 'policy' | 'review' | 'storage' | 'selectJob' | 'groups' | 'capabilities'
 >;
 
+const contractStatus = {
+  actif: 'Active',
+  'échu non renouvelé': 'Expired, not renewed',
+  résilié: 'Terminated',
+};
+
 function Comparison({ job, part }: { job: Job; part?: Part }) {
   const past = relatedVisit(job);
   if (!past) return null;
-  const machine = `${job.asset.type} ${job.asset.brand}`;
-  const component = part?.label ?? 'Même référence';
+  const machine = `${assetTypeLabel(job.asset.type)} ${job.asset.brand}`;
+  const component = part?.label ?? 'Same part number';
   const resolved = /résolu|resolu/i.test(past.outcome);
   const expected = job.status === 'en_attente_piece';
   const rows = [
     ['Date', dateLabel(job.date), dateLabel(past.date)],
-    ['Machine', machine, machine],
-    ['Pièce', component, component],
+    ['Equipment', machine, machine],
+    ['Part', component, component],
     [
-      'Conclusion',
-      expected ? 'Pièce attendue' : 'Retour prévu',
-      resolved ? 'Pièce remplacée' : 'Pièce utilisée',
+      'Outcome',
+      expected ? 'Awaiting part' : 'Return visit scheduled',
+      resolved ? 'Part replaced' : 'Part used',
     ],
   ];
   return (
-    <section className={s.comparison} aria-label="Comparaison des bons">
+    <section className={s.comparison} aria-label="Compare work orders">
       <div className={s.compareHead}>
         <span />
-        <strong>Planning</strong>
-        <strong>Bon d’intervention</strong>
+        <strong>Schedule</strong>
+        <strong>Service report</strong>
       </div>
       <dl>
         {rows.map(([label, planned, reported], index) => (
@@ -55,7 +62,7 @@ function Comparison({ job, part }: { job: Job; part?: Part }) {
             <dt>{label}</dt>
             {[planned, reported].map((value, i) => (
               <dd key={i}>
-                <small>{i ? 'Bon' : 'Planning'}</small>
+                <small>{i ? 'Report' : 'Schedule'}</small>
                 {index === rows.length - 1 ? <strong>{value}</strong> : value}
               </dd>
             ))}
@@ -64,17 +71,17 @@ function Comparison({ job, part }: { job: Job; part?: Part }) {
       </dl>
       <p className={s.annotation}>
         <AlertTriangle size={18} aria-hidden />
-        Rapprochement probable
+        Likely match
       </p>
     </section>
   );
 }
 
-const decisionText = { hold: 'Suspendre', reject: 'Rejeter', approve: 'Approuver' };
+const decisionText = { hold: 'Hold', reject: 'Reject', approve: 'Approve' };
 const consequences = {
-  hold: 'Le dossier restera à vérifier. Le planning ne changera pas.',
-  reject: 'La proposition sera rejetée. Le bon d’origine sera conservé.',
-  approve: 'Votre accord sera inscrit au journal. Aucun envoi au client.',
+  hold: 'The case will stay open for review. The schedule will not change.',
+  reject: 'This will reject the proposal and keep the original work order.',
+  approve: 'Your approval will be logged. Nothing will be sent to the customer.',
 };
 
 function DecisionForm({
@@ -121,11 +128,11 @@ function DecisionForm({
   if (!internal && desk.policy.mode === 'live_internal')
     return (
       <p role="alert">
-        Validation indisponible. Revenez en observation dans « Seuils et simulation ».
+        Approval unavailable. Switch back to observation mode in “Thresholds & replay”.
       </p>
     );
   return (
-    <section className={s.decision} aria-label="Votre décision">
+    <section className={s.decision} aria-label="Your decision">
       {draft && decision && !(blocked && decision === 'approve') ? (
         <form
           onSubmit={(event) => {
@@ -134,14 +141,16 @@ function DecisionForm({
           }}
         >
           <label>
-            Motif de la décision
+            Reason for your decision
             <textarea
               required
               rows={2}
               maxLength={500}
               autoFocus
               placeholder={
-                decision === 'hold' ? 'Que doit vérifier l’équipe ?' : 'Pourquoi cette décision ?'
+                decision === 'hold'
+                  ? 'What should the team check?'
+                  : 'Why are you making this decision?'
               }
               value={reason}
               onChange={(event) => setDraft({ ...draft, reason: event.target.value })}
@@ -150,24 +159,20 @@ function DecisionForm({
           </label>
           <p className={s.subtle}>
             {createsTask && decision === 'approve'
-              ? 'Une tâche interne de relance sera créée. Aucun envoi au client.'
+              ? 'This will create an internal follow-up task. Nothing will be sent to the customer.'
               : consequences[decision]}
           </p>
           {changed && (
             <p role="alert">
-              Le dossier ou les seuils ont changé. Annulez puis relisez le dossier.
+              The case or thresholds have changed. Cancel and review the case again.
             </p>
           )}
           {failure && !changed && (
-            <p role="alert">Décision non enregistrée. Vérifiez le dossier avant de réessayer.</p>
+            <p role="alert">Decision not saved. Check the case before trying again.</p>
           )}
           <div className={s.actions}>
             <button className={s.primary} disabled={!reason.trim() || saving || changed}>
-              {saving
-                ? 'Enregistrement…'
-                : failure
-                  ? 'Réessayer'
-                  : `Confirmer · ${decisionText[decision]}`}
+              {saving ? 'Saving…' : failure ? 'Try again' : `Confirm · ${decisionText[decision]}`}
             </button>
             <button
               type="button"
@@ -175,7 +180,7 @@ function DecisionForm({
               disabled={saving}
               onClick={() => choose(undefined)}
             >
-              Annuler
+              Cancel
             </button>
           </div>
         </form>
@@ -184,16 +189,16 @@ function DecisionForm({
           {!blocked && (
             <button className={s.primary} onClick={() => choose('approve')}>
               <Check size={18} aria-hidden />
-              {createsTask ? 'Créer la tâche interne' : 'Approuver'}
+              {createsTask ? 'Create internal task' : 'Approve'}
             </button>
           )}
           <button className={blocked ? s.primary : s.link} onClick={() => choose('hold')}>
             <Pause size={18} aria-hidden />
-            Suspendre
+            Hold
           </button>
           <button className={s.reject} onClick={() => choose('reject')}>
             <X size={18} aria-hidden />
-            Rejeter
+            Reject
           </button>
         </div>
       )}
@@ -221,7 +226,7 @@ function Journal({
       )}
       <details className={s.details}>
         <summary>
-          Journal du dossier ({events.length})<ChevronDown size={16} aria-hidden />
+          Case log ({events.length})<ChevronDown size={16} aria-hidden />
         </summary>
         {events.length ? (
           <ol>
@@ -234,7 +239,7 @@ function Journal({
             ))}
           </ol>
         ) : (
-          <p className={s.subtle}>Aucune décision enregistrée.</p>
+          <p className={s.subtle}>No decisions recorded yet.</p>
         )}
       </details>
     </>
@@ -267,25 +272,25 @@ export function ReviewSheet({ item, desk }: { item: RecordItem; desk: ReviewDesk
     <article className={s.sheet}>
       <div className={s.sheetMeta}>
         <span data-state={status}>
-          {status ? states[status] : record ? 'Note confirmée' : 'Source'}
+          {status ? states[status] : record ? 'Confirmed note' : 'Source'}
         </span>
         {job && (
           <span>
             {job.branch} · {dateLabel(job.date)} · {job.slot.replace('-', ' – ')}
           </span>
         )}
-        {candidate?.dueDate && <span>Échéance · {dateLabel(candidate.dueDate)}</span>}
+        {candidate?.dueDate && <span>Due · {dateLabel(candidate.dueDate)}</span>}
       </div>
       <h2>{item.title}</h2>
       {job && (
         <p className={s.subtle}>
-          {job.asset.type} {job.asset.brand} · {job.techName}
+          {assetTypeLabel(job.asset.type)} {job.asset.brand} · {job.techName}
         </p>
       )}
       {record && (
         <blockquote className={s.note}>
           <small>
-            <EvidenceLabel kind="declared" /> sur le terrain · {dateLabel(record.createdAt)}
+            <EvidenceLabel kind="declared" /> in the field · {dateLabel(record.createdAt)}
           </small>
           <p>{record.note}</p>
         </blockquote>
@@ -306,11 +311,11 @@ export function ReviewSheet({ item, desk }: { item: RecordItem; desk: ReviewDesk
             ))}
           </dl>
         ) : (
-          <p role="alert">Fiches indisponibles. Vérifiez les sources avant de décider.</p>
+          <p role="alert">Records unavailable. Check the sources before deciding.</p>
         ))}
       {job && <Comparison job={job} part={part} />}
       {record && record.facts.minutes !== null && (
-        <p>Durée déclarée : {record.facts.minutes} min</p>
+        <p>Reported duration: {record.facts.minutes} min</p>
       )}
       {action && (
         <div className={s.decisionTitle}>
@@ -328,14 +333,15 @@ export function ReviewSheet({ item, desk }: { item: RecordItem; desk: ReviewDesk
         </ul>
       )}
       {blocked && !reasons.length && (
-        <p>Approbation bloquée. Faites vérifier les pièces du dossier.</p>
+        <p>Approval blocked. Ask the team to check the supporting documents.</p>
       )}
       {action && <DecisionForm desk={desk} action={action} blocked={blocked} item={item} />}
       {(record || candidate) && <Journal desk={desk} action={action} events={events} />}
       {duplicate && (
         <details className={s.details}>
           <summary>
-            Pourquoi vérifier ?<ChevronDown size={16} aria-hidden />
+            Why check this?
+            <ChevronDown size={16} aria-hidden />
           </summary>
           {reasons.map((reason) => (
             <p key={reason}>{reason}</p>
@@ -345,39 +351,39 @@ export function ReviewSheet({ item, desk }: { item: RecordItem; desk: ReviewDesk
       {job && (
         <details className={s.details}>
           <summary>
-            Fiche de la machine
+            Equipment details
             <ChevronDown size={16} aria-hidden />
           </summary>
           {job.parentVisit && (
             <p>
-              Diagnostic du {dateLabel(job.parentVisit.date)} · {job.parentVisit.symptom}
+              Diagnosis on {dateLabel(job.parentVisit.date)} · {job.parentVisit.symptom}
             </p>
           )}
           {part && (
             <p>
-              {part.label} · Stock : {part.stock.Vénissieux} à Vénissieux,{' '}
-              {part.stock.Gennevilliers} à Gennevilliers.
+              {part.label} · Stock: {part.stock.Vénissieux} in Vénissieux,{' '}
+              {part.stock.Gennevilliers} in Gennevilliers.
             </p>
           )}
           <p>
             {job.contract
-              ? `${job.contract.tier} · ${job.contract.status}${job.contract.end ? ` · fin le ${dateLabel(job.contract.end)}` : ''}`
-              : 'Aucun contrat associé.'}
+              ? `${TIER_LABELS[job.contract.tier]} · ${contractStatus[job.contract.status]}${job.contract.end ? ` · End date: ${dateLabel(job.contract.end)}` : ''}`
+              : 'No linked contract.'}
           </p>
           <p>
-            {job.asset.installed && `Mise en service le ${dateLabel(job.asset.installed)} · `}
+            {job.asset.installed && `Commissioned on ${dateLabel(job.asset.installed)} · `}
             {job.asset.gas}{' '}
             {job.asset.chargeGrams == null
-              ? 'Charge à relever sur la plaque'
-              : `${(job.asset.chargeGrams / 1000).toLocaleString('fr-FR')} kg`}
+              ? 'Check the refrigerant charge on the nameplate'
+              : `${(job.asset.chargeGrams / 1000).toLocaleString('en-GB')} kg`}
           </p>
         </details>
       )}
       <div className={s.actions}>
-        <SourceDrawer sources={sources} />
+        <SourceDrawer sources={sources} label="View sources" />
         {job && (
           <Link className={s.link} href="/" onClick={() => desk.selectJob(job.id)}>
-            Ouvrir le bon terrain
+            Open field report
             <ArrowUpRight size={16} aria-hidden />
           </Link>
         )}

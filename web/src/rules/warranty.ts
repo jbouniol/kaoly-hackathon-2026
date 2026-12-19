@@ -1,30 +1,38 @@
 import type { Evidence, Facts } from '../contracts/events';
 import type { Catalog, Job } from '../contracts/snapshot';
-import { addMonths, daysBetween, euros, getPart, shortDate, type Proposal } from './common';
+import {
+  addMonths,
+  daysBetween,
+  euros,
+  getPart,
+  shortDate,
+  vatLabel,
+  type Proposal,
+} from './common';
 
 const consumables = new Set(['FLUID', 'FILTR', 'JOINT', 'SONDE', 'THERM', 'CONTA', 'CONDO']);
 const laborCents = 6500;
 const claimWindowDays = 60;
 const warranties = new Map<string, { months: number; step: string }>([
-  ['Polarys', { months: 24, step: 'Préparer la demande sur le portail fabricant.' }],
-  ['Glacéo', { months: 24, step: 'Joindre la photo de la plaque signalétique au formulaire PDF.' }],
-  [
-    'Vulcane',
-    { months: 24, step: 'Préparer le formulaire PDF et le retour de la pièce défectueuse.' },
-  ],
+  ['Polarys', { months: 24, step: 'Prepare the claim on the manufacturer portal.' }],
+  ['Glacéo', { months: 24, step: 'Attach a photo of the rating plate to the PDF form.' }],
+  ['Vulcane', { months: 24, step: 'Prepare the PDF form and return of the defective part.' }],
   [
     'Frigonord',
-    { months: 12, step: 'Préparer le courriel au distributeur avec le numéro de série.' },
+    { months: 12, step: 'Prepare the email to the distributor with the serial number.' },
   ],
   [
     'Thermaline',
-    { months: 12, step: 'Préparer le courriel au distributeur avec le numéro de série.' },
+    { months: 12, step: 'Prepare the email to the distributor with the serial number.' },
   ],
   [
     'Inoxa',
-    { months: 12, step: 'Rétablir l’accès au portail distributeur Inoxa avant tout dépôt.' },
+    {
+      months: 12,
+      step: 'Restore access to the Inoxa distributor portal before submitting any claim.',
+    },
   ],
-  ['Kalda', { months: 12, step: 'Préparer le formulaire PDF à transmettre par courriel.' }],
+  ['Kalda', { months: 12, step: 'Prepare the PDF form to send by email.' }],
 ]);
 
 export function warrantyActions(
@@ -56,7 +64,7 @@ export function warrantyActions(
       {
         kind: 'observed',
         sources: [
-          { table: 'documents/garanties_fabricants.md', id: asset.brand || 'Garantie pièces' },
+          { table: 'documents/garanties_fabricants.md', id: asset.brand || 'Parts warranty' },
         ],
       },
     ];
@@ -68,7 +76,7 @@ export function warrantyActions(
     const proposal: Proposal = {
       kind: `warranty:${ref}`,
       queue: 'parts',
-      title: `Garantie · ${part?.label ?? 'Pièce à identifier'}`,
+      title: `Warranty · ${part?.label ?? 'Part to identify'}`,
       status: 'blocked',
       amountCents: null,
       basis: null,
@@ -90,7 +98,7 @@ export function warrantyActions(
     );
     if (conflict) {
       reasons.push(
-        'Déclarations contradictoires : vérifier la pose et la quantité avant une demande.',
+        'Conflicting declarations: verify installation and quantity before submitting a claim.',
       );
     } else if (relatedClaim) {
       evidence.push({
@@ -104,19 +112,19 @@ export function warrantyActions(
         ],
       });
       reasons.push(
-        'Demande déjà déposée pour cette pièce sur un bon lié. Justifier un nouveau remplacement.',
+        'A claim has already been submitted for this part on a linked work order. Justify a new replacement.',
       );
-    } else if (!part) reasons.push('Identifier la pièce posée dans le catalogue.');
+    } else if (!part) reasons.push('Identify the installed part in the catalog.');
     else if (!asset.id || !rule || !expiry || !asset.installed || asset.installed > job.date) {
-      reasons.push('Vérifier la machine, le fabricant et la date de mise en service.');
+      reasons.push('Verify the unit, manufacturer, and commissioning date.');
     } else if (part.brand !== asset.brand) {
-      reasons.push('Confirmer la prise en charge de cette pièce par le fabricant de la machine.');
+      reasons.push('Confirm that this part is covered by the unit manufacturer.');
     } else if (line.quantity !== 1 || part.buyCents <= 0) {
-      reasons.push('Justifier la quantité et le prix d’achat par pièce remplacée.');
+      reasons.push('Justify the quantity and purchase price per replaced part.');
     } else {
       reasons.push(
-        `${asset.brand} : ${rule.months} mois de garantie depuis le ${shortDate(asset.installed)}.`,
-        `Remplacement déclaré le ${shortDate(job.date)} (J+${elapsed}). Dépôt jusqu’à J+${claimWindowDays} inclus.`,
+        `${asset.brand}: ${rule.months}-month warranty since ${shortDate(asset.installed)}.`,
+        `Replacement declared on ${shortDate(job.date)} (D+${elapsed}). Claim deadline up to D+${claimWindowDays} inclusive.`,
         rule.step,
       );
       if (asset.brand !== 'Inoxa') {
@@ -124,7 +132,7 @@ export function warrantyActions(
         proposal.amountCents = part.buyCents + laborCents;
         proposal.basis = 'HT';
         reasons.push(
-          `Avoir estimé : ${euros(part.buyCents)} d’achat + ${euros(laborCents)} de main-d’œuvre HT. Aucun dépôt effectué.`,
+          `Estimated credit: ${euros(part.buyCents)} purchase + ${euros(laborCents)} labor ${vatLabel('HT')}. No claim submitted.`,
         );
       }
     }

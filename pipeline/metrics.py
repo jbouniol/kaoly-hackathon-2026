@@ -99,7 +99,7 @@ def _cash(tables: Tables) -> list[dict]:
         _metric(
             key,
             totals[key],
-            "centimes TTC",
+            "cents incl. VAT",
             formula,
             list(examples[key].values()),
             start=FINANCE_CUTOFF,
@@ -107,15 +107,15 @@ def _cash(tables: Tables) -> list[dict]:
         for key, formula in (
             (
                 "cash_open",
-                "Factures émises à la clôture ou avant, sans règlement ou réglées après la clôture. Somme TTC des deux agences.",
+                "Total including VAT across both branches for invoices issued by close and still unpaid then, including those paid later.",
             ),
             (
                 "cash_overdue",
-                "Encours TTC dont la date d’échéance précède la clôture, litiges éventuels compris.",
+                "Outstanding balance including VAT on invoices due before close, including any disputes.",
             ),
             (
                 "cash_90",
-                "Encours TTC dont la date d’échéance précède la clôture de plus de 90 jours.",
+                "Outstanding balance including VAT on invoices more than 90 days overdue at close.",
             ),
         )
     ]
@@ -125,8 +125,8 @@ def _cash(tables: Tables) -> list[dict]:
         _metric(
             "cash_daily",
             daily,
-            "centimes TTC/j",
-            f"Somme TTC des factures réglées depuis le 1er janvier divisée par {days} jours calendaires. Ni marge ni prévision.",
+            "cents incl. VAT/day",
+            f"Total paid including VAT since 1 January divided by {days:,} calendar days. Not a margin or a forecast.",
             list(examples["cash_daily"].values()),
             start=year_start.isoformat(),
             numerator=paid_total,
@@ -152,8 +152,12 @@ def _aircall(tables: Tables) -> list[dict]:
 
     result = []
     for key, group, scope in (
-        ("calls", calls, "toutes files"),
-        ("monday", monday, "toutes files, lundi de 8 h à 10 h exclues"),
+        ("calls", calls, "all queues"),
+        (
+            "monday",
+            monday,
+            "all queues, Mondays from 08:00 up to but not including 10:00",
+        ),
     ):
         missed = [(n, r) for n, r in group if r["decroche"] == "non"]
         result.extend(
@@ -161,15 +165,15 @@ def _aircall(tables: Tables) -> list[dict]:
                 _metric(
                     f"{key}_total",
                     len(group),
-                    "appels",
-                    f"Appels entrants, {scope}.",
+                    "calls",
+                    f"Incoming calls, {scope}.",
                     _example(group, CALLS, "date_heure", "date_heure"),
                 ),
                 _metric(
                     f"{key}_missed",
                     len(missed),
-                    "appels",
-                    f"Appels non décrochés, {scope}.",
+                    "calls",
+                    f"Missed calls, {scope}.",
                     _example(missed, CALLS, "date_heure", "decroche"),
                 ),
             ]
@@ -190,7 +194,7 @@ def _aircall(tables: Tables) -> list[dict]:
                 f"aircall_{low}_{high}",
                 100 * len(missed) / len(group),
                 "%",
-                f"SAV IDF : appels manqués / entrants × 100, sur les heures de {low} à {high} appels. Chaque appel compte une fois.",
+                f"SAV IDF: missed calls ÷ incoming calls × 100 for hours with {low} to {high} calls. Each call counts once.",
                 _example(missed or group, CALLS, "date_heure", "decroche"),
                 numerator=len(missed),
                 denominator=len(group),
@@ -221,14 +225,14 @@ def _quotes(tables: Tables) -> list[dict]:
             slow,
             start,
             FINANCE_CUTOFF,
-            "Devis envoyés sur douze mois plus de 10 jours après la demande, hors attente.",
+            "Quotes sent over 12 months more than 10 days after the request, excluding pending quotes.",
         ),
         (
             "pending_quotes",
             pending,
             EXPORT_DAY,
             EXPORT_DAY,
-            "Devis en attente ou à envoyer à la date d’export, hors des devis lents.",
+            "Quotes pending or awaiting dispatch at export, excluded from the late quotes.",
         ),
     ):
         result.extend(
@@ -236,7 +240,7 @@ def _quotes(tables: Tables) -> list[dict]:
                 _metric(
                     f"{key}_count",
                     len(rows),
-                    "devis",
+                    "quotes",
                     formula,
                     _example(rows, QUOTES, "devis_id", "statut"),
                     start=first,
@@ -245,8 +249,8 @@ def _quotes(tables: Tables) -> list[dict]:
                 _metric(
                     f"{key}_value",
                     sum(_amount(r, "montant_ht") for _, r in rows),
-                    "centimes HT",
-                    f"{formula} Somme HT proposée, pas de chiffre d’affaires acquis.",
+                    "cents excl. VAT",
+                    f"{formula} Quoted total excluding VAT, not secured revenue.",
                     _example(rows, QUOTES, "devis_id", "montant_ht"),
                     start=first,
                     end=last,
@@ -268,16 +272,16 @@ def _contracts_and_visits(tables: Tables) -> Iterator[dict]:
     yield _metric(
         "expired_count",
         len(expired),
-        "contrats",
-        "Contrats échus non renouvelés à la clôture, hors résiliations.",
+        "contracts",
+        "Contracts that expired without renewal by close, excluding cancellations.",
         [{**ref, "field": "statut"} for ref in example],
         start=FINANCE_CUTOFF,
     )
     yield _metric(
         "expired_value",
         sum(_amount(r, "prix_annuel_ht") for r, _ in expired.values()),
-        "centimes HT/an",
-        "Somme des prix annuels HT des contrats échus non renouvelés, sans présumer de leur reconquête.",
+        "cents excl. VAT/yr",
+        "Total annual price excluding VAT of expired, unrenewed contracts. No renewals assumed.",
         [{**ref, "field": "prix_annuel_ht"} for ref in example],
         start=FINANCE_CUTOFF,
     )
@@ -327,18 +331,18 @@ def _visits(table, rows, assets, expired) -> Iterator[dict]:
                 ]
 
     for key, category, unit, definition in (
-        ("repairs", repair, "dépannages", "Dépannages, tous statuts confondus."),
+        ("repairs", repair, "repairs", "Repair visits across all statuses."),
         (
             "returns",
             repeat,
-            "retours",
-            "Retours, tous statuts. Un retour n’est pas une panne distincte.",
+            "returns",
+            "Return visits across all statuses. A return is not a separate breakdown.",
         ),
         (
             "expired_visits",
             "after",
-            "visites",
-            "Visites terminées après échéance, même client et équipement lié au contrat dans le parc.",
+            "visits",
+            "Visits completed after expiry for the same customer and equipment linked to the contract in the register.",
         ),
     ):
         group = groups[category]
@@ -348,7 +352,7 @@ def _visits(table, rows, assets, expired) -> Iterator[dict]:
             f"{key}_{region}",
             len(group),
             unit,
-            f"{definition} Lignes brutes en rétrospective, doublons inclus.",
+            f"{definition} Historical rows, including duplicates.",
             samples,
             inferred=inferred,
         )
@@ -357,15 +361,15 @@ def _visits(table, rows, assets, expired) -> Iterator[dict]:
                 f"{key}_unique_idf",
                 len({r[ref] for _, r in group}),
                 unit,
-                f"{definition} Identifiants d’intervention distincts.",
+                f"{definition} Distinct visit IDs.",
                 samples,
                 inferred=inferred,
             )
     yield _metric(
         f"expired_revisited_{region}",
         len(revisited),
-        "contrats",
-        "Contrats échus distincts retrouvés par équipement et client sur une visite terminée après échéance.",
+        "contracts",
+        "Distinct expired contracts matched by equipment and customer to a visit completed after expiry.",
         evidence,
         inferred=True,
     )
@@ -397,15 +401,15 @@ def _orphan_invoices(matches: list[dict]) -> list[dict]:
         _metric(
             "orphan_total",
             len(matches),
-            "factures",
-            "Factures d’intervention lyonnaises sans référence de bon à la clôture.",
+            "invoices",
+            "Lyon service invoices with no work order reference at close.",
             examples(matches),
         ),
         _metric(
             "orphan_matched",
             len(proposed),
-            "factures",
-            "Factures sans référence avec un bon proposé. Le rapprochement ne prouve ni le tarif ni le règlement.",
+            "invoices",
+            "Invoices with no reference and a proposed work order match. A match proves neither the rate nor payment.",
             examples(proposed, True),
             inferred=True,
         ),
@@ -422,15 +426,15 @@ def _equipment(tables: Tables) -> list[dict]:
         _metric(
             f"r404a_{key}",
             len(rows),
-            "équipements",
-            f"Équipements au R404A dont la charge est {status}.",
+            "units",
+            f"R404A units with {status} refrigerant charge.",
             _example(rows, ASSETS, "equipement_id", "charge_kg"),
             start=EXPORT_DAY,
             end=EXPORT_DAY,
         )
         for key, rows, status in (
-            ("known", known, "renseignée"),
-            ("unknown", unknown, "inconnue"),
+            ("known", known, "a recorded"),
+            ("unknown", unknown, "an unknown"),
         )
     ]
     claims = [
@@ -444,15 +448,15 @@ def _equipment(tables: Tables) -> list[dict]:
             _metric(
                 "warranty_claims",
                 len(claims),
-                "dossiers",
-                "Demandes de garantie déposées, tous statuts confondus.",
+                "claims",
+                "Warranty claims filed, regardless of status.",
                 _example(claims, CLAIMS, "demande_id", "date_demande"),
             ),
             _metric(
                 "warranty_credits",
                 sum(_amount(r, "avoir_ht") for _, r in accepted),
-                "centimes HT",
-                "Avoirs HT inscrits sur les demandes acceptées, par date de dépôt. Ce ne sont pas des encaissements.",
+                "cents excl. VAT",
+                "Credits excluding VAT recorded for accepted claims, by filing date. These are not cash receipts.",
                 _example(accepted, CLAIMS, "demande_id", "avoir_ht"),
             ),
         ]
@@ -476,7 +480,7 @@ def _equipment(tables: Tables) -> list[dict]:
                 "kit_coverage",
                 100 * len(covered) / len(used),
                 "%",
-                "Lignes de pièces posées dont la référence figure au kit cible / toutes les lignes × 100. Hors texte libre, sans garantie de stock.",
+                "Installed part lines listed in the target kit ÷ all installed part lines × 100. Excludes free text and does not prove stock availability.",
                 samples,
                 numerator=len(covered),
                 denominator=len(used),

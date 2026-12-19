@@ -75,6 +75,7 @@ describe('non-direct visit estimates', () => {
     const open = valueVisits([visit], catalog, '2026-12-31');
     const closed = valueVisits([visit], catalog, '2027-01-01');
     expect(open.aggregateRanges.open).toEqual({ count: 1, lowerCents: 0, upperCents: 19800 });
+    expect(open.metrics.every((m) => m.unit === 'cents excl. VAT')).toBe(true);
     expect(open.aggregateRanges.closed.count).toBe(0);
     expect(closed.aggregateRanges.open.count).toBe(0);
     expect(closed.aggregateRanges.closed).toEqual(open.aggregateRanges.open);
@@ -121,6 +122,7 @@ describe('non-direct visit estimates', () => {
       for (const metric of metrics) {
         metricSchema.parse(metric);
         expect(metric.evidenceKind).toBe('scenario');
+        expect(metric.unit).toBe('cents excl. VAT');
         expect(metric.denominator).toBe(raw.length);
         const group = metric.key === 'billing_open' ? 'open' : 'closed';
         const subtotal = valuedCases.filter((v) => v.window === group && v.match === 'unmatched');

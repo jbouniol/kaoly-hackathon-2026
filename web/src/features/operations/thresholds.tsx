@@ -48,20 +48,19 @@ export function ReplayPanel({
     [events, current],
   );
   return (
-    <section className={s.replay} aria-label="Rejeu des décisions">
-      <h3>Rejouer les décisions</h3>
+    <section className={s.replay} aria-label="Decision replay">
+      <h3>Replay decisions</h3>
       <p>
-        Relances comparables approuvées ou rejetées : <strong>{total}</strong>. Chaque dossier
-        compte une fois.
+        Comparable follow-ups approved or rejected: <strong>{total}</strong>. Each case counts once.
       </p>
       {total > 0 && (
         <table>
-          <caption>Simulation sans effet sur les décisions passées.</caption>
+          <caption>This simulation does not change past decisions.</caption>
           <thead>
             <tr>
-              <th scope="col">Sous</th>
-              <th scope="col">Couverture</th>
-              <th scope="col">Dont rejets</th>
+              <th scope="col">Below</th>
+              <th scope="col">Coverage</th>
+              <th scope="col">Of which rejected</th>
             </tr>
           </thead>
           <tbody>
@@ -79,31 +78,31 @@ export function ReplayPanel({
       )}
       {!sufficient ? (
         <p className={s.subtle}>
-          Données insuffisantes. Il faut au moins {minimumDecisions} décisions comparables sous{' '}
-          {euros(initialPolicy.autoCents)} TTC.
+          Not enough data. Replay requires at least {minimumDecisions} comparable decisions below{' '}
+          {euros(initialPolicy.autoCents)} incl. VAT.
         </p>
       ) : !comparable ? (
-        <p>Le seuil actuel ne figure pas parmi les seuils testés. Aucune recommandation.</p>
+        <p>The current threshold was not tested. No recommendation available.</p>
       ) : proposal ? (
         <>
           <p>
-            Parmi les seuils testés, {euros(proposal.thresholdCents)} couvre {proposal.eligible}{' '}
-            {proposal.eligible === 1 ? 'dossier' : 'dossiers'} sans inclure de rejet observé. Ce
-            résultat ne garantit pas les prochains cas.
+            A threshold of {euros(proposal.thresholdCents)} would have covered {proposal.eligible}{' '}
+            {proposal.eligible === 1 ? 'case' : 'cases'} without including any rejected follow-ups.
+            Future outcomes may differ.
           </p>
           <Button
             type="button"
             variant="secondary"
             onClick={() => onSelect(proposal.thresholdCents)}
           >
-            Essayer {euros(proposal.thresholdCents)}
+            Try {euros(proposal.thresholdCents)}
           </Button>
         </>
       ) : (
         <p>
           {best
-            ? 'Aucun seuil testé ne fait mieux que le réglage actuel.'
-            : 'Aucun seuil testé ne couvre de dossier sans inclure de rejet.'}
+            ? 'No threshold tested improves on the current setting.'
+            : 'Every threshold that covered a case also included a rejected follow-up.'}
         </p>
       )}
     </section>
@@ -154,9 +153,7 @@ function Preview({ candidate, limit }: { candidate: Candidate; limit: number }) 
         {candidate.title}
         {candidate.amountCents !== null && ` · ${amount(candidate.amountCents, candidate.basis)}`}
       </strong>
-      {allowed
-        ? 'Une tâche interne serait possible. Aucun message envoyé.'
-        : 'Vérification humaine nécessaire.'}
+      {allowed ? 'An internal task would be allowed. No message sent.' : 'Human review required.'}
     </p>
   );
 }
@@ -197,11 +194,11 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
   }
   return (
     <Dialog
-      title="Seuils de validation"
+      title="Approval thresholds"
       description={
         canShare
-          ? 'Ces réglages s’appliquent à tout l’espace partagé.'
-          : 'Observation : vous testez les seuils sans créer de tâche ni contacter de client.'
+          ? 'These settings apply to the whole shared workspace.'
+          : 'Observation mode: test thresholds without creating tasks or contacting customers.'
       }
       open={!!draft}
       locked={saving}
@@ -213,7 +210,7 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
       trigger={
         <button className={s.link}>
           <SlidersHorizontal size={17} aria-hidden />
-          Seuils et simulation
+          Thresholds &amp; replay
         </button>
       }
     >
@@ -227,15 +224,15 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
         >
           <fieldset disabled={saving}>
             <Limit
-              label="Relance sous ce montant TTC"
+              label="Follow up below this amount (incl. VAT)"
               max={initialPolicy.autoCents}
               value={draft.autoCents}
               step={2500}
               change={(autoCents) => update({ ...draft, autoCents })}
             />
             <p className={s.subtle}>
-              Uniquement les factures échues, sans litige ni doute sur l’établissement. Le total
-              doit être strictement inférieur au seuil.
+              Only overdue, undisputed invoices for a verified customer site qualify. The total must
+              be strictly below the threshold.
             </p>
             {preview && <Preview candidate={preview} limit={draft.autoCents} />}
             {canShare && (
@@ -247,16 +244,16 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
                     update({ ...draft, mode: e.target.checked ? 'live_internal' : 'shadow' })
                   }
                 />
-                Autoriser les tâches de relance internes, sans envoi au client.
+                Allow internal follow-up tasks without contacting customers.
               </label>
             )}
             <details className={s.details}>
               <summary>
-                Finances et devis
+                Finance and quotes
                 <ChevronDown size={16} aria-hidden />
               </summary>
               <Limit
-                label="Visa financier au-delà de (TTC)"
+                label="Finance approval above (incl. VAT)"
                 min={initialPolicy.autoCents}
                 max={initialPolicy.financeCents}
                 value={draft.financeCents}
@@ -264,21 +261,21 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
                 change={(financeCents) => update({ ...draft, financeCents })}
               />
               <Limit
-                label="Visa de la direction au-delà de (HT)"
+                label="Management approval above (excl. VAT)"
                 max={initialPolicy.quoteCents}
                 value={draft.quoteCents}
                 step={50000}
                 change={(quoteCents) => update({ ...draft, quoteCents })}
               />
               <p className={s.subtle}>
-                Litige : visa financier obligatoire. Investissement supérieur à 10 000 € : visa de
-                Me Dorval, sans fractionnement.
+                Disputes require Finance approval. Investments above €10,000 require approval from
+                the court-appointed administrator, Claire Dorval. Do not split purchases.
               </p>
             </details>
           </fieldset>
-          {changed && <p role="alert">Les seuils ont changé. Fermez puis rouvrez ce panneau.</p>}
+          {changed && <p role="alert">Thresholds have changed. Close and reopen this panel.</p>}
           {failure && !changed && (
-            <p role="alert">Réglages non enregistrés. Vérifiez la connexion et réessayez.</p>
+            <p role="alert">Settings not saved. Check your connection and try again.</p>
           )}
           {last && (
             <p className={s.subtle}>
@@ -297,7 +294,7 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
           {dirty && (
             <div className="sticky bottom-0 bg-paper py-2">
               <Button className="w-full" disabled={saving || changed}>
-                {saving ? 'Enregistrement…' : failure ? 'Réessayer' : 'Enregistrer les seuils'}
+                {saving ? 'Saving…' : failure ? 'Try again' : 'Save thresholds'}
               </Button>
             </div>
           )}

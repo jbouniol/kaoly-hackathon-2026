@@ -25,18 +25,18 @@ describe('Field dictation', () => {
   it('never requests permission on render and only offers a camera with voice enabled', () => {
     const { options } = setup();
     const markup = renderToStaticMarkup(<Capture {...options} />);
-    expect(markup).toContain('Dicter mon bon');
-    expect(markup).toContain('Démarrer sans maintenir');
-    expect(markup).toContain('Avec caméra');
+    expect(markup).toContain('Dictate work order');
+    expect(markup).toContain('Start without holding');
+    expect(markup).toContain('With camera');
     expect(markup).not.toContain('checked=');
     const audio = renderToStaticMarkup(<Capture {...options} voice={false} />);
-    expect(audio).toContain('Dicter mon bon');
-    expect(audio).not.toContain('Avec caméra');
+    expect(audio).toContain('Dictate work order');
+    expect(audio).not.toContain('With camera');
     const unavailable = renderToStaticMarkup(
       <Capture {...options} voice={false} transcribe={false} />,
     );
     expect(unavailable).not.toContain('<button');
-    expect(unavailable).toContain('écrire le bon');
+    expect(unavailable).toContain('type the work order');
     expect(options.openCapture).not.toHaveBeenCalled();
   });
 
@@ -45,15 +45,15 @@ describe('Field dictation', () => {
     await turn.start();
     const input = options.openCapture.mock.calls[0][0];
     input.onLevel(0.25);
-    input.onText('La carte');
+    input.onText('The board');
     stop.mockImplementationOnce(async () => {
       input.onLevel(0.5);
-      input.onText('La carte n’a pas été posée.');
+      input.onText('The board was not installed.');
     });
     await Promise.all([turn.stop(), turn.stop()]);
     input.onText('Too late');
     expect(stop).toHaveBeenCalledOnce();
-    expect(options.onText.mock.calls).toEqual([['La carte'], ['La carte n’a pas été posée.']]);
+    expect(options.onText.mock.calls).toEqual([['The board'], ['The board was not installed.']]);
     expect(options.onLevel.mock.calls.flat().filter(Boolean)).toEqual([0.25]);
     expect(options.onLevel).toHaveBeenLastCalledWith(0);
     expect(options.onBusy.mock.calls).toEqual([[true], [false]]);
@@ -67,7 +67,7 @@ describe('Field dictation', () => {
     await turn.stop();
     await opening;
     input.onText('Too late');
-    input.onError('Micro');
+    input.onError('Microphone');
     expect(input.signal.aborted).toBe(true);
     expect(stop).not.toHaveBeenCalled();
     expect(options.onText).not.toHaveBeenCalled();
@@ -89,11 +89,11 @@ describe('Field dictation', () => {
     const { turn, options } = setup();
     await turn.start();
     const input = options.openCapture.mock.calls[0][0];
-    input.onError('Caméra indisponible.');
+    input.onError('Camera unavailable.');
     expect(options.onNotice).toHaveBeenCalledWith('camera');
     expect(input.signal.aborted).toBe(false);
-    input.onText('À vérifier.');
-    expect(options.onText).toHaveBeenCalledWith('À vérifier.');
+    input.onText('To check.');
+    expect(options.onText).toHaveBeenCalledWith('To check.');
     turn.cancel();
     expect(input.signal.aborted).toBe(true);
     expect(options.onBusy).toHaveBeenLastCalledWith(false);

@@ -12,6 +12,6 @@ export const GET = route('audit', async (ctx) => {
     }),
   );
   if (format === 'json')
-    ctx.headers.set('Content-Disposition', 'attachment; filename="brevane-journal.json"');
+    ctx.headers.set('Content-Disposition', 'attachment; filename="brevane-simply-audit-log.json"');
   return ctx.state.events.filter((event) => !caseId || event.caseId === caseId);
 });

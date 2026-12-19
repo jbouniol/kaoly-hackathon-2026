@@ -29,7 +29,7 @@ import {
 const Desk = createContext<Workbench | null>(null);
 export function useWorkbench(): Workbench {
   const value = useContext(Desk);
-  if (!value) throw new Error('Dossier inaccessible hors de l’espace de travail.');
+  if (!value) throw new Error('Open the workspace to access this case.');
   return value;
 }
 
@@ -40,8 +40,9 @@ const offline = {
   pair: false,
   liveInternal: false,
 };
-const temporary = 'Mémoire de cet onglet uniquement. Exportez le journal avant de fermer.';
-const disconnected = 'Synchronisation interrompue. Vérifiez la connexion avant de valider.';
+const temporary =
+  'Changes only last while this tab is open. Export the audit log before closing it.';
+const disconnected = 'Sync paused. Check your connection before confirming.';
 
 type Directory = { jobs: Job[]; parts: Part[] };
 type Summary = { metrics: Metric[]; groups: Group[] };
@@ -54,9 +55,9 @@ async function loadSection<T>(
   const response = await fetch(`/desk?section=${section}&v=${encodeURIComponent(snapshotId)}`, {
     signal,
   });
-  if (!response.ok) throw new Error('Lecture impossible');
+  if (!response.ok) throw new Error('Could not load the data.');
   const data = await response.json();
-  if (data.snapshotId !== snapshotId) throw new Error('Nouvelle version disponible');
+  if (data.snapshotId !== snapshotId) throw new Error('A new version is available.');
   return data;
 }
 
@@ -66,7 +67,7 @@ async function readCandidates(id: string, signal: AbortSignal) {
   while (offset !== null) {
     const page: Page = await loadSection<Page>(`queue&offset=${offset}`, id, signal);
     candidates.push(...page.items);
-    if (page.next !== null && page.next <= offset) throw new Error('Pagination invalide');
+    if (page.next !== null && page.next <= offset) throw new Error('Invalid page number.');
     offset = page.next;
   }
   return candidates;
@@ -134,13 +135,12 @@ export function WorkbenchProvider({ children, manifest, initialJob, initialPart 
       })
       .catch(() => {
         if (!signal.aborted)
-          setNotice('Ouverture impossible. Vérifiez votre connexion et rechargez la page.');
+          setNotice('Could not open the workspace. Check your connection and reload the page.');
       });
     loadSection<Summary>('summary', snapshotId, signal)
       .then(setSummary)
       .catch(() => {
-        if (!signal.aborted)
-          setNotice('Les chiffres ne sont pas disponibles. Rechargez la page pour réessayer.');
+        if (!signal.aborted) setNotice('Figures unavailable. Reload the page to try again.');
       });
     return () => abort.abort();
   }, [snapshotId, key, applyShared, install]);
@@ -153,7 +153,7 @@ export function WorkbenchProvider({ children, manifest, initialJob, initialPart 
       .then(setCandidates)
       .catch(() => {
         if (!controller.signal.aborted)
-          setNotice('Impossible de lire les files. Rechargez la page pour réessayer.');
+          setNotice('Could not load the queues. Reload the page to try again.');
       });
     return () => controller.abort();
   }, [needsQueues, candidates, snapshotId]);
@@ -194,8 +194,7 @@ export function WorkbenchProvider({ children, manifest, initialJob, initialPart 
     }
   }
   async function mutate<T>(run: () => Promise<T>) {
-    if (!meta || busy.current)
-      throw new Error('Une opération est déjà en cours. Réessayez dans un instant.');
+    if (!meta || busy.current) throw new Error('Another action is in progress. Try again shortly.');
     if (storage === 'postgres' && notice === disconnected) throw new Error(disconnected);
     busy.current = true;
     try {
@@ -229,9 +228,7 @@ export function WorkbenchProvider({ children, manifest, initialJob, initialPart 
     actions,
     manifest,
     storage,
-    notice:
-      notice ??
-      (needsQueues && candidates === null && meta ? 'Lecture des files de travail…' : null),
+    notice: notice ?? (needsQueues && candidates === null && meta ? 'Loading work queues…' : null),
     ready: !!meta,
     capabilities: meta?.capabilities ?? offline,
     job: directory.jobs.find((item) => item.id === jobId) ?? initialJob,
@@ -247,7 +244,7 @@ export function WorkbenchProvider({ children, manifest, initialJob, initialPart 
       return mutate(async () => {
         const answer = await request<Confirmed>('/api/ingest', { ...input, stage: 'confirm' });
         if (answer.meta.storage !== storage || answer.meta.snapshotId !== snapshotId)
-          throw new Error('La session a changé. Rechargez la page avant de poursuivre.');
+          throw new Error('Your session has changed. Reload the page to continue.');
         save(insertCase(stateRef.current, answer.data));
         return answer.data.record;
       });
@@ -255,7 +252,7 @@ export function WorkbenchProvider({ children, manifest, initialJob, initialPart 
     review(action, review) {
       return mutate(async () => {
         const decision = reviewSchema.parse(review);
-        if (action.id !== decision.actionId) throw new Error('Le dossier sélectionné a changé.');
+        if (action.id !== decision.actionId) throw new Error('The selected case has changed.');
         if (storage === 'browser') save(localReview(stateRef.current, candidates ?? [], decision));
         else applyShared(await request<WorkspaceState>('/api/review', decision));
       });
@@ -280,7 +277,7 @@ export function WorkbenchProvider({ children, manifest, initialJob, initialPart 
       exportEvents(
         state.events,
         snapshotId,
-        storage === 'browser' ? 'Observation sur cet appareil' : 'Espace partagé',
+        storage === 'browser' ? 'Observation on this device' : 'Shared workspace',
       );
     },
   };

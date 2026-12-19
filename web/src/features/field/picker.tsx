@@ -23,45 +23,45 @@ export function JobPicker({ disabled, dirty }: { disabled: boolean; dirty: boole
         setOpen(value);
         setDestination(null);
       }}
-      title="Choisir une intervention"
-      description={`Planning de décembre 2026 · ${jobs.length} interventions à Paris et à Lyon.`}
+      title="Choose a job"
+      description={`December 2026 schedule · ${jobs.length} jobs in Paris and Lyon.`}
       trigger={
         <Button disabled={disabled} variant="secondary" className="bg-paper px-3">
           <Search aria-hidden size={18} />
-          Changer de bon
+          Switch work order
         </Button>
       }
     >
       {destination ? (
         <div className="grid gap-3">
           <p role="alert" className="text-copper">
-            Votre note pour {job.clientName} n’est pas confirmée. Changer de bon l’effacera.
+            Your note for {job.clientName} is not confirmed. Switching work orders will discard it.
           </p>
-          <Button onClick={() => setOpen(false)}>Garder ma note</Button>
+          <Button onClick={() => setOpen(false)}>Keep my note</Button>
           <Button variant="secondary" onClick={() => choose(destination)}>
-            Effacer la note et changer de bon
+            Discard note and switch
           </Button>
         </div>
       ) : (
         <>
           <label className="block font-medium">
-            Client, technicien, machine ou date
+            Client, technician, machine, or date
             <input
               className="bs-input mt-1"
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Ex. : nom du site ou de la personne"
+              placeholder="e.g. site or person name"
             />
           </label>
           <p className="my-2 text-sm text-muted" role="status">
             {filtered.length > 0
-              ? `${filtered.length} sur ${jobs.length}`
-              : 'Aucun bon à vérifier avec ces filtres.'}
+              ? `${filtered.length} of ${jobs.length}`
+              : 'No work order matches these filters.'}
           </p>
           {!filtered.length && (
             <Button variant="secondary" onClick={() => setQuery('')}>
-              Effacer la recherche
+              Clear search
             </Button>
           )}
           <ul className="h-[min(54dvh,500px)] divide-y divide-line overflow-y-auto overscroll-contain">
@@ -85,7 +85,7 @@ export function JobPicker({ disabled, dirty }: { disabled: boolean; dirty: boole
                       {item.techName} · {jobTypes[item.type]} · {jobStatuses[item.status]}
                     </span>
                   </span>
-                  {item.id === job.id && <Check size={20} aria-label="Bon ouvert" />}
+                  {item.id === job.id && <Check size={20} aria-label="Open work order" />}
                 </button>
               </li>
             ))}

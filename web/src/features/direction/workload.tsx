@@ -20,79 +20,79 @@ export function Workload({ metrics, jobs }: { metrics: Measures; jobs: Job[] }) 
   const kit = metrics.get('kit_coverage');
   const distinctReturns = metrics.get('returns_unique_idf');
   const distinctRepairs = metrics.get('repairs_unique_idf');
-  if (!calls || !missed || !calls.value)
-    return <p>Journal d’appels indisponible : aucun taux calculé.</p>;
+  if (!calls || !missed || !calls.value) return <p>Call log unavailable: no rate calculated.</p>;
   return (
     <section className={styles.split}>
       <div className={styles.flow}>
         <div>
-          <span className={styles.label}>Toutes les files · {period(calls)}</span>
-          <strong className={styles.value}>{number((100 * missed.value) / calls.value)} %</strong>
-          <h2>d’appels manqués</h2>
+          <span className={styles.label}>All queues · {period(calls)}</span>
+          <strong className={styles.value}>{number((100 * missed.value) / calls.value)}%</strong>
+          <h2>missed calls</h2>
           <p>
-            {number(missed.value)} appels non décrochés sur {number(calls.value)}.
+            {number(missed.value)} unanswered calls out of {number(calls.value)}.
           </p>
           {monday && lost && monday.value > 0 && (
             <p>
-              Le lundi de 8 h à 10 h :{' '}
-              <strong>{number((100 * lost.value) / monday.value)} %</strong> ({number(lost.value)}{' '}
-              sur {number(monday.value)}).
+              Mondays from 08:00 to 10:00:{' '}
+              <strong>{number((100 * lost.value) / monday.value)}%</strong> ({number(lost.value)} of{' '}
+              {number(monday.value)}).
             </p>
           )}
         </div>
         {bands.length > 0 && (
           <figure className={styles.bands}>
-            <h3>Appels manqués selon la charge horaire</h3>
-            <p className={styles.small}>SAV Île-de-France uniquement · {period(bands[0].metric)}</p>
+            <h3>Missed calls by hourly load</h3>
+            <p className={styles.small}>
+              Customer service Île-de-France only · {period(bands[0].metric)}
+            </p>
             {bands.map(({ metric, lo, count, missed }) => (
               <div key={metric.key}>
                 <span>
-                  {lo} à {lo + 9} appels/h
+                  {lo} to {lo + 9} calls/h
                 </span>
                 <span className={styles.track} aria-hidden>
                   <span style={{ width: `${metric.value}%` }} />
                 </span>
                 <span>
-                  <strong>{number(metric.value)} %</strong> · {number(missed)} / {number(count)}
+                  <strong>{number(metric.value)}%</strong> · {number(missed)} / {number(count)}
                 </span>
               </div>
             ))}
             <figcaption className={styles.small}>
-              Échelle de 0 à 100 %. Chaque appel compte une fois. Les petits effectifs limitent la
-              comparaison. Le taux d’occupation de l’équipe n’est pas mesuré.
+              Scale from 0 to 100%. Each call counts once. Small sample sizes limit comparison. Team
+              occupancy rate is not measured.
             </figcaption>
           </figure>
         )}
         <Proof
-          title="Sources des appels"
+          title="Call sources"
           metrics={[calls, missed, monday, lost, ...bands.map((b) => b.metric)]}
         />
         <div className={styles.stack}>
-          <h3>Simulation · renseigner le créneau en amont</h3>
+          <h3>Simulation · share arrival window in advance</h3>
           <p>
-            La responsable du service client estime que la moitié des appels portent sur l’arrivée
-            du technicien. Ce motif n’est pas mesuré dans le journal.
+            The customer service manager estimates that half of all calls ask about the technician’s
+            arrival time. This reason is not measured in the log.
           </p>
           <Adjustment
-            label="Part de ces demandes évitée"
+            label="Share of those calls avoided"
             value={deflection}
             onChange={setDeflection}
           />
           <p role="status">
-            Environ {number(Math.round((calls.value * 0.5 * deflection) / 100))} appels en moins sur
-            la période si cette estimation se vérifie. Aucun appel récupéré ni salaire économisé
-            n’est présumé.
+            Around {number(Math.round((calls.value * 0.5 * deflection) / 100))} fewer calls over the
+            period if this estimate holds. No recovered calls or wage savings are assumed.
           </p>
           <p className={styles.small}>
-            Entretien avec la responsable du service client, « Ce qui prend du temps ».
+            Interview with the customer service manager, “What takes time”.
           </p>
         </div>
       </div>
       <aside className={styles.panel}>
-        <h2>Ce qui pèse sur le terrain</h2>
+        <h2>What weighs on field teams</h2>
         <Weather jobs={jobs} />
         <div>
-          <h3>Retours rapportés aux dépannages</h3>
+          <h3>Return visits relative to repairs</h3>
           <dl className={styles.ledger}>
             {(['idf', 'lyon'] as const).map((region) => {
               const returns = metrics.get(`returns_${region}`);
@@ -105,7 +105,7 @@ export function Workload({ metrics, jobs }: { metrics: Measures; jobs: Job[] }) 
                     <dt>{region === 'idf' ? 'Paris' : 'Lyon'}</dt>
                     <dd>
                       {number(returns.value)} / {number(repairs.value)} ·{' '}
-                      {number((100 * returns.value) / repairs.value)} %
+                      {number((100 * returns.value) / repairs.value)}%
                     </dd>
                   </div>
                 )
@@ -113,21 +113,21 @@ export function Workload({ metrics, jobs }: { metrics: Measures; jobs: Job[] }) 
             })}
           </dl>
           <p className={styles.small}>
-            Toutes les lignes, y compris les visites non terminées. Ce ratio n’indique pas la part
-            des pannes distinctes avec retour.
+            All rows, including unfinished visits. This ratio does not show the share of distinct
+            breakdowns requiring a return visit.
           </p>
         </div>
         {distinctReturns && distinctRepairs && (
           <p className={styles.small}>
-            Après dédoublonnage des identifiants à Paris : {number(distinctReturns.value)} retours
-            et {number(distinctRepairs.value)} dépannages. Plusieurs bons peuvent concerner le même
+            After deduplicating IDs in Paris: {number(distinctReturns.value)} returns and{' '}
+            {number(distinctRepairs.value)} repairs. Multiple work orders may relate to the same
             incident.
           </p>
         )}
         {kit && (
           <p>
-            Le kit cible couvre <strong>{number(kit.value)} %</strong> des lignes de pièces posées.
-            La disponibilité réelle se vérifie avant tout nouveau départ.
+            The target kit covers <strong>{number(kit.value)}%</strong> of installed part lines.
+            Actual availability must be checked before any new dispatch.
           </p>
         )}
         <Proof
@@ -159,38 +159,39 @@ function Exclusions({ metrics }: { metrics: Measures }) {
   if (!invoices && !known && !claims && !open) return null;
   return (
     <>
-      <h3>Dossiers à contrôler, exclus de la marge</h3>
+      <h3>Cases to check, excluded from margin</h3>
       {invoices && matched && (
         <p>
-          <strong>Facturation à Lyon.</strong> Sur {number(invoices.value)} factures sans référence
-          de bon, {number(matched.value)} liens proposés et {number(invoices.value - matched.value)}{' '}
-          sans proposition. Un lien probable ne prouve ni la somme due ni le règlement.
+          <strong>Lyon billing.</strong> Out of {number(invoices.value)} invoices with no work order
+          reference, {number(matched.value)} have a proposed match and{' '}
+          {number(invoices.value - matched.value)} have none. A likely match proves neither the
+          amount due nor payment.
         </p>
       )}
       {open && closed && (
         <p>
-          <strong>Bons sans rapprochement.</strong> Avant six semaines : plafond de{' '}
-          {euros(open.value)} HT à vérifier
-          {open.numerator !== null && ' sur ' + number(open.numerator) + ' bons'}. Dès J+42 :{' '}
-          {euros(closed.value)} HT théoriques écartés pour forclusion. Aucun de ces montants n’est
-          une créance établie.
+          <strong>Unmatched work orders.</strong> Within six weeks: cap of {euros(open.value)} excl.
+          VAT to check
+          {open.numerator !== null && ` across ${number(open.numerator)} work orders`}. From D+42:{' '}
+          {euros(closed.value)} excl. VAT theoretical excluded as time-barred. None of these amounts
+          is an established receivable.
         </p>
       )}
       {claims && credits && (
         <p>
-          <strong>Garanties.</strong> {number(claims.value)} demandes déposées ;{' '}
-          {euros(credits.value)} HT d’avoirs acceptés. Un avoir n’est pas un encaissement.
+          <strong>Warranties.</strong> {number(claims.value)} claims filed; {euros(credits.value)}{' '}
+          excl. VAT in accepted credit notes. A credit note is not a cash receipt.
         </p>
       )}
       {known && unknown && (
         <p>
-          <strong>Fluide R404A.</strong> {number(known.value)} charges connues sur{' '}
-          {number(known.value + unknown.value)} équipements. Les {number(unknown.value)} autres sont
-          à relever sur plaque avant de conclure.
+          <strong>R404A refrigerant.</strong> {number(known.value)} known charges out of{' '}
+          {number(known.value + unknown.value)} units. The remaining {number(unknown.value)} must be
+          read from the nameplate before drawing conclusions.
         </p>
       )}
       <Proof
-        title="Sources des dossiers"
+        title="Case sources"
         metrics={[invoices, matched, open, closed, claims, credits, known, unknown]}
       />
     </>

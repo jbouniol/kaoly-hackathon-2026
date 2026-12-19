@@ -3,6 +3,7 @@ import { ChevronLeft, PenLine, ArrowRight } from 'lucide-react';
 import { useWorkbench } from '@/client/session';
 import type { Extraction, IngestInput } from '@/contracts/http';
 import { emptyFacts, type Facts } from '@/contracts/events';
+import { assetTypeLabel } from '@/rules/common';
 import { Button } from '@/ui/primitives/button';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Capture } from './capture';
@@ -12,7 +13,7 @@ import { pieceName } from './labels';
 import styles from './work-order.module.css';
 
 export function readingNotice({ facts, usage }: Extraction): string | null {
-  if (usage === null) return 'Lecture indisponible. Complétez le bon à la main.';
+  if (usage === null) return 'Remote reading unavailable. Complete the work order manually.';
   const recognized =
     facts.intent !== 'unknown' ||
     facts.minutes !== null ||
@@ -20,7 +21,7 @@ export function readingNotice({ facts, usage }: Extraction): string | null {
     facts.completed !== null ||
     facts.leakTestDone !== null ||
     facts.parts.length > 0;
-  return recognized ? null : 'Aucune information reconnue. Complétez le bon à la main.';
+  return recognized ? null : 'No information recognized. Complete the work order manually.';
 }
 
 export function suggestedReading(text: string, remote?: Extraction) {
@@ -28,10 +29,8 @@ export function suggestedReading(text: string, remote?: Extraction) {
   if (remote && !notice) return { facts: remote.facts, notice: null };
   const facts = localDuration(text);
   if (facts) {
-    const status = remote?.usage
-      ? 'Aucun fait confirmé à distance.'
-      : 'Relecture distante indisponible.';
-    return { facts, notice: `${status} Durée repérée sur cet appareil : à confirmer.` };
+    const status = remote?.usage ? 'No facts confirmed remotely.' : 'Remote reading unavailable.';
+    return { facts, notice: `${status} Duration detected on this device: please confirm.` };
   }
   return notice ? { facts: emptyFacts(), notice } : null;
 }
@@ -61,15 +60,15 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
   const part = parts.find((part) => part.ref === job.expectedPart);
   const check = job.priorReturns.length > 0;
   const examples = [
-    ...(job.expectedPart ? [`Vérifier la ${pieceName(part).toLowerCase()} avant le départ.`] : []),
+    ...(job.expectedPart ? [`Check the ${pieceName(part).toLowerCase()} before leaving.`] : []),
     ...(job.asset.gas
       ? [
           job.asset.chargeGrams === null
-            ? 'Relever la charge sur la plaque.'
-            : 'Préparer un contrôle d’étanchéité séparé.',
+            ? 'Read the charge from the rating plate.'
+            : 'Prepare a separate leak test.',
         ]
       : []),
-    'Intervention terminée, sans pièce remplacée.',
+    'Job completed, no part replaced.',
   ];
   function cancel() {
     request.current++;
@@ -105,7 +104,7 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
       if (id === request.current) review(result);
     } catch {
       if (id === request.current && !review())
-        setError('Lecture indisponible. Complétez les informations à la main ou réessayez.');
+        setError('Remote reading unavailable. Enter the details manually or try again.');
     } finally {
       if (id === request.current) setReading(false);
     }
@@ -123,7 +122,7 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
       setIncomplete(false);
       setDraft(null);
     } catch {
-      setError('Décision non enregistrée. Votre saisie est conservée.');
+      setError('Decision not saved. Your entry has been kept.');
     } finally {
       setSaving(false);
     }
@@ -139,11 +138,11 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
   const valid = text.trim().length > 0 && text.length <= 2000;
   const action = text
     ? kind === 'voice'
-      ? 'Relire ma dictée'
-      : 'Reprendre ma note'
+      ? 'Review my dictation'
+      : 'Resume my note'
     : another
-      ? 'Nouveau bon'
-      : 'Saisir mon bon';
+      ? 'New work order'
+      : 'Type work order';
   const microphone = (
     <Capture
       blocked={calling}
@@ -157,7 +156,8 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
           ...options,
           onUsage: recordUsage,
           onError(message) {
-            if (!options.signal.aborted && /dictée incomplète/i.test(message)) setIncomplete(true);
+            if (!options.signal.aborted && /incomplete dictation/i.test(message))
+              setIncomplete(true);
             options.onError(message);
           },
         });
@@ -168,7 +168,7 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
   );
   const warning = incomplete && (
     <p role="alert" className="font-semibold text-copper">
-      Dictée incomplète. Vérifiez la fin de votre note.
+      Incomplete dictation. Check the end of your note.
     </p>
   );
   return (
@@ -179,8 +179,8 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
         <p className="max-h-28 overflow-y-auto border-l-2 border-copper pl-3 font-serif">{text}</p>
       )}
       <Dialog
-        title={draft ? 'Vérifier mon bon' : action}
-        description={`${job.clientName} · ${job.asset.type} ${job.asset.brand}`}
+        title={draft ? 'Check work order' : action}
+        description={`${job.clientName} · ${assetTypeLabel(job.asset.type)} ${job.asset.brand}`}
         open={open}
         locked={saving}
         onOpenChange={(value) => {
@@ -194,7 +194,7 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
             disabled={!ready || capturing || calling}
           >
             <PenLine size={20} aria-hidden />
-            {showVoice ? 'Essayer sans micro' : action}
+            {showVoice ? 'Try without microphone' : action}
           </Button>
         }
       >
@@ -203,7 +203,7 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
           <div className="grid gap-4">
             {another && hasMic && !reading && (!text || capturing) && microphone}
             <label className="font-semibold">
-              Ma note
+              My note
               <textarea
                 className="bs-input mt-1 block resize-y font-normal"
                 rows={4}
@@ -211,20 +211,18 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
                 maxLength={2000}
                 onChange={(event) => edit(event.target.value, 'text')}
                 disabled={reading || capturing}
-                placeholder="Ce que j’ai constaté, ce que j’ai fait ou ce qu’il faut vérifier…"
+                placeholder="What I found, what I did, or what needs checking…"
               />
             </label>
             {text.length > 1800 && (
               <p className={text.length > 2000 ? 'text-danger' : 'text-sm text-muted'}>
-                {text.length} / 2 000 caractères
-                {text.length > 2000 ? ' · Raccourcissez la note pour continuer.' : ''}
+                {text.length} / 2,000 characters
+                {text.length > 2000 ? ' · Shorten the note to continue.' : ''}
               </p>
             )}
             {!text.trim() ? (
               <fieldset className="grid" disabled={reading || capturing}>
-                <legend className="mb-2 text-sm font-semibold text-muted">
-                  Exemples à modifier
-                </legend>
+                <legend className="mb-2 text-sm font-semibold text-muted">Examples to edit</legend>
                 {examples.map((example) => (
                   <button
                     key={example}
@@ -238,7 +236,7 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
               </fieldset>
             ) : (
               kind === 'preset' && (
-                <p className="text-sm text-copper">Exemple à vérifier avant confirmation.</p>
+                <p className="text-sm text-copper">Example — review before confirming.</p>
               )
             )}
             {error && (
@@ -248,19 +246,19 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
             )}
             {reading ? (
               <div className="flex items-center justify-between">
-                <p role="status">Lecture du bon…</p>
+                <p role="status">Reading work order…</p>
                 <Button variant="secondary" onClick={cancel}>
-                  Annuler
+                  Cancel
                 </Button>
               </div>
             ) : (
               <>
                 <Button disabled={!valid || capturing} onClick={read}>
                   {error
-                    ? 'Réessayer'
+                    ? 'Try again'
                     : capabilities.extract
-                      ? 'Relire mon bon'
-                      : 'Compléter mon bon'}
+                      ? 'Review my note'
+                      : 'Complete work order'}
                   <ArrowRight size={19} aria-hidden />
                 </Button>
                 {capabilities.extract && valid && !capturing && (
@@ -271,7 +269,7 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
                       manual();
                     }}
                   >
-                    Saisir les détails à la main
+                    Enter details manually
                   </Button>
                 )}
               </>
@@ -295,15 +293,15 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
               }}
             >
               <ChevronLeft aria-hidden size={18} />
-              Corriger ma note
+              Edit my note
             </Button>
             <p className="mb-3 text-sm text-muted">
-              Enregistrement {storage === 'postgres' ? 'dans l’espace partagé' : 'sur cet appareil'}{' '}
-              uniquement. Aucun envoi, aucune facturation.
+              Saved {storage === 'postgres' ? 'to the shared workspace' : 'on this device'} only.
+              Nothing is sent or billed.
             </p>
             {kind === 'voice' && (
               <p className="mb-3 text-sm text-muted">
-                Seuls les champs confirmés seront conservés, pas le texte de la dictée.
+                Only the confirmed fields will be kept, not the dictated text.
               </p>
             )}
             <FactsEditor

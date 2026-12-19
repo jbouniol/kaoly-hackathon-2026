@@ -7,6 +7,35 @@ export const SCHEDULE_START = '2026-12-01';
 export const RULES_VERSION = '2026.1';
 export const CAPEX_LIMIT = 1_000_000;
 
+export const BASIS_LABELS = { HT: 'excl. VAT', TTC: 'incl. VAT' } as const;
+export function vatLabel(basis: 'HT' | 'TTC'): string {
+  return BASIS_LABELS[basis];
+}
+
+export const TIER_LABELS = {
+  Essentiel: 'Essential',
+  Confort: 'Comfort',
+  Premium: 'Premium',
+} as const;
+
+export const ASSET_TYPE_LABELS: Record<string, string> = {
+  'Armoire réfrigérée': 'Refrigerated cabinet',
+  'Cellule de refroidissement': 'Blast chiller',
+  'Chambre froide négative': 'Walk-in freezer',
+  'Chambre froide positive': 'Walk-in cooler',
+  'Four mixte': 'Combi oven',
+  'Fourneau / plaque': 'Range / cooktop',
+  'Groupe de condensation': 'Condensing unit',
+  "Hotte d'extraction": 'Extraction hood',
+  'Lave-vaisselle à capot': 'Hood dishwasher',
+  'Machine à glaçons': 'Ice maker',
+  'Saladette / table réfrigérée': 'Saladette / prep fridge',
+  'Vitrine réfrigérée': 'Refrigerated display case',
+};
+export function assetTypeLabel(type: string): string {
+  return Object.hasOwn(ASSET_TYPE_LABELS, type) ? ASSET_TYPE_LABELS[type] : type;
+}
+
 // 2026 rates, in cents before VAT. A leak test is never part of a repair subtotal.
 export const RATES = {
   Gennevilliers: { travel: 7900, hour: 9200, leakTest: 14500 },
@@ -31,8 +60,8 @@ export function shortDate(date: string): string {
 }
 
 const currency = { style: 'currency', currency: 'EUR' } as const;
-const exactEuros = new Intl.NumberFormat('fr-FR', { ...currency, maximumFractionDigits: 0 });
-const withCents = new Intl.NumberFormat('fr-FR', currency);
+const exactEuros = new Intl.NumberFormat('en-GB', { ...currency, maximumFractionDigits: 0 });
+const withCents = new Intl.NumberFormat('en-GB', currency);
 export function euros(cents: number): string {
   return (cents % 100 ? withCents : exactEuros).format(cents / 100);
 }

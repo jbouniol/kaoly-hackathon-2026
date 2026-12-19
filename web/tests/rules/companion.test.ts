@@ -13,26 +13,26 @@ describe('In-call job guide', () => {
   it('uses the current question after an interruption, not the previous topic', () => {
     const guide = createGuide(dylan, board);
     expect(guide.greeting).toContain('Kalda');
-    expect(guide.answer('Pourquoi ?')).toContain('23/11/2026');
-    const stock = guide.answer('Attends, elle est où la carte ?');
-    expect(stock).toContain('À Lyon, il n’y en a plus');
-    expect(stock).toContain('3 à Paris');
-    const detail = guide.answer('Tu peux me donner plus d’indications ?');
-    expect(detail).toContain('livraison');
-    expect(guide.answer('Répète')).toBe(detail);
-    expect(guide.answer('Et la prise en charge ?')).toContain('Confort a pris fin le 28/02/2025');
-    expect(guide.answer('Tu peux préciser ?')).toContain('couverture');
-    expect(guide.answer('Que dit la plaque ?')).toContain('charge manque');
-    expect(guide.answer('Explique')).toContain('kilogrammes');
-    expect(guide.answer('Retour prévu à quelle heure ?')).toContain('15:30');
+    expect(guide.answer('Why?')).toContain('23/11/2026');
+    const stock = guide.answer('Wait, where is the board?');
+    expect(stock).toContain('Lyon was out of stock');
+    expect(stock).toContain('Paris had 3');
+    const detail = guide.answer('Can you give me more details?');
+    expect(detail).toContain('delivery');
+    expect(guide.answer('Repeat')).toBe(detail);
+    expect(guide.answer('What about coverage?')).toContain('Comfort contract ended on 28/02/2025');
+    expect(guide.answer('Can you clarify?')).toContain('coverage');
+    expect(guide.answer('What does the rating plate say?')).toContain('charge is missing');
+    expect(guide.answer('Explain')).toContain('kilograms');
+    expect(guide.answer('What time is the return visit scheduled?')).toContain('15:30');
   });
   it('never mistakes an offer for an inspection or approves an operation', () => {
     const guide = createGuide(yasmine);
-    expect(guide.answer('Quelle charge est indiquée ?')).toContain('9,53');
-    expect(guide.answer('Un contrôle est prévu ?')).toContain('Aucun contrôle enregistré');
-    expect(guide.answer('Annule la visite')).toContain('pas valider');
-    expect(guide.answer('Comment ouvrir le boîtier électrique ?')).toContain('référent technique');
-    expect(guide.answer('Donne un code secret')).toContain('pas cette information');
+    expect(guide.answer('What charge is listed?')).toContain('9.53');
+    expect(guide.answer('Is a leak test scheduled?')).toContain('No test is recorded');
+    expect(guide.answer('Cancel the visit')).toContain('cannot approve');
+    expect(guide.answer('How do I open the electrical box?')).toContain('technical lead');
+    expect(guide.answer('Give me a secret code')).toContain('do not have that information');
   });
   it('isolates the context and validates suggested questions across the full schedule', () => {
     for (const job of jobs) {
@@ -51,8 +51,27 @@ describe('In-call job guide', () => {
       const questions = companionQuestions(job);
       expect(questions).toHaveLength(3);
       for (const q of questions)
-        expect(guide.answer(q)).not.toMatch(/pas cette information|undefined|NaN/);
+        expect(guide.answer(q)).not.toMatch(/do not have that information|undefined|NaN/);
     }
     expect(briefing(yasmine, board).stock).not.toContain(board.label);
+  });
+  it('switches automatically between English and French while keeping the active topic', () => {
+    const guide = createGuide(dylan, board);
+    const en = guide.reply('Where is the board?');
+    expect(en.locale).toBe('en');
+    expect(en.text).toContain('Paris had 3');
+    const frDetail = guide.reply('Plus de détails');
+    expect(frDetail.locale).toBe('fr');
+    expect(frDetail.text).toContain('livraison');
+    const frContract = guide.reply('Quel contrat couvre la machine ?');
+    expect(frContract.locale).toBe('fr');
+    expect(frContract.text).toContain('28/02/2025');
+    const enRepeat = guide.reply('Repeat please');
+    expect(enRepeat.locale).toBe('en');
+    expect(enRepeat.text).toContain('Comfort contract ended on 28/02/2025');
+    const tie = guide.reply('stock');
+    expect(tie.locale).toBe('en');
+    expect(companionQuestions(dylan, 'fr')[0]).toBe('Pourquoi vérifier le retour ?');
+    expect(companionQuestions(dylan, 'en')[0]).toBe('Why check the return?');
   });
 });

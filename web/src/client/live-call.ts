@@ -18,7 +18,7 @@ import {
 } from './media';
 
 const greeting =
-  'Commence en français par la priorité de cette intervention et invite-moi à poser une question, en une phrase courte.';
+  'In one short sentence in English, tell me the priority for this job and invite me to ask a question.';
 
 // This detector only cuts local playback. Server VAD alone decides when an utterance ends.
 function speechDetector() {
@@ -34,7 +34,7 @@ function speechDetector() {
 }
 
 export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle> {
-  if (options.signal.aborted || document.hidden) throw new Error('Appel annulé.');
+  if (options.signal.aborted || document.hidden) throw new Error('Call canceled.');
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const partial = { user: '', guide: '' };
@@ -135,7 +135,7 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
     shareCamera(current.signal, channel, () => {
       if (current.signal.aborted) return;
       setCamera(false);
-      options.onNotice('Caméra indisponible. L’appel continue sans image.');
+      options.onNotice('Camera unavailable. The call will continue without video.');
     });
   }
 
@@ -199,7 +199,8 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
       ask(question) {
         const text = question.trim();
         if (signal.aborted || !text) return;
-        if (text.length > 2000) return options.onNotice('Limitez la question à 2 000 caractères.');
+        if (text.length > 2000)
+          return options.onNotice('Keep your question to 2,000 characters or fewer.');
         interrupt();
         line('user', { finished: true });
         questionPending = discard;
@@ -227,11 +228,11 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
     };
   } catch {
     finish(failure);
-    if (options.signal.aborted) throw new Error('Appel annulé.');
+    if (options.signal.aborted) throw new Error('Call canceled.');
     throw new Error(
       failure === 'microphone'
-        ? 'Micro indisponible. Vérifiez les autorisations puis réessayez.'
-        : 'Connexion interrompue. Réessayez pour lancer l’appel.',
+        ? 'Microphone unavailable. Check your permissions and try again.'
+        : 'Connection lost. Try starting the call again.',
     );
   }
 }

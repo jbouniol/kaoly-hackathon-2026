@@ -20,11 +20,11 @@ export type ApiContext = {
 
 const cookieName = '__Host-simply';
 const cookiePattern = new RegExp(`(?:^|;\\s*)${cookieName}=([bp]\\.[\\w-]{43})(?:;|$)`);
-const invalid = () => new ApiError(422, 'invalid', 'Vérifiez les informations saisies.');
+const invalid = () => new ApiError(422, 'invalid', 'Check the details you entered.');
 
 export function getJob(id: string) {
   const job = jobs.find((item) => item.id === id);
-  if (!job) throw new ApiError(404, 'job_not_found', 'Cette intervention est introuvable.');
+  if (!job) throw new ApiError(404, 'job_not_found', 'Job not found.');
   return job;
 }
 
@@ -44,10 +44,10 @@ export async function body<T>(request: Request, schema: z.ZodType<T>): Promise<T
   if (
     request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
   ) {
-    throw new ApiError(415, 'json_required', 'Envoyez une saisie au format JSON.');
+    throw new ApiError(415, 'json_required', 'Submit the request as JSON.');
   }
   const maxBytes = 64 * 1024;
-  const oversized = new ApiError(413, 'too_large', 'La saisie est trop longue.');
+  const oversized = new ApiError(413, 'too_large', 'Your entry is too long.');
   if (Number(request.headers.get('content-length')) > maxBytes) throw oversized;
   const reader = request.body?.getReader();
   if (!reader) throw invalid();
@@ -115,16 +115,16 @@ export function route(operation: string, handler: (ctx: ApiContext) => Promise<u
       const key = request.headers.get('idempotency-key');
       const origin = request.headers.get('origin');
       if ((mutation || origin !== null) && origin !== url.origin) {
-        throw new ApiError(403, 'origin', 'Cette demande doit provenir de la même application.');
+        throw new ApiError(403, 'origin', 'This request must come from the same app.');
       }
       if (
         (mutation && !opening && !key) ||
         (key !== null && !/^[a-zA-Z0-9_.:-]{8,128}$/.test(key))
       ) {
-        throw new ApiError(422, 'key_required', 'Clé de demande manquante ou incorrecte.');
+        throw new ApiError(422, 'key_required', 'The request key is missing or invalid.');
       }
       if (shared && !opening && !existing)
-        throw new ApiError(401, 'expired', 'Ouvrez d’abord une démonstration.');
+        throw new ApiError(401, 'expired', 'Start a demo session first.');
       const ctx: ApiContext = {
         request,
         headers,
@@ -141,7 +141,7 @@ export function route(operation: string, handler: (ctx: ApiContext) => Promise<u
       const failure =
         error instanceof ApiError
           ? error
-          : new ApiError(500, 'internal', 'Service indisponible. Réessayez.', true);
+          : new ApiError(500, 'internal', 'Service unavailable. Please try again.', true);
       status = failure.status;
       if (status === 429) headers.set('Retry-After', '60');
       if (opening && failure.code === 'expired') {

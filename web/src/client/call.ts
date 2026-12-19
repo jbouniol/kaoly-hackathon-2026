@@ -8,7 +8,7 @@ let endPrevious: (() => void) | undefined;
 
 /** A call is explicitly scoped to one visible work order. Never switch audio providers silently. */
 export async function openCall(options: CallOptions): Promise<CallHandle> {
-  if (options.signal.aborted || document.hidden) throw new Error('Appel annulé.');
+  if (options.signal.aborted || document.hidden) throw new Error('Call canceled.');
   endPrevious?.();
   const controller = new AbortController();
   const { signal } = controller;
@@ -43,19 +43,26 @@ export async function openCall(options: CallOptions): Promise<CallHandle> {
     onLevel: options.onLevel,
     onNotice: options.onNotice,
     onUsage: options.onUsage,
+    onLocale: options.onLocale,
   };
   try {
+    const guide =
+      options.mode === 'live' ? undefined : createGuide(options.job, options.part, options.locale);
     const connected =
       options.mode === 'live'
         ? await openLiveCall({ ...events, jobId: options.job.id })
         : await openGuidedCall({
             ...events,
             speech: options.mode === 'guided',
-            ...createGuide(options.job, options.part),
+            locale: options.locale,
+            greeting: guide!.greeting,
+            answer: guide!.answer,
+            reply: guide!.reply,
+            setGuideLocale: guide!.setLocale,
           });
     if (signal.aborted) {
       connected.hangup();
-      throw new Error('Appel terminé.');
+      throw new Error('Call ended.');
     }
     handle = connected;
     timer = setTimeout(() => finish('timeout'), CALL_SECONDS * 1000);
@@ -72,6 +79,9 @@ export async function openCall(options: CallOptions): Promise<CallHandle> {
       },
       camera: (enabled) => {
         if (!signal.aborted && options.mode === 'live') connected.camera(enabled);
+      },
+      setLocale: (locale) => {
+        if (!signal.aborted) connected.setLocale?.(locale);
       },
     };
   } catch (error) {

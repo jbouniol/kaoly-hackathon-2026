@@ -71,24 +71,25 @@ export function valueVisits(visits: BillingVisit[], catalog: Catalog, asOf: stri
 
   const metrics: Metric[] = (['open', 'closed'] as const).map((window) => {
     const { count, upperCents } = aggregateRanges[window];
-    const limit = window === 'open' ? 'avant J+42, à vérifier' : 'dès J+42, forclos par prudence';
+    const limit =
+      window === 'open' ? 'before D+42, to verify' : 'from D+42, cautiously treated as time-barred';
     const examples = valuedCases
       .filter((v) => v.window === window && v.match === 'unmatched')
       .slice(0, 2);
     return {
       key: `billing_${window}`,
       value: upperCents,
-      unit: 'centimes HT',
+      unit: 'cents excl. VAT',
       from: '2024-12-01',
       to: asOf,
       numerator: count,
       denominator: visits.length,
       evidenceKind: 'scenario',
-      formula: `Plafond théorique ${limit}. Somme des tarifs 2026 des bons à montant positif sans rapprochement, rapport disponible et couverture vérifiable. Décompte sur les bons sans lien direct. Aucun encaissement présumé.`,
+      formula: `Theoretical ceiling (${limit}). Sum of 2026 tariffs for positive-amount work orders with no match, an available report, and verifiable coverage. Counted over work orders with no direct link. No cash collection assumed.`,
       sources: [
         ...examples.flatMap((v) => v.sources),
-        { table: 'documents/grille_tarifaire_2026.md', id: 'Tarifs 2026' },
-        { table: 'documents/conditions_contrats_2026.md', id: 'Facturation' },
+        { table: 'documents/grille_tarifaire_2026.md', id: '2026 rates' },
+        { table: 'documents/conditions_contrats_2026.md', id: 'Billing' },
       ],
     };
   });

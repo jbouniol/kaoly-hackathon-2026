@@ -96,8 +96,7 @@ def _direct_visits(tables: Tables, wanted: set[str]) -> dict:
 def _total(invoices: list[_Invoice]) -> str:
     value = sum(i.amount for i in invoices)
     euros, fraction = divmod(abs(value), 100)
-    whole = f"{euros:,}".replace(",", " ")
-    return f"{'−' if value < 0 else ''}{whole},{fraction:02d} € TTC"
+    return f"{'−' if value < 0 else ''}€{euros:,}.{fraction:02d} incl. VAT"
 
 
 def _candidate(invoices, members, clients, visits, disputes) -> dict | None:
@@ -113,62 +112,60 @@ def _candidate(invoices, members, clients, visits, disputes) -> dict | None:
     sources = {(i.evidence["table"], i.number): i.evidence for i in invoices}
     name = first.label
     if len(members) > 1:
-        blockers.add("Même SIRET sur plusieurs comptes : vérifier le regroupement.")
+        blockers.add("Several accounts share a SIRET. Check the grouping.")
     for client in members:
         if client not in clients:
-            blockers.add("Compte client à identifier.")
+            blockers.add("Identify the customer account.")
             continue
         row, proof = clients[client]
         sources[proof["table"], client] = proof
         if client == first.client or not name:
             name = row.get("raison_sociale") or row["Nom"]
         if row.get("statut") == "inactif" or row.get("Actif") == "Non":
-            blockers.add("Compte inactif : vérifier le destinataire.")
+            blockers.add("Inactive account. Check the recipient.")
         if not siret(row.get("siret") or row.get("Siret", "")):
-            blockers.add("SIRET manquant ou invalide : vérifier l’établissement.")
+            blockers.add("Missing or invalid SIRET. Verify the customer site.")
     for invoice in invoices:
         if not invoice.client:
-            blockers.add(
-                "Compte absent de la facture : confirmer l’identité du client."
-            )
+            blockers.add("No account on the invoice. Confirm the customer’s identity.")
         if not invoice.due or invoice.due < invoice.issued or invoice.amount <= 0:
-            blockers.add("Échéance ou montant à vérifier.")
+            blockers.add("Check the due date or amount.")
         if invoice.visit in visits:
             client, day, proof = visits[invoice.visit]
             sources[proof["table"], invoice.visit] = proof
             if client not in members or day > invoice.issued:
-                blockers.add("Vérifier la concordance du bon et de la facture.")
+                blockers.add("Check that the work order matches the invoice.")
         elif invoice.intervention:
-            blockers.add("Bon d’intervention absent ou indisponible à la clôture.")
+            blockers.add("Work order missing or unavailable at close.")
 
     count = len(invoices)
     detail = [
-        f"Encours : {count} facture{'s' if count > 1 else ''}",
-        f"Retard : {_total(late)}",
+        f"{count:,} open invoice{'s' if count > 1 else ''}",
+        f"Overdue: {_total(late)}",
     ]
     if contested:
         for invoice in contested:
             mail = disputes[invoice.number]
             sources[MAIL, mail["id"]] = mail
-        detail.append(f"Factures contestées : {_total(contested)}")
-        blockers.add("Contestation signalée : visa de la direction financière requis.")
+        detail.append(f"Disputed invoices: {_total(contested)}")
+        blockers.add("Dispute reported. Finance approval required.")
     else:
         if count != len(late):
-            blockers.add("Isoler les seules factures échues avant de relancer.")
+            blockers.add("Select only overdue invoices before sending a reminder.")
         if any(not i.reminders.isdecimal() for i in late):
-            blockers.add("Historique des relances incomplet.")
+            blockers.add("Reminder history is incomplete.")
         elif any(int(i.reminders) for i in late):
-            blockers.add("Relance déjà enregistrée : vérifier la suite à donner.")
+            blockers.add("Reminder already recorded. Review the next step.")
         else:
-            detail.append("0 relance")
-        detail.append("Aucune contestation repérée")
+            detail.append("0 reminders")
+        detail.append("No dispute found")
 
     return {
         "id": f"{category}:{first.number}",
         "queue": "contracts" if contested else "collections",
         "entityRef": first.number,
         "category": category,
-        "title": f"{'Litige' if contested else 'Relance'} · {name or 'Client à identifier'}",
+        "title": f"{'Dispute' if contested else 'Payment reminder'} · {name or 'Unidentified customer'}",
         "detail": " · ".join(detail),
         # Governance must check total exposure, not just the overdue subset.
         "amountCents": sum(i.amount for i in invoices),

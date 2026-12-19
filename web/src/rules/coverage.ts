@@ -1,11 +1,17 @@
 import type { Job } from '../contracts/snapshot';
-import { addMonths, SCHEDULE_START, shortDate } from './common';
+import { addMonths, SCHEDULE_START, shortDate, TIER_LABELS } from './common';
 
 export type Coverage = {
   tier: NonNullable<Job['contract']>['tier'] | null;
   blocked: boolean;
   reason: string;
 };
+
+const CONTRACT_STATUS_LABELS = {
+  actif: 'active',
+  'échu non renouvelé': 'expired, not renewed',
+  résilié: 'terminated',
+} as const;
 
 function review(reason: string): Coverage {
   return { tier: null, blocked: true, reason };
@@ -22,61 +28,64 @@ export function coverage({
   sources?: Job['sources'];
 }): Coverage {
   if (sources?.some((s) => s.table === 'parc/parc_equipements.csv' && s.field === 'client_ref')) {
-    return review('Le parc et le bon désignent deux clients différents pour cette machine.');
+    return review(
+      'The asset register and the work order list two different customers for this unit.',
+    );
   }
   if (!/^EQ-\d+$/.test(asset.id) || !clientRef.trim()) {
-    return review('Identifier la machine et son client dans le parc.');
+    return review('Identify the unit and its customer in the asset register.');
   }
   if (!contract && asset.contractId === null) {
     return {
       tier: null,
       blocked: false,
-      reason: 'Hors contrat : aucun contrat rattaché à cette machine.',
+      reason: 'Out of contract: no contract is linked to this unit.',
     };
   }
   if (!contract || !asset.contractId || contract.id !== asset.contractId) {
-    return review('Vérifier le contrat rattaché à cette machine dans le parc.');
+    return review('Verify the contract linked to this unit in the asset register.');
   }
   if (contract.clientRef !== clientRef) {
-    return review('Le contrat de cette machine désigne un autre client.');
+    return review('The contract for this unit names a different customer.');
   }
 
   // Status is observed at export; historical coverage includes both boundary days.
   const { start, end, tier, status } = contract;
+  const tierLabel = TIER_LABELS[tier];
   if ((end && end < start) || (!end && status !== 'actif')) {
-    return review('Vérifier les dates du contrat avant de facturer.');
+    return review('Verify the contract dates before billing.');
   }
   if (date >= SCHEDULE_START && end && date <= end && status !== 'actif') {
     return review(
-      `Contrat signalé ${status} malgré une fin au ${shortDate(end)}. Vérifier la couverture.`,
+      `Contract marked ${CONTRACT_STATUS_LABELS[status]} despite an end date of ${shortDate(end)}. Verify coverage.`,
     );
   }
   if (date < start) {
     return {
       tier: null,
       blocked: false,
-      reason: `Hors contrat : ${tier} débute le ${shortDate(start)}.`,
+      reason: `Out of contract: ${tierLabel} starts on ${shortDate(start)}.`,
     };
   }
   if (end && date > end) {
     if (status === 'actif')
       return review(
-        `Contrat indiqué actif malgré une fin au ${shortDate(end)}. Vérifier le renouvellement.`,
+        `Contract marked active despite an end date of ${shortDate(end)}. Verify renewal.`,
       );
-    const outcome = status === 'résilié' ? 'résilié' : 'échu';
+    const outcome = status === 'résilié' ? 'terminated' : 'expired';
     return {
       tier: null,
       blocked: false,
-      reason: `${tier} ${outcome} le ${shortDate(end)}. Intervention hors contrat.`,
+      reason: `${tierLabel} ${outcome} on ${shortDate(end)}. Out-of-contract visit.`,
     };
   }
 
-  let reason = `${tier} couvre cette machine le ${shortDate(date)}.`;
+  let reason = `${tierLabel} covers this unit on ${shortDate(date)}.`;
   if (start >= '2023-01-01' && status === 'actif') {
     const deadline = end
-      ? `au plus tard le ${shortDate(addMonths(end, -1))}`
-      : 'un mois avant l’échéance';
-    reason += ` Reconduction expresse : envoyer la proposition ${deadline}.`;
+      ? `no later than ${shortDate(addMonths(end, -1))}`
+      : 'one month before expiry';
+    reason += ` Express renewal: send the proposal ${deadline}.`;
   }
   return { tier, blocked: false, reason };
 }
