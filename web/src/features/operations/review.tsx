@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ArrowUpRight, Check, ChevronDown, Pause, X } from 'lucide-react';
-import { assetTypeLabel, TIER_LABELS } from '@/rules/common';
+import { AlertTriangle, ArrowRight, ArrowUpRight, Check, Mail, Pause, X } from 'lucide-react';
+import { assetTypeLabel, daysBetween, formatKg, shortDate, TIER_LABELS } from '@/rules/common';
 import { canAutomate } from '@/rules/governance';
 import { DecisionMark } from '@/ui/decision-mark';
 import { EvidenceLabel } from '@/ui/evidence-label';
 import { SourceDrawer } from '@/ui/source-drawer';
+import { StatusBadge } from '@/ui/status-badge';
+import { SummaryEmailModal } from '@/ui/summary-email';
+import { Disclosure } from '@/ui/primitives/controls';
 import type { Action, AuditEvent, Review } from '@/contracts/events';
 import type { Job, Part } from '@/contracts/snapshot';
 import type { Workbench } from '@/contracts/workbench';
@@ -73,6 +76,110 @@ function Comparison({ job, part }: { job: Job; part?: Part }) {
         <AlertTriangle size={18} aria-hidden />
         Likely match
       </p>
+    </section>
+  );
+}
+
+type TimelineNode = {
+  key: string;
+  date: string;
+  label: string;
+  lag?: string;
+  kind: 'visit' | 'entry' | 'scheduled';
+};
+
+function shortDayMonth(date: string): string {
+  return shortDate(date).slice(0, 5);
+}
+
+function readEnteredAt(visit: Job['priorReturns'][number]): string | null {
+  if (!('enteredAt' in visit)) return null;
+  const value = (visit as { enteredAt?: unknown }).enteredAt;
+  return typeof value === 'string' && value.length >= 10 ? value.slice(0, 10) : null;
+}
+
+function formatLag(earlier: string, later: string, suffix = ''): string | undefined {
+  const diff = Math.round(daysBetween(earlier, later));
+  if (!Number.isFinite(diff) || diff < 0) return undefined;
+  if (diff === 0) return `same day${suffix}`;
+  return `+${diff}d${suffix}`;
+}
+
+function PaperTimeline({ job }: { job: Job }) {
+  if (!job.priorReturns.length) return null;
+  const seen = new Set<string>();
+  const visits: { visit: Job['priorReturns'][number]; role: 'diag' | 'prior' }[] = [];
+  if (job.parentVisit) {
+    seen.add(job.parentVisit.id);
+    visits.push({ visit: job.parentVisit, role: 'diag' });
+  }
+  for (const visit of job.priorReturns) {
+    if (seen.has(visit.id)) continue;
+    seen.add(visit.id);
+    visits.push({ visit, role: 'prior' });
+  }
+  visits.sort((a, b) => a.visit.date.localeCompare(b.visit.date));
+
+  const nodes: TimelineNode[] = [];
+  let prevVisitDate: string | undefined;
+  for (const { visit, role } of visits) {
+    const label =
+      role === 'diag' ? 'Diagnosis' : /résolu|resolu/i.test(visit.outcome) ? 'Repair' : 'Visit';
+    nodes.push({
+      key: `visit-${visit.id}`,
+      date: visit.date,
+      label,
+      lag: prevVisitDate ? formatLag(prevVisitDate, visit.date) : undefined,
+      kind: 'visit',
+    });
+    prevVisitDate = visit.date;
+    const enteredAt = readEnteredAt(visit);
+    if (enteredAt) {
+      nodes.push({
+        key: `entry-${visit.id}`,
+        date: enteredAt,
+        label: `${label} entered`,
+        lag: formatLag(visit.date, enteredAt, ' lag'),
+        kind: 'entry',
+      });
+    }
+  }
+  const hasEntries = nodes.some((node) => node.kind === 'entry');
+  nodes.sort((a, b) => a.date.localeCompare(b.date) || (a.kind === 'visit' ? -1 : 1));
+  if (!hasEntries && prevVisitDate) {
+    nodes.push({
+      key: `scheduled-${job.id}`,
+      date: job.date,
+      label: 'Return still scheduled',
+      lag: formatLag(prevVisitDate, job.date),
+      kind: 'scheduled',
+    });
+  }
+
+  return (
+    <section className={s.timelineCard} aria-label="Paper path versus Simply">
+      <div className={s.timelineTrack} data-track="paper">
+        <span className={s.timelineTrackLabel}>Paper path</span>
+        <ol className={s.timelineNodes}>
+          {nodes.map((node, index) => (
+            <li key={node.key} className={s.timelineNode} data-kind={node.kind}>
+              {index > 0 && <ArrowRight size={14} className={s.timelineArrow} aria-hidden />}
+              <time dateTime={node.date} title={shortDate(node.date)}>
+                {shortDayMonth(node.date)}
+              </time>
+              <span>{node.label}</span>
+              {node.lag && <small className={s.timelineLag}>({node.lag})</small>}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className={s.timelineTrack} data-track="simply">
+        <span className={s.timelineTrackLabel}>Simply path</span>
+        <p className={s.timelineSimply}>
+          <Check size={15} aria-hidden />
+          Before dispatch · {shortDate(job.date)} · Prior repair flagged immediately
+        </p>
+      </div>
     </section>
   );
 }
@@ -216,18 +323,37 @@ function Journal({
   action?: Action;
 }) {
   const last = events.find((event) => event.decision && action && event.actionId === action.id);
+  const recorded = Boolean(last) || (action ? isClosed(action) : false);
+  const stampLabel =
+    last?.decision === 'hold' ? 'Held for check' : action ? states[action.status] : last?.label;
   return (
     <>
-      {last && (
-        <div className={s.stamp}>
-          <DecisionMark label={last.label} at={last.at} role={last.role} storage={desk.storage} />
-          <p>{last.reason}</p>
+      {recorded && (
+        <div className={`bs-stamp ${s.stamp}`} role={last ? undefined : 'status'}>
+          {last && (
+            <>
+              <DecisionMark
+                label={last.label}
+                at={last.at}
+                role={last.role}
+                storage={desk.storage}
+              />
+              {last.reason && <p>{last.reason}</p>}
+            </>
+          )}
+          <div className={s.stampFooter}>
+            {stampLabel && (
+              <span className={s.stampChip} data-state={action?.status}>
+                {stampLabel}
+              </span>
+            )}
+            <Link className={s.nextLink} href="/direction">
+              Next: Trace in Management →
+            </Link>
+          </div>
         </div>
       )}
-      <details className={s.details}>
-        <summary>
-          Case log ({events.length})<ChevronDown size={16} aria-hidden />
-        </summary>
+      <Disclosure className={s.details} summary={`Case log (${events.length})`}>
         {events.length ? (
           <ol>
             {events.map((event) => (
@@ -241,7 +367,7 @@ function Journal({
         ) : (
           <p className={s.subtle}>No decisions recorded yet.</p>
         )}
-      </details>
+      </Disclosure>
     </>
   );
 }
@@ -271,9 +397,7 @@ export function ReviewSheet({ item, desk }: { item: RecordItem; desk: ReviewDesk
   return (
     <article className={s.sheet}>
       <div className={s.sheetMeta}>
-        <span data-state={status}>
-          {status ? states[status] : record ? 'Confirmed note' : 'Source'}
-        </span>
+        <StatusBadge status={status} fallback={record ? 'Confirmed note' : 'Source'} />
         {job && (
           <span>
             {job.branch} · {dateLabel(job.date)} · {job.slot.replace('-', ' – ')}
@@ -314,6 +438,7 @@ export function ReviewSheet({ item, desk }: { item: RecordItem; desk: ReviewDesk
           <p role="alert">Records unavailable. Check the sources before deciding.</p>
         ))}
       {job && <Comparison job={job} part={part} />}
+      {job && <PaperTimeline job={job} />}
       {record && record.facts.minutes !== null && (
         <p>Reported duration: {record.facts.minutes} min</p>
       )}
@@ -338,22 +463,14 @@ export function ReviewSheet({ item, desk }: { item: RecordItem; desk: ReviewDesk
       {action && <DecisionForm desk={desk} action={action} blocked={blocked} item={item} />}
       {(record || candidate) && <Journal desk={desk} action={action} events={events} />}
       {duplicate && (
-        <details className={s.details}>
-          <summary>
-            Why check this?
-            <ChevronDown size={16} aria-hidden />
-          </summary>
+        <Disclosure className={s.details} summary="Why check this?">
           {reasons.map((reason) => (
             <p key={reason}>{reason}</p>
           ))}
-        </details>
+        </Disclosure>
       )}
       {job && (
-        <details className={s.details}>
-          <summary>
-            Equipment details
-            <ChevronDown size={16} aria-hidden />
-          </summary>
+        <Disclosure className={s.details} summary="Equipment details" defaultOpen>
           {job.parentVisit && (
             <p>
               Diagnosis on {dateLabel(job.parentVisit.date)} · {job.parentVisit.symptom}
@@ -370,17 +487,35 @@ export function ReviewSheet({ item, desk }: { item: RecordItem; desk: ReviewDesk
               ? `${TIER_LABELS[job.contract.tier]} · ${contractStatus[job.contract.status]}${job.contract.end ? ` · End date: ${dateLabel(job.contract.end)}` : ''}`
               : 'No linked contract.'}
           </p>
-          <p>
-            {job.asset.installed && `Commissioned on ${dateLabel(job.asset.installed)} · `}
-            {job.asset.gas}{' '}
-            {job.asset.chargeGrams == null
-              ? 'Check the refrigerant charge on the nameplate'
-              : `${(job.asset.chargeGrams / 1000).toLocaleString('en-GB')} kg`}
-          </p>
-        </details>
+          {(job.asset.installed || job.asset.gas) && (
+            <p>
+              {job.asset.installed && `Commissioned on ${dateLabel(job.asset.installed)}`}
+              {job.asset.installed && job.asset.gas && ' · '}
+              {job.asset.gas && (
+                <>
+                  {job.asset.gas}{' '}
+                  {job.asset.chargeGrams == null
+                    ? 'Check the refrigerant charge on the nameplate'
+                    : formatKg(job.asset.chargeGrams)}
+                </>
+              )}
+            </p>
+          )}
+        </Disclosure>
       )}
       <div className={s.actions}>
         <SourceDrawer sources={sources} label="View sources" />
+        <SummaryEmailModal
+          scope={item.job ? 'job' : 'executive'}
+          jobId={item.job?.id}
+          defaultAudience={item.queue === 'collections' ? 'finance' : 'dispatch'}
+          trigger={
+            <button type="button" className={s.link}>
+              <Mail size={16} aria-hidden />
+              Summary &amp; email
+            </button>
+          }
+        />
         {job && (
           <Link className={s.link} href="/" onClick={() => desk.selectJob(job.id)}>
             Open field report

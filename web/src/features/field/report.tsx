@@ -12,6 +12,17 @@ import { FactsEditor, makeDraft, type Draft } from './facts';
 import { pieceName } from './labels';
 import styles from './work-order.module.css';
 
+const SAMPLE_NOTES = [
+  {
+    label: 'Dylan · check board',
+    text: 'Check the control board before leaving. The 23 November return already replaced the same board on this Kalda ice maker; confirm with dispatch before moving the part.',
+  },
+  {
+    label: 'Yasmine · 61 min R404A (no part, no leak test)',
+    text: 'Visit completed on the R404A unit. I worked 61 minutes on site. I did not replace any part and did not run a leak test.',
+  },
+] as const;
+
 export function readingNotice({ facts, usage }: Extraction): string | null {
   if (usage === null) return 'Remote reading unavailable. Complete the work order manually.';
   const recognized =
@@ -221,19 +232,40 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
               </p>
             )}
             {!text.trim() ? (
-              <fieldset className="grid" disabled={reading || capturing}>
-                <legend className="mb-2 text-sm font-semibold text-muted">Examples to edit</legend>
-                {examples.map((example) => (
-                  <button
-                    key={example}
-                    className="flex min-h-12 items-center justify-between gap-2 border-t border-line py-2 text-left hover:bg-carbon"
-                    onClick={() => edit(example, 'preset')}
-                  >
-                    {example}
-                    <ArrowRight aria-hidden size={18} />
-                  </button>
-                ))}
-              </fieldset>
+              <div className="grid gap-4">
+                <fieldset className="grid gap-2" disabled={reading || capturing}>
+                  <legend className="text-sm font-semibold text-muted">Sample notes</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {SAMPLE_NOTES.map((sample) => (
+                      <Button
+                        key={sample.label}
+                        type="button"
+                        variant="secondary"
+                        className="min-h-10 px-3 py-1.5 text-left text-sm"
+                        onClick={() => edit(sample.text, 'preset')}
+                      >
+                        {sample.label}
+                      </Button>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset className="grid" disabled={reading || capturing}>
+                  <legend className="mb-2 text-sm font-semibold text-muted">
+                    Examples to edit
+                  </legend>
+                  {examples.map((example) => (
+                    <button
+                      type="button"
+                      key={example}
+                      className="flex min-h-12 items-center justify-between gap-2 border-t border-line py-2 text-left hover:bg-carbon"
+                      onClick={() => edit(example, 'preset')}
+                    >
+                      {example}
+                      <ArrowRight aria-hidden size={18} />
+                    </button>
+                  ))}
+                </fieldset>
+              </div>
             ) : (
               kind === 'preset' && (
                 <p className="text-sm text-copper">Example — review before confirming.</p>
@@ -308,6 +340,7 @@ export function Report({ another, calling, capturing, onBusy, onDirty }: ReportP
               draft={draft}
               onChange={setDraft}
               knownChargeGrams={job.asset.chargeGrams}
+              expectedPart={job.expectedPart}
               pending={saving}
               parts={parts}
               error={error}

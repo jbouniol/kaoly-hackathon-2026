@@ -1,12 +1,15 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import type { Facts } from '@/contracts/events';
 import type { Part } from '@/contracts/snapshot';
+import { SearchPicker, type SearchOption } from '@/ui/primitives/search-picker';
+import { Select } from '@/ui/primitives/select';
 import styles from './facts.module.css';
 
 type Props = {
   draft: Draft;
   onChange: (draft: Draft) => void;
   knownChargeGrams?: number | null;
+  expectedPart?: string | null;
   parts: Part[];
   onConfirm: (facts: Facts) => void;
   pending: boolean;
@@ -31,6 +34,12 @@ const intents: Record<Facts['intent'], string> = {
   quote: 'Request a quote',
   eta: 'Check arrival time',
 };
+const intentOptions = Object.entries(intents).map(([value, label]) => ({ value, label }));
+const partStateOptions: { value: Item['state']; label: string }[] = [
+  { value: 'unknown', label: 'Not specified' },
+  { value: 'needed', label: 'Needed' },
+  { value: 'installed', label: 'Installed' },
+];
 const questions = {
   completed: 'Work completed?',
   leakTestDone: 'Leak test done?',
@@ -114,98 +123,81 @@ function partLabel(part: Part) {
   return variant ? `${part.label.trim()} · variant ${variant}` : part.label;
 }
 
-function normalize(value: string) {
-  return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
-}
-
 function PartPicker({
-  catalog,
+  options,
+  label,
   selected,
   name,
+  invalid,
+  describedBy,
+  disabled,
   onSelect,
 }: {
-  catalog: Map<string, string>;
+  options: SearchOption[];
+  label: string | undefined;
   selected: string;
   name: string;
+  invalid: boolean;
+  describedBy?: string;
+  disabled: boolean;
   onSelect: (ref: string) => void;
 }) {
-  const [query, setQuery] = useState('');
-  const [editing, setEditing] = useState(false);
-  const label = catalog.get(selected);
-  const terms = normalize(query).trim().split(/\s+/);
-  const open = editing || !label;
-  const matches = open
-    ? [...catalog].filter(([, text]) => terms.every((term) => normalize(text).includes(term)))
-    : [];
-  return (
-    <>
-      {label && (
-        <div className={styles.selected}>
-          <span>{label}</span>
-          <button
-            type="button"
-            className={styles.link}
-            aria-expanded={open}
-            onClick={() => {
-              setQuery('');
-              setEditing(!editing);
-            }}
-          >
-            {editing ? 'Cancel' : 'Change'}
-          </button>
-        </div>
-      )}
-      {open && (
-        <>
-          <label className={styles.field}>
-            Search for a part
-            <input
-              type="search"
-              name={name}
-              value={query}
-              placeholder="Name, brand or variant"
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.preventDefault();
-              }}
-            />
-          </label>
-          <select
-            aria-label="Catalog part"
-            required
-            value=""
-            onInvalid={(event) =>
-              event.currentTarget.setCustomValidity(
-                label
-                  ? 'Choose a part or cancel the change.'
-                  : 'Choose a part or remove this line.',
-              )
-            }
-            onChange={(event) => {
-              if (event.target.value !== selected) onSelect(event.target.value);
-              setEditing(false);
-              setQuery('');
-            }}
-          >
-            <option value="" disabled>
-              {matches.length ? `Choose a part (${matches.length})` : 'No part found'}
-            </option>
-            {matches.map(([ref, text]) => (
-              <option key={ref} value={ref}>
-                {text}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
-    </>
+  const invalidStyle = invalid ? { borderColor: 'var(--danger)' } : undefined;
+  const trigger = label ? (
+    <button
+      type="button"
+      name={name}
+      className={styles.link}
+      disabled={disabled}
+      aria-describedby={describedBy}
+      style={invalidStyle}
+    >
+      Change
+    </button>
+  ) : (
+    <button
+      type="button"
+      name={name}
+      className={styles.add}
+      disabled={disabled}
+      aria-describedby={describedBy}
+      style={invalidStyle}
+    >
+      Choose a part ({options.length})
+    </button>
   );
+
+  const picker = (
+    <SearchPicker
+      title="Choose a catalog part"
+      description={`${options.length} parts across Lyon and Paris stock.`}
+      placeholder="Search by name, brand, or reference…"
+      emptyText="No part found."
+      options={options}
+      value={selected || undefined}
+      onSelect={(ref) => {
+        if (ref !== selected) onSelect(ref);
+      }}
+      trigger={trigger}
+    />
+  );
+
+  if (label) {
+    return (
+      <div className={styles.selected}>
+        <span>{label}</span>
+        {picker}
+      </div>
+    );
+  }
+  return picker;
 }
 
 export function FactsEditor({
   draft,
   onChange,
   knownChargeGrams,
+  expectedPart,
   parts,
   onConfirm,
   pending,
@@ -213,15 +205,30 @@ export function FactsEditor({
 }: Props) {
   const [issue, setIssue] = useState<Issue | null>(null);
   const errorId = useId();
-  const catalog = useMemo(
-    () =>
-      new Map(
-        parts
-          .map((part) => [part.ref, partLabel(part)] as const)
-          .sort(([, a], [, b]) => a.localeCompare(b, 'en')),
-      ),
-    [parts],
-  );
+  const intentId = useId();
+  const statusIdPrefix = useId();
+
+  const { catalog, partOptions } = useMemo(() => {
+    const sorted = [...parts].sort((a, b) => {
+      if (a.ref === expectedPart) return -1;
+      if (b.ref === expectedPart) return 1;
+      return partLabel(a).localeCompare(partLabel(b), 'en');
+    });
+    const map = new Map<string, string>();
+    const options: SearchOption[] = [];
+    for (const part of sorted) {
+      const label = partLabel(part);
+      map.set(part.ref, label);
+      options.push({
+        value: part.ref,
+        label,
+        subtitle: `${part.ref} · Lyon ${part.stock.Vénissieux} / Paris ${part.stock.Gennevilliers}`,
+        badge: part.ref === expectedPart ? 'Expected' : undefined,
+        searchText: `${label} ${part.ref} ${part.brand} ${part.family}`,
+      });
+    }
+    return { catalog: map, partOptions: options };
+  }, [parts, expectedPart]);
 
   function inputProps(name: string) {
     return {
@@ -282,22 +289,20 @@ export function FactsEditor({
   }
 
   return (
-    <form className={styles.form} onSubmit={submit} aria-busy={pending}>
+    <form className={styles.form} onSubmit={submit} aria-busy={pending} noValidate>
       <fieldset className={styles.fields} disabled={pending}>
         <div className={styles.field}>
-          <label className={styles.field}>
+          <label className={styles.field} htmlFor={intentId}>
             Work order purpose
-            <select
-              value={draft.intent}
-              onChange={(event) => change('intent', event.target.value as Facts['intent'])}
-            >
-              {Object.entries(intents).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
           </label>
+          <Select
+            id={intentId}
+            ariaLabel="Work order purpose"
+            value={draft.intent}
+            disabled={pending}
+            options={intentOptions}
+            onValueChange={(value) => change('intent', value as Facts['intent'])}
+          />
           {evidence('intent')}
         </div>
         <div className={styles.row}>
@@ -308,7 +313,10 @@ export function FactsEditor({
                 {...inputProps('minutes')}
                 inputMode="numeric"
                 value={draft.minutes}
-                onChange={(event) => change('minutes', event.target.value)}
+                onChange={(event) => {
+                  event.currentTarget.setCustomValidity('');
+                  change('minutes', event.target.value);
+                }}
               />
             </label>
             {feedback('minutes')}
@@ -321,7 +329,10 @@ export function FactsEditor({
                 {...inputProps('charge')}
                 inputMode="decimal"
                 value={draft.kilograms}
-                onChange={(event) => change('kilograms', event.target.value)}
+                onChange={(event) => {
+                  event.currentTarget.setCustomValidity('');
+                  change('kilograms', event.target.value);
+                }}
               />
             </label>
             {draft.kilograms === '' &&
@@ -330,7 +341,7 @@ export function FactsEditor({
                 <p className={styles.hint}>Read from rating plate</p>
               ) : (
                 <p className={styles.source}>
-                  Machine record: {(knownChargeGrams / 1000).toLocaleString('en-GB')} kg
+                  Machine record: {(knownChargeGrams / 1000).toLocaleString('en-GB')} kg
                 </p>
               ))}
             {feedback('charge')}
@@ -359,54 +370,63 @@ export function FactsEditor({
           ))}
         </div>
         <div className={styles.piece}>
-          {draft.parts.map((item, i) => (
-            <div key={`${i}-${item.ref}`} className={styles.field}>
-              <PartPicker
-                catalog={catalog}
-                selected={item.ref}
-                name={`part-${i}`}
-                onSelect={(ref) => editPart(i, { ref })}
-              />
-              {feedback(`part-${i}`)}
-              <div className={styles.row}>
-                <label className={styles.field}>
-                  Quantity
-                  <input
-                    {...inputProps(`quantity-${i}`)}
-                    inputMode="decimal"
-                    value={item.quantity}
-                    onChange={(event) => editPart(i, { quantity: event.target.value })}
-                  />
-                </label>
-                <label className={styles.field}>
-                  Status
-                  <select
-                    value={item.state}
-                    onChange={(event) =>
-                      editPart(i, { state: event.target.value as Item['state'] })
+          {draft.parts.map((item, i) => {
+            const fieldName = `part-${i}`;
+            const statusId = `${statusIdPrefix}-${i}`;
+            return (
+              <div key={`${i}-${item.ref}`} className={styles.field}>
+                <PartPicker
+                  options={partOptions}
+                  label={catalog.get(item.ref)}
+                  selected={item.ref}
+                  name={fieldName}
+                  invalid={issue?.name === fieldName}
+                  describedBy={issue?.name === fieldName ? errorId : undefined}
+                  disabled={pending}
+                  onSelect={(ref) => editPart(i, { ref })}
+                />
+                {feedback(fieldName)}
+                <div className={styles.row}>
+                  <label className={styles.field}>
+                    Quantity
+                    <input
+                      {...inputProps(`quantity-${i}`)}
+                      inputMode="decimal"
+                      value={item.quantity}
+                      onChange={(event) => {
+                        event.currentTarget.setCustomValidity('');
+                        editPart(i, { quantity: event.target.value });
+                      }}
+                    />
+                  </label>
+                  <div className={styles.field}>
+                    <label htmlFor={statusId}>Status</label>
+                    <Select
+                      id={statusId}
+                      ariaLabel="Part status"
+                      value={item.state}
+                      disabled={pending}
+                      options={partStateOptions}
+                      onValueChange={(value) => editPart(i, { state: value as Item['state'] })}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.link}
+                    onClick={() =>
+                      change(
+                        'parts',
+                        draft.parts.filter((_, index) => index !== i),
+                      )
                     }
                   >
-                    <option value="unknown">Not specified</option>
-                    <option value="needed">Needed</option>
-                    <option value="installed">Installed</option>
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className={styles.link}
-                  onClick={() =>
-                    change(
-                      'parts',
-                      draft.parts.filter((_, index) => index !== i),
-                    )
-                  }
-                >
-                  Remove
-                </button>
+                    Remove
+                  </button>
+                </div>
+                {feedback(`quantity-${i}`)}
               </div>
-              {feedback(`quantity-${i}`)}
-            </div>
-          ))}
+            );
+          })}
           {evidence('parts')}
           {parts.length === 0 ? (
             <p className={styles.hint}>Parts catalog unavailable</p>

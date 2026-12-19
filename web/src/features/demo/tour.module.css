@@ -8,22 +8,127 @@
   overflow-wrap: anywhere;
 }
 
-.guide a:focus-visible {
+.guide a:focus-visible,
+.guide button:focus-visible {
   outline: 3px solid var(--ink);
-  outline-offset: 4px;
+  outline-offset: 3px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  margin-bottom: 32px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--line);
 }
 
 .intro {
-  max-width: 42rem;
-  margin-bottom: 24px;
   font-size: 1.125rem;
+}
+
+.heroActions {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.buddyStage {
+  background: var(--carbon);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--copper);
+  border-radius: 10px;
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+}
+
+.buddyRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.bubble {
+  position: relative;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+}
+
+.bubble::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 22px;
+  width: 12px;
+  height: 12px;
+  background: var(--paper);
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+
+.bubbleName {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--copper);
+  margin-bottom: 2px;
+}
+
+.bubble p {
+  margin: 0;
+}
+
+.tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tipBtn {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  min-height: 34px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.tipBtn:hover {
+  border-color: var(--ink);
+}
+
+.tipBtn[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
 }
 
 .guide h1 {
   margin-block: 8px;
   font-size: 2rem;
   line-height: 1.2;
-  font-weight: 650;
+  font-weight: 600;
   text-wrap: balance;
 }
 
@@ -47,7 +152,7 @@
 .confirmed {
   color: var(--muted);
   font-size: 0.875rem;
-  font-weight: 550;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -69,7 +174,7 @@
 .sheet h2 {
   font-size: 1.375rem;
   line-height: 1.25;
-  font-weight: 650;
+  font-weight: 600;
   margin-top: 8px;
 }
 
@@ -91,12 +196,12 @@
 }
 
 .evidence dd {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .review {
   color: var(--copper);
-  font-weight: 550;
+  font-weight: 500;
   align-items: flex-start;
 }
 
@@ -125,6 +230,7 @@
   display: block;
   margin-bottom: 4px;
   font-size: 1.125rem;
+  font-weight: 600;
 }
 
 .step > svg,
@@ -150,11 +256,6 @@
   color: var(--success);
 }
 
-.return {
-  margin: 8px 16px 0;
-  align-items: flex-start;
-}
-
 .finish {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -173,6 +274,12 @@
   color: var(--muted);
 }
 
+.finishLinks {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
 .finish a {
   width: fit-content;
   min-height: 44px;
@@ -181,14 +288,38 @@
   text-underline-offset: 4px;
 }
 
+.workflowFrame {
+  display: grid;
+  gap: 12px;
+}
+
+.workflowImg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+.return {
+  margin: 8px 16px 0;
+  align-items: flex-start;
+}
+
 @media (max-width: 55rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
   .columns {
     gap: 24px;
   }
 
   .finish {
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 12px;
   }
 }
 
@@ -199,11 +330,23 @@
 
   .intro {
     font-size: 1rem;
-    margin-bottom: 16px;
   }
 
   .guide h1 {
     font-size: 1.625rem;
+  }
+
+  .buddyRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .bubble::before {
+    left: 26px;
+    top: -7px;
+    border-left: 1px solid var(--line);
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
   }
 
   .columns {

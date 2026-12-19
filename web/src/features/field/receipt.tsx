@@ -1,11 +1,13 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Mail } from 'lucide-react';
 import Link from 'next/link';
 import { useWorkbench } from '@/client/session';
 import type { CaseFile } from '@/contracts/events';
 import { Amount } from '@/ui/amount';
+import { DecisionMark } from '@/ui/decision-mark';
 import { EvidenceLabel } from '@/ui/evidence-label';
 import { Button } from '@/ui/primitives/button';
-import { DecisionMark } from '@/ui/decision-mark';
+import { StatusBadge } from '@/ui/status-badge';
+import { SummaryEmailModal } from '@/ui/summary-email';
 import { decisions } from './labels';
 
 export function Receipt({ record }: { record: CaseFile }) {
@@ -22,12 +24,14 @@ export function Receipt({ record }: { record: CaseFile }) {
     .join(' · ');
   return (
     <div className="grid gap-4 py-4">
-      <DecisionMark
-        label={event?.decision ? event.label : 'Work order confirmed'}
-        role={event?.role ?? 'Field'}
-        storage={storage}
-        at={event?.at ?? record.createdAt}
-      />
+      <div className="bs-stamp">
+        <DecisionMark
+          label={event?.decision ? event.label : 'Work order confirmed'}
+          role={event?.role ?? 'Field'}
+          storage={storage}
+          at={event?.at ?? record.createdAt}
+        />
+      </div>
       <div>
         <EvidenceLabel kind="declared" />
         <p className="whitespace-pre-line font-serif">{note}</p>
@@ -44,23 +48,30 @@ export function Receipt({ record }: { record: CaseFile }) {
           </p>
         ))}
       </div>
-      <Button asChild>
-        <Link href="/operations">
-          View in Operations <ArrowRight aria-hidden size={19} />
-        </Link>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild className="grow">
+          <Link href={`/operations?case=${encodeURIComponent(record.id)}`}>
+            Next: Review in Operations <ArrowRight aria-hidden size={19} />
+          </Link>
+        </Button>
+        <SummaryEmailModal
+          scope="job"
+          jobId={record.jobId}
+          trigger={
+            <Button type="button" variant="secondary">
+              <Mail aria-hidden size={18} />
+              Summarize &amp; email
+            </Button>
+          }
+        />
+      </div>
       <ul className="divide-y divide-line">
         {record.actions.map((source) => {
           const action = actions.find((item) => item.id === source.id) ?? source;
           return (
             <li className="py-2" key={action.id}>
-              <p
-                className="text-sm font-semibold"
-                style={{ color: action.status === 'blocked' ? 'var(--danger)' : 'var(--muted)' }}
-              >
-                {decisions[action.status]}
-              </p>
-              <p className="flex flex-wrap justify-between gap-x-2 font-semibold">
+              <StatusBadge status={action.status} fallback={decisions[action.status]} />
+              <p className="mt-1 flex flex-wrap justify-between gap-x-2 font-semibold">
                 {action.title}
                 {action.amountCents !== null && (
                   <Amount cents={action.amountCents} basis={action.basis} />

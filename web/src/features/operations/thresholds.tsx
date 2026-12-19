@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import type { AuditEvent, Candidate } from '@/contracts/events';
 import { initialPolicy, type Policy } from '@/contracts/policy';
@@ -7,10 +7,11 @@ import { euros } from '@/rules/common';
 import { isReplayEligible, replay } from '@/rules/governance';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
+import { Slider, Switch } from '@/ui/primitives/controls';
 import { amount, dateLabel, isClosed, type RecordItem } from './records';
 import s from './operations.module.css';
 
-const minimumDecisions = 5;
+export const minimumDecisions = 3;
 
 export function compareThresholds(events: AuditEvent[], activeCents: number) {
   const rows = replay(events);
@@ -77,10 +78,30 @@ export function ReplayPanel({
         </table>
       )}
       {!sufficient ? (
-        <p className={s.subtle}>
-          Not enough data. Replay requires at least {minimumDecisions} comparable decisions below{' '}
-          {euros(initialPolicy.autoCents)} incl. VAT.
-        </p>
+        <div className={s.replayProgress} aria-live="polite">
+          <div className={s.replayProgressHead}>
+            <span>
+              {total} / {minimumDecisions} comparable decisions recorded
+            </span>
+          </div>
+          <div
+            className={s.progressTrack}
+            role="progressbar"
+            aria-valuenow={total}
+            aria-valuemin={0}
+            aria-valuemax={minimumDecisions}
+            aria-label="Replay readiness"
+          >
+            <span
+              className={s.progressFill}
+              style={{ width: `${Math.min(100, (total / minimumDecisions) * 100)}%` }}
+            />
+          </div>
+          <p className={s.subtle}>
+            Not enough data. Replay requires at least {minimumDecisions} comparable decisions below{' '}
+            {euros(initialPolicy.autoCents)} incl. VAT.
+          </p>
+        </div>
       ) : !comparable ? (
         <p>The current threshold was not tested. No recommendation available.</p>
       ) : proposal ? (
@@ -115,6 +136,7 @@ function Limit({
   min = 0,
   max,
   step,
+  disabled,
   change,
 }: {
   label: string;
@@ -122,25 +144,29 @@ function Limit({
   min?: number;
   max: number;
   step: number;
+  disabled?: boolean;
   change: (value: number) => void;
 }) {
+  const id = useId();
   return (
-    <label className={s.limit}>
-      <span>{label}</span>
+    <div className={s.limit}>
+      <label htmlFor={id}>{label}</label>
       <strong>{euros(value)}</strong>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        aria-label={label}
-        aria-valuetext={euros(value)}
-        onChange={(event) => change(event.target.valueAsNumber)}
-      />
+      <div className={s.sliderWrap}>
+        <Slider
+          id={id}
+          ariaLabel={label}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          disabled={disabled}
+          onValueChange={change}
+        />
+      </div>
       <span className={s.subtle}>{euros(min)}</span>
       <span className={s.subtle}>{euros(max)}</span>
-    </label>
+    </div>
   );
 }
 
@@ -158,12 +184,28 @@ function Preview({ candidate, limit }: { candidate: Candidate; limit: number }) 
   );
 }
 
-export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem }) {
+export function Thresholds({
+  desk,
+  item,
+  defaultOpen = false,
+}: {
+  desk: Workbench;
+  item?: RecordItem;
+  defaultOpen?: boolean;
+}) {
   const { policy, events, capabilities, storage } = desk;
-  const [draft, update] = useState<Policy>();
+  const canShare = storage === 'postgres' && capabilities.liveInternal;
+  const modeId = useId();
+  const [draft, update] = useState<Policy | undefined>(() =>
+    defaultOpen ? { ...policy, mode: canShare ? policy.mode : 'shadow' } : undefined,
+  );
+  const [openedFromDefault, setOpenedFromDefault] = useState(defaultOpen);
+  if (defaultOpen && !openedFromDefault) {
+    setOpenedFromDefault(true);
+    update((current) => current ?? { ...policy, mode: canShare ? policy.mode : 'shadow' });
+  }
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState(false);
-  const canShare = storage === 'postgres' && capabilities.liveInternal;
   const changed = draft && policy.version !== draft.version;
   const dirty =
     draft &&
@@ -208,7 +250,7 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
         update(open ? { ...policy, mode: canShare ? policy.mode : 'shadow' } : undefined);
       }}
       trigger={
-        <button className={s.link}>
+        <button type="button" className={s.link}>
           <SlidersHorizontal size={17} aria-hidden />
           Thresholds &amp; replay
         </button>
@@ -228,6 +270,7 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
               max={initialPolicy.autoCents}
               value={draft.autoCents}
               step={2500}
+              disabled={saving}
               change={(autoCents) => update({ ...draft, autoCents })}
             />
             <p className={s.subtle}>
@@ -236,16 +279,20 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
             </p>
             {preview && <Preview candidate={preview} limit={draft.autoCents} />}
             {canShare && (
-              <label className={s.mode}>
-                <input
-                  type="checkbox"
+              <div className={s.mode}>
+                <Switch
+                  id={modeId}
                   checked={draft.mode === 'live_internal'}
-                  onChange={(e) =>
-                    update({ ...draft, mode: e.target.checked ? 'live_internal' : 'shadow' })
+                  disabled={saving}
+                  ariaLabel="Allow internal follow-up tasks without contacting customers"
+                  onCheckedChange={(checked) =>
+                    update({ ...draft, mode: checked ? 'live_internal' : 'shadow' })
                   }
                 />
-                Allow internal follow-up tasks without contacting customers.
-              </label>
+                <label htmlFor={modeId}>
+                  Allow internal follow-up tasks without contacting customers.
+                </label>
+              </div>
             )}
             <details className={s.details}>
               <summary>
@@ -258,6 +305,7 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
                 max={initialPolicy.financeCents}
                 value={draft.financeCents}
                 step={5000}
+                disabled={saving}
                 change={(financeCents) => update({ ...draft, financeCents })}
               />
               <Limit
@@ -265,6 +313,7 @@ export function Thresholds({ desk, item }: { desk: Workbench; item?: RecordItem 
                 max={initialPolicy.quoteCents}
                 value={draft.quoteCents}
                 step={50000}
+                disabled={saving}
                 change={(quoteCents) => update({ ...draft, quoteCents })}
               />
               <p className={s.subtle}>

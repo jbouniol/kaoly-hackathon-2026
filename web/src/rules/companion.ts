@@ -151,7 +151,6 @@ const FR_WORDS = new Set([
   'peux',
   'faut',
   'dois',
-  'elle',
   'sil',
   'te',
   'plait',
@@ -702,9 +701,14 @@ function matchFr(
   hasPrior: boolean,
   topic: Topic,
 ): { slot: SlotKey | 'repeat'; topic?: Topic } {
+  // A leak inspection or tightness test request is not an active-leak emergency.
+  const qSafe = q.replace(
+    /\b(?:controle\w*|test\w*|verification|bilan|rapport)\s+(?:de|d|des)\s+fuites?\b/g,
+    'controle',
+  );
   if (
-    /\b(danger|fumee|incendie|fuite|electri\w*|shunt\w*|demonter|ouvrir|brancher|recharger|pression|vanne|court circuit)\b/.test(
-      q,
+    /\b(danger|fumee|incendie|fuites?|electri\w*|shunt\w*|demonter|ouvrir|brancher|recharger|pression|vanne|court circuit)\b/.test(
+      qSafe,
     )
   )
     return { slot: 'fixed:caution' };
@@ -722,18 +726,15 @@ function matchFr(
   if (/\b(date|quand|jour)\b/.test(q) && /\b(remplac\w*|pose\w*|repar\w*)\b/.test(q))
     return { slot: 'history', topic: 'history' };
   if (/\b(quand|horaire|heure|creneau)\b/.test(q)) return { slot: 'schedule', topic: 'schedule' };
-  if (
-    /\b(historique|remplac\w*|doublon|precedent\w*|deja|dernier passage|retour)\b/.test(q) &&
-    hasPrior
-  )
+  if (/\b(historique|remplac\w*|doublon|precedent\w*|deja|dernier passage|retour)\b/.test(qSafe))
     return { slot: 'history', topic: 'history' };
   if (
-    /\b(stock|pieces?|carte|magasin|livr\w*|paris|lyon|disponib\w*|commander)\b/.test(q) ||
-    (job.expectedPart && /\b(elle est ou|ou est elle|ou la trouver)\b/.test(q))
+    /\b(stock|pieces?|carte|magasin|livr\w*|paris|lyon|disponib\w*|commander)\b/.test(qSafe) ||
+    (job.expectedPart && /\b(elle est ou|ou est elle|ou la trouver)\b/.test(qSafe))
   )
     return { slot: 'stock', topic: 'stock' };
-  if (/\b(plaque|charge|fluide|gaz|kilos?|kilogrammes?|kg|etancheite|controle\w*)\b/.test(q)) {
-    if (/\b(etancheite|controle\w*)\b/.test(q) && job.asset.chargeGrams !== null)
+  if (/\b(plaque|charge|fluide|gaz|kilos?|kilogrammes?|kg|etancheite|controle\w*)\b/.test(qSafe)) {
+    if (/\b(etancheite|controle\w*)\b/.test(qSafe) && job.asset.chargeGrams !== null)
       return { slot: 'inspection', topic: 'plate' };
     return { slot: 'plate', topic: 'plate' };
   }

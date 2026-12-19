@@ -1,0 +1,91 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  min-width: 140px;
+  padding: 8px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.trigger:hover:not([data-disabled]) {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 4%, var(--paper));
+}
+
+.trigger[data-placeholder] {
+  color: var(--muted);
+}
+
+.trigger[data-disabled] {
+  cursor: not-allowed;
+  color: var(--muted);
+  background: var(--carbon);
+  border-style: dashed;
+}
+
+.icon {
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+}
+
+.content {
+  z-index: 120;
+  min-width: var(--radix-select-trigger-width);
+  max-height: min(320px, var(--radix-select-content-available-height));
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--elevated);
+  color: var(--ink);
+  box-shadow: 0 6px 24px rgb(6 22 32 / 0.16);
+}
+
+.viewport {
+  padding: 4px;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+  padding: 7px 32px 7px 10px;
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 1.3;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.item[data-highlighted] {
+  background: var(--carbon);
+  color: var(--ink);
+}
+
+.item[data-state='checked'] {
+  font-weight: 600;
+}
+
+.indicator {
+  position: absolute;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--success);
+}

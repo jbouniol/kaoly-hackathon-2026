@@ -1,7 +1,7 @@
 import type { Action, Candidate, CaseFile, Queue, Review } from '@/contracts/events';
 import type { Job } from '@/contracts/snapshot';
 import type { Workbench } from '@/contracts/workbench';
-import { vatLabel } from '@/rules/common';
+import { ACTION_STATUS_LABELS, normalizeText, vatLabel } from '@/rules/common';
 
 export const queues: Record<Queue, string> = {
   field: 'Field',
@@ -10,14 +10,11 @@ export const queues: Record<Queue, string> = {
   parts: 'Parts',
 };
 
-export const states: Record<Action['status'], string> = {
-  draft: 'Draft',
-  pending: 'To approve',
-  blocked: 'To verify',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  applied_internal: 'Task created',
-};
+export function isQueue(value: string | null): value is Queue {
+  return value !== null && Object.hasOwn(queues, value);
+}
+
+export const states: Record<Action['status'], string> = ACTION_STATUS_LABELS;
 
 export type RecordItem = {
   id: string;
@@ -119,5 +116,20 @@ export function isClosed(action: Action) {
     action.status === 'approved' ||
     action.status === 'rejected' ||
     action.status === 'applied_internal'
+  );
+}
+
+export function searchText(item: RecordItem): string {
+  return normalizeText(
+    [
+      item.title,
+      item.record?.note,
+      item.job?.techName,
+      item.job?.branch,
+      item.action?.title,
+      item.candidate?.detail,
+      item.candidate?.entityRef,
+      item.job?.id,
+    ].join(' '),
   );
 }

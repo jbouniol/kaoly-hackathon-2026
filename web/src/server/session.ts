@@ -83,7 +83,11 @@ export function setCookie(ctx: ApiContext, token: string) {
   );
 }
 
-export function route(operation: string, handler: (ctx: ApiContext) => Promise<unknown>) {
+export function route(
+  operation: string,
+  handler: (ctx: ApiContext) => Promise<unknown>,
+  options: { readState?: boolean } = {},
+) {
   return async (request: Request): Promise<Response> => {
     const started = performance.now();
     const url = new URL(request.url);
@@ -134,7 +138,7 @@ export function route(operation: string, handler: (ctx: ApiContext) => Promise<u
         key: key ?? meta.requestId,
         state: emptyState(),
       };
-      if (shared && !opening) ctx.state = await readState(ctx);
+      if (shared && !opening && options.readState !== false) ctx.state = await readState(ctx);
       const data = await handler(ctx);
       return Response.json({ data, meta }, { headers });
     } catch (error) {
@@ -143,6 +147,13 @@ export function route(operation: string, handler: (ctx: ApiContext) => Promise<u
           ? error
           : new ApiError(500, 'internal', 'Service unavailable. Please try again.', true);
       status = failure.status;
+      if (status >= 500) {
+        console.error('simply.api.error', {
+          operation,
+          code: failure.code,
+          status: failure.status,
+        });
+      }
       if (status === 429) headers.set('Retry-After', '60');
       if (opening && failure.code === 'expired') {
         headers.set(

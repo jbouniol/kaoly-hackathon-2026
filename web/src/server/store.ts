@@ -89,7 +89,13 @@ export async function rpc<T>(
       p_input: input,
     }),
   }).catch(() => null);
-  if (!response?.ok) throw unavailable;
+  if (!response?.ok) {
+    console.error('simply.store.failure', {
+      operation,
+      status: response?.status ?? 'network',
+    });
+    throw unavailable;
+  }
   const parsed = resultSchema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) throw unavailable;
   if ('error' in parsed.data) {
@@ -111,5 +117,13 @@ export async function readState(ctx: ApiContext, open = false) {
 export async function recordUsage(ctx: ApiContext, usage: Usage): Promise<void> {
   if (ctx.meta.storage === 'postgres') {
     await rpc(ctx, 'usage', { usage: usageSchema.parse(usage) }, z.null());
+  }
+}
+
+export async function recordUsageSafe(ctx: ApiContext, usage: Usage): Promise<void> {
+  try {
+    await recordUsage(ctx, usage);
+  } catch {
+    console.warn('simply.usage.dropped', { operation: usage.operation });
   }
 }

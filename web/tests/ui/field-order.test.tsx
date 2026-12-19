@@ -5,6 +5,7 @@ import { catalogSchema, jobSchema, manifestSchema } from '@/contracts/snapshot';
 import { emptyFacts, type CaseFile } from '@/contracts/events';
 import { initialPolicy } from '@/contracts/policy';
 import { evaluate } from '@/rules';
+import { localDuration } from '@/features/field/duration';
 import { searchJobs } from '@/features/field/labels';
 import { WorkOrder } from '@/features/field/work-order';
 import { Shell } from '@/ui/shell';
@@ -108,7 +109,16 @@ describe('Field work order', () => {
     expect(html).toContain('€217 excl. VAT');
     expect(html).toContain('€145 excl. VAT');
     expect(html).not.toContain('Leak test done');
-    expect(html).toContain('View in Operations');
+    expect(html).toContain('Next: Review in Operations');
+    expect(html).toContain('/operations?case=test');
+    expect(html).toContain('Summarize &amp; email');
     expect(render({ cases: [record] })).not.toContain(record.note);
+  });
+  it('parses minimal French work durations without affecting unsafe clauses', () => {
+    expect(localDuration('Durée : 1h30')?.minutes).toBe(90);
+    expect(localDuration('Durée : une heure')?.minutes).toBe(60);
+    expect(localDuration('Durée : une demi-heure')?.minutes).toBe(30);
+    expect(localDuration('45 min sur place')?.minutes).toBe(45);
+    expect(localDuration('15h30 sur place')).toBeNull();
   });
 });

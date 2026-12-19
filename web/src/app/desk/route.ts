@@ -8,15 +8,19 @@ export function GET(req: NextRequest) {
   const offset = Number(params.get('offset') ?? 0);
   if (!Number.isSafeInteger(offset) || offset < 0)
     return Response.json({ error: 'Invalid offset' }, { status: 400 });
-  const headers = {
-    'Cache-Control': 'public, max-age=0, must-revalidate',
-    'Vercel-CDN-Cache-Control': 'public, s-maxage=300',
-  };
+  const immutable = params.get('v') === manifest.snapshotId;
+  const headers: Record<string, string> = immutable
+    ? { 'Cache-Control': 'public, max-age=31536000, immutable' }
+    : {
+        'Cache-Control': 'public, max-age=0, must-revalidate',
+        'Vercel-CDN-Cache-Control': 'public, s-maxage=300',
+      };
   if (section === 'queue') {
     const items = candidates.slice(offset, offset + pageSize);
     return Response.json(
       {
         items,
+        total: candidates.length,
         next: offset + items.length < candidates.length ? offset + items.length : null,
         snapshotId: manifest.snapshotId,
       },

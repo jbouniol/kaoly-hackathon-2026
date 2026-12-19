@@ -1,5 +1,4 @@
 .desk {
-  --desk: color-mix(in srgb, var(--carbon) 55%, var(--paper));
   background: var(--desk);
   min-height: calc(100svh - 72px);
   padding: 32px 32px calc(48px + env(safe-area-inset-bottom));
@@ -97,10 +96,65 @@
   margin-top: 16px;
   text-wrap: balance;
 }
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.urgent {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, var(--paper));
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.statusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 2px;
+}
 .status {
   font-size: 18px;
   line-height: 26px;
   color: var(--muted);
+}
+.weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+  background: var(--carbon);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.weatherWatch {
+  border-color: color-mix(in srgb, var(--copper) 45%, transparent);
+  background: color-mix(in srgb, var(--copper) 10%, var(--paper));
+  color: var(--copper);
+  font-weight: 600;
+}
+.equipmentIcon {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  flex: none;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--carbon);
+  color: var(--ink);
 }
 .equipment {
   border-block: 1px solid var(--line);
@@ -171,6 +225,24 @@
   display: grid;
   gap: 12px;
   margin-top: 24px;
+}
+.cue {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+.callRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.textCall {
+  width: 100%;
+  min-height: 72px;
+  gap: 8px;
+  font-size: 18px;
+  line-height: 24px;
 }
 .history {
   min-width: 0;
@@ -397,7 +469,18 @@
   grid-column: 1/-1;
 }
 @media (max-width: 600px) {
+  .callRow {
+    grid-template-columns: 1fr;
+  }
+  .textCall {
+    min-height: 52px;
+  }
+  .reportChoices {
+    grid-template-columns: 1fr;
+  }
   .reportChoices .write {
+    grid-column: auto;
+    grid-row: auto;
     padding: 8px 6px;
     gap: 6px;
     font-size: 16px;

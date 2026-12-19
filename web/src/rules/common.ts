@@ -69,3 +69,25 @@ export function euros(cents: number): string {
 export function getPart(catalog: Catalog, ref: string): Part | undefined {
   return Object.hasOwn(catalog.parts, ref) ? catalog.parts[ref] : undefined;
 }
+
+export function normalizeText(text: string): string {
+  return text.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{M}/gu, '');
+}
+
+export function formatKg(grams: number): string {
+  return `${(grams / 1000).toLocaleString('en-GB')} kg`;
+}
+
+export const ACTION_STATUS_LABELS: Record<Action['status'], string> = {
+  draft: 'Draft',
+  pending: 'To approve',
+  blocked: 'To verify',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  applied_internal: 'Internal task created',
+};
+
+export const DEMO_SCENARIOS = [
+  { jobId: 'PLAN-2026-0001', label: 'Dylan · Probable duplicate' },
+  { jobId: 'PLAN-2026-0157', label: 'Yasmine · R404A out of contract' },
+] as const;

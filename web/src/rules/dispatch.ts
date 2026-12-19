@@ -8,10 +8,10 @@ function stockLine(part: Part): string {
 }
 
 /** priorReturns contains only resolved returns on the same asset with documented installations. */
-export function duplicateReview(job: Job, catalog: Catalog, coverage: Coverage): Proposal[] {
+export function findPriorReturn(job: Job) {
   const { parentVisit, expectedPart, priorReturns } = job;
-  if (job.type !== 'revisite' || !expectedPart || !parentVisit) return [];
-  const prior = priorReturns.find(
+  if (job.type !== 'revisite' || !expectedPart || !parentVisit) return undefined;
+  return priorReturns.find(
     (item) =>
       item.id !== parentVisit.id &&
       item.outcome === 'resolu' &&
@@ -19,7 +19,12 @@ export function duplicateReview(job: Job, catalog: Catalog, coverage: Coverage):
       item.date < job.date &&
       item.partRefs.includes(expectedPart),
   );
-  if (!prior) return [];
+}
+
+export function duplicateReview(job: Job, catalog: Catalog, coverage: Coverage): Proposal[] {
+  const { parentVisit, expectedPart } = job;
+  const prior = findPriorReturn(job);
+  if (!prior || !expectedPart || !parentVisit) return [];
   const part = getPart(catalog, expectedPart);
   const sameSymptom =
     parentVisit.symptom.trim() && prior.symptom.trim() === parentVisit.symptom.trim();

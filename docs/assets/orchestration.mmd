@@ -1,29 +1,74 @@
 ---
-title: Build & Operations
+title: Brévane Simply — AI Orchestration & Runtime Architecture
 ---
 flowchart LR
   subgraph Build["Build time"]
     direction TB
-    Data["Profile 20 source tables from Paris and Lyon"] --> Schema["Shared schemas for types, sources and review states"]
-    Policy["Check policies against interviews"] --> Schema
-    Schema --> Index["Data: jobs and stock"]
-    Schema --> Rules["Rules and API: controls"]
-    Schema --> Views["Web app: three roles"]
-    Index --> Tests["Check source rows, schemas and rule boundaries"]
-    Rules --> Tests
-    Views --> Tests
-    Tests --> Deploy["Vercel release with a versioned snapshot"]
-    Deploy --> QA["Browser QA: mobile and desktop checks"]
-    QA -. corrections .-> Schema
+    Data["Profile 20 Paris/Lyon CSVs and JSONL exports"] --> Contracts["Frozen shared contracts (Zod schemas, TypeScript 2026 rules, SQL RPC migration)"]
+    Policy["Policy docs and interviews (tariffs, F-Gas, warranties, safeguard)"] --> Contracts
+
+    subgraph Tracks["Parallel build tracks (6 disjoint scopes)"]
+      direction TB
+      T1["Data and crosswalk pipeline"]
+      T2["Backend, Gemini, compression and Supabase"]
+      T3["Design system and UI"]
+      T4["Field voice and camera"]
+      T5["Operations and management charts"]
+      T6["Docs and orchestration chart"]
+    end
+
+    Contracts --> T1
+    Contracts --> T2
+    Contracts --> T3
+    Contracts --> T4
+    Contracts --> T5
+    Contracts --> T6
+
+    T1 --> Checks["Deterministic checks (pytest, vitest, eslint, tsc, next build, diff audit)"]
+    T2 --> Checks
+    T3 --> Checks
+    T4 --> Checks
+    T5 --> Checks
+    T6 --> Checks
+
+    Checks --> Deploy["Vercel production deploy (cdg1)"]
+    Deploy --> QA["Browser QA (desktop and mobile, light and dark)"]
+    QA -. "QA corrections" .-> Contracts
   end
-  subgraph Operations["Runtime"]
+
+  subgraph Runtime["Runtime (Brévane Simply)"]
     direction TB
-    Field["Field technician: French note or available media"] --> Extract["Optional multimodal extraction: propose facts for review"]
-    Field --> Facts["Manual entry or confirmation"]
-    Extract --> Facts
-    Facts --> Checks["Deterministic checks: rates, coverage, parts and possible repeat visits"]
-    Snapshot["Paris and Lyon: indexed snapshot"] --> Checks
-    Checks --> Review["Operations: approve, hold or reject with a reason"]
-    Review --> Log["Decision log and management view: events separate from cash scenarios"]
+    Field["Field technician (Call companion gemini-4-live + 1 fps camera w/ frame-diff, Instant text gemini-helium, Dictate 120s w/ gemini-transcribe-1 fallback, Senior SOS, Open-Meteo weather)"]
+    Compress["Algorithmic token compression (prune + alias + tabular, sliding window, 16x12 video frame-diff)"]
+    Extract["Optional extraction (gemini-helium, thinking_level minimal, citation check)"]
+    Confirm["Technician fact confirmation (manual entry works independently)"]
+    Snapshot["Paris and Lyon indexed snapshot (read-only)"]
+    Rules["Deterministic 2026 rules engine (rates, contracts, warranties, F-Gas, repeat-visit detection, governance caps)"]
+    DB["Supabase Postgres (RLS 11/11, RPC-only, QR device pairing, session-scoped quotas)"]
+    Ops["Operations review (4 queues, approve/hold/reject + reason, thresholds and replay)"]
+    Mgmt["Management and Governance (cash/profit bridge, printable Court Brief for Me Dorval, AI Activity and Compression Log, summaries and sandbox email dispatch)"]
+
+    Field --> Compress
+    Compress --> Extract
+    Extract --> Confirm
+    Field -. "Manual entry bypass" .-> Confirm
+    Confirm --> Rules
+    Snapshot --> Rules
+    Rules --> Ops
+    Ops --> Mgmt
+    Field -. "QR pairing and quotas" .-> DB
+    Extract -. "Usage, compression ratio, SHA-256 digest" .-> DB
+    Rules <--> DB
+    Ops <--> DB
+    DB --> Mgmt
   end
-  Build --> Operations
+
+  Deploy --> Snapshot
+
+  classDef nodeCard fill:#e7f0f2,stroke:#173b50,color:#173b50,stroke-width:1.4px;
+  classDef hitl fill:#fdf5ef,stroke:#9a461d,color:#9a461d,stroke-width:1.8px;
+  classDef verified fill:#edf6f2,stroke:#14614a,color:#14614a,stroke-width:1.8px;
+
+  class Data,Policy,Contracts,T1,T2,T3,T4,T5,T6,Deploy,Field,Extract,Snapshot,DB nodeCard;
+  class QA,Compress,Confirm,Ops hitl;
+  class Checks,Rules,Mgmt verified;

@@ -1,0 +1,172 @@
+digraph BrevaneSimply {
+  graph [
+    label="Brévane Simply — AI Orchestration & Runtime Architecture",
+    labelloc=t,
+    fontsize=18,
+    fontname="Helvetica",
+    fontcolor="#173b50",
+    bgcolor="#faf7ef",
+    rankdir=LR,
+    pad="0.35",
+    nodesep="0.32",
+    ranksep="0.52",
+    splines=ortho,
+    compound=true
+  ];
+
+  node [
+    shape=box,
+    style="rounded,filled",
+    fontname="Helvetica",
+    fontsize=10.5,
+    fillcolor="#e7f0f2",
+    color="#173b50",
+    fontcolor="#173b50",
+    penwidth=1.4,
+    margin="0.14,0.09"
+  ];
+
+  edge [
+    fontname="Helvetica",
+    fontsize=9,
+    color="#50636d",
+    fontcolor="#50636d",
+    penwidth=1.3,
+    arrowsize=0.75
+  ];
+
+  subgraph cluster_build {
+    label="Build time";
+    labeljust=l;
+    fontsize=13;
+    fontcolor="#173b50";
+    style="rounded,filled";
+    fillcolor="#f0ebe0";
+    color="#173b50";
+    penwidth=1.2;
+    margin=16;
+
+    b_data [label="20 Paris/Lyon CSVs\n& JSONL exports\nProfile both branches"];
+    b_policy [label="Policy docs & interviews\nTariffs, contracts, F-Gas,\nwarranties, safeguard"];
+    b_contracts [label="Frozen shared contracts\nZod schemas · TS 2026 rules\nSQL RPC migration"];
+
+    subgraph cluster_tracks {
+      label="Parallel build tracks (6 disjoint scopes)";
+      fontsize=10;
+      fontcolor="#50636d";
+      style="rounded,dashed,filled";
+      fillcolor="#faf7ef";
+      color="#94a5ab";
+      margin=10;
+
+      t_data [label="Data & crosswalk\npipeline"];
+      t_backend [label="Backend, Gemini,\ncompression & Supabase"];
+      t_ui [label="Design system\n& UI"];
+      t_field [label="Field voice\n& camera"];
+      t_ops [label="Operations &\nmanagement charts"];
+      t_docs [label="Docs & orchestration\nchart"];
+    }
+
+    b_checks [
+      label="Deterministic checks\npytest · vitest · eslint · tsc\nnext build · diff audit",
+      fillcolor="#edf6f2",
+      color="#14614a",
+      fontcolor="#14614a",
+      penwidth=1.8
+    ];
+    b_deploy [label="Vercel production deploy\nNext.js (cdg1)\n+ versioned snapshot"];
+    b_qa [
+      label="Browser QA\nDesktop & mobile\nLight & dark themes",
+      fillcolor="#fdf5ef",
+      color="#9a461d",
+      fontcolor="#9a461d",
+      penwidth=1.8
+    ];
+
+    b_data -> b_contracts;
+    b_policy -> b_contracts;
+    b_contracts -> t_data;
+    b_contracts -> t_backend;
+    b_contracts -> t_ui;
+    b_contracts -> t_field;
+    b_contracts -> t_ops;
+    b_contracts -> t_docs;
+    t_data -> b_checks;
+    t_backend -> b_checks;
+    t_ui -> b_checks;
+    t_field -> b_checks;
+    t_ops -> b_checks;
+    t_docs -> b_checks;
+    b_checks -> b_deploy;
+    b_deploy -> b_qa;
+    b_qa -> b_contracts [label="QA feedback", style=dashed, color="#9a461d", fontcolor="#9a461d", constraint=false];
+  }
+
+  subgraph cluster_runtime {
+    label="Runtime (Brévane Simply)";
+    labeljust=l;
+    fontsize=13;
+    fontcolor="#173b50";
+    style="rounded,filled";
+    fillcolor="#f0ebe0";
+    color="#173b50";
+    penwidth=1.2;
+    margin=16;
+
+    r_field [label="Field technician (EN/FR)\nCall companion: gemini-4-live + 1 fps cam\nInstant text: gemini-helium (parked)\nDictate 120s: gemini-transcribe-1 fallback\nSenior SOS · Open-Meteo weather"];
+    r_compress [
+      label="Algorithmic token compression\nPrune + alias + tabular\nSliding-window digest\n16x12 video frame-diff gate",
+      fillcolor="#fdf5ef",
+      color="#9a461d",
+      fontcolor="#9a461d",
+      penwidth=1.8
+    ];
+    r_extract [label="Optional extraction\ngemini-helium (minimal)\nGrounded JSON + citations"];
+    r_confirm [
+      label="Technician fact confirmation\nReview proposed facts or\nenter details manually",
+      fillcolor="#fdf5ef",
+      color="#9a461d",
+      fontcolor="#9a461d",
+      penwidth=1.8
+    ];
+    r_snapshot [label="Paris & Lyon snapshot\nVersioned read-only JSON"];
+    r_rules [
+      label="Deterministic 2026 rules\nRates, contracts, warranties,\nF-Gas, repeat-visit detection,\ngovernance caps",
+      fillcolor="#edf6f2",
+      color="#14614a",
+      fontcolor="#14614a",
+      penwidth=1.8
+    ];
+    r_db [label="Supabase Postgres\nRLS 11/11 · RPC-only\nQR device pairing\nSession-scoped quotas"];
+    r_ops [
+      label="Operations review\n4 queues · approve/hold/reject\n+ mandatory reason\nThresholds & replay",
+      fillcolor="#fdf5ef",
+      color="#9a461d",
+      fontcolor="#9a461d",
+      penwidth=1.8
+    ];
+    r_mgmt [
+      label="Management & Governance\nCash/profit bridge · Court Brief (Me Dorval)\nAI Activity & Compression Log\nSummaries & sandbox email dispatch",
+      fillcolor="#edf6f2",
+      color="#14614a",
+      fontcolor="#14614a",
+      penwidth=1.8
+    ];
+
+    r_field -> r_compress;
+    r_compress -> r_extract;
+    r_extract -> r_confirm;
+    r_field -> r_confirm [label="manual bypass", style=dashed];
+    r_confirm -> r_rules;
+    r_snapshot -> r_rules;
+    r_rules -> r_ops;
+    r_ops -> r_mgmt;
+    r_field -> r_db [label="QR pairing & quotas", style=dashed];
+    r_extract -> r_db [label="usage & SHA-256", style=dashed];
+    r_rules -> r_db [dir=both];
+    r_ops -> r_db [dir=both];
+    r_db -> r_mgmt;
+  }
+
+  b_deploy -> r_snapshot [label="verified release & snapshot", color="#173b50", fontcolor="#173b50", penwidth=1.8];
+}

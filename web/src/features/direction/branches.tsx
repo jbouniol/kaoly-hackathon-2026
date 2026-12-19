@@ -1,5 +1,6 @@
 import type { Workbench } from '@/contracts/workbench';
 import { shortDate } from '@/rules/common';
+import { ScheduleMixChart } from './charts';
 import { Crosswalk, intersiteGroups } from './crosswalk';
 import styles from './direction.module.css';
 
@@ -25,17 +26,17 @@ export function Branches({ work }: { work: Workbench }) {
         </p>
       </header>
       <figure>
-        <svg
-          viewBox="0 0 600 88"
-          aria-hidden="true"
-          className={styles.fork}
-          preserveAspectRatio="none"
-        >
-          <path d="M300 6V22 Q300 42 280 42 H172 Q150 42 150 64 V80 M300 22 Q300 42 320 42 H428 Q450 42 450 64 V80" />
-          <circle cx="300" cy="6" r="5" />
-          <circle cx="150" cy="80" r="5" />
-          <circle cx="450" cy="80" r="5" />
-        </svg>
+        <div className={styles.forkWrap} aria-hidden="true">
+          <svg viewBox="0 0 600 88" className={styles.fork} preserveAspectRatio="none">
+            <path
+              vectorEffect="non-scaling-stroke"
+              d="M300 6V22 Q300 42 280 42 H172 Q150 42 150 64 V82 M300 22 Q300 42 320 42 H428 Q450 42 450 64 V82"
+            />
+          </svg>
+          <span className={styles.forkDotTop} />
+          <span className={styles.forkDotLeft} />
+          <span className={styles.forkDotRight} />
+        </div>
         <div className={styles.sites}>
           {branches.map(({ city, branch, year }) => {
             const local = jobs.filter((job) => job.branch === branch);
@@ -61,6 +62,7 @@ export function Branches({ work }: { work: Workbench }) {
           </figcaption>
         )}
       </figure>
+      <ScheduleMixChart jobs={jobs} />
       {groups.length > 0 && <Crosswalk work={work} groups={groups} />}
       <details>
         <summary>Schedule source</summary>

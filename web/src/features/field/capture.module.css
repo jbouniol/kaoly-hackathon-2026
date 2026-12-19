@@ -52,6 +52,13 @@
   text-underline-offset: 3px;
 }
 
+.hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+
 .unavailable,
 .notice {
   margin: 0;

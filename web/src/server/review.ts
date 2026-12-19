@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { AuditEvent, Review } from '@/contracts/events';
 import { stateSchema } from '@/contracts/http';
 import type { Policy } from '@/contracts/policy';
-import { canAutomate, candidateAction, isReplayEligible } from '@/rules/governance';
+import { canAutomate, candidateAction, isReplayEligible, quoteVisa } from '@/rules/governance';
 import { euros } from '@/rules/common';
 import type { ApiContext } from './session';
 import { candidates } from './snapshot';
@@ -16,11 +16,22 @@ function eventBase() {
 export async function decide(ctx: ApiContext, review: Review) {
   const { state } = ctx;
   const candidate = candidates.find((c) => c.id === review.actionId);
+  const rawCaseAction = state.cases
+    .flatMap((record) => record.actions)
+    .find((a) => a.id === review.actionId);
+  const caseVisa =
+    rawCaseAction?.kind === 'quote' && rawCaseAction.status === 'draft'
+      ? quoteVisa(rawCaseAction.amountCents, state.policy)
+      : null;
+  const caseAction =
+    rawCaseAction && caseVisa && !rawCaseAction.reasons.includes(caseVisa)
+      ? { ...rawCaseAction, reasons: [...rawCaseAction.reasons, caseVisa] }
+      : rawCaseAction;
+  // Keep persisted state.actions untouched so simply_rpc's stored_item equality check succeeds;
+  // apply quoteVisa only on the unpersisted case fallback to match client projectActions.
   const action =
     state.actions.find((a) => a.id === review.actionId) ??
-    (candidate
-      ? candidateAction(candidate, state.policy)
-      : state.cases.flatMap((record) => record.actions).find((a) => a.id === review.actionId));
+    (candidate ? candidateAction(candidate, state.policy) : caseAction);
   if (!action) throw new ApiError(404, 'action_not_found', 'Action not found.');
   if (state.policy.mode === 'live_internal' && !ctx.meta.capabilities.liveInternal) {
     throw new ApiError(

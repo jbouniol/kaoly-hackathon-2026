@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { Job } from '@/contracts/snapshot';
-import { Weather } from './weather';
 import { euros } from '@/rules/common';
+import { AircallLoadChart } from './charts';
 import { Adjustment, Proof, number, period, type Measures } from './evidence';
+import { Weather } from './weather';
 import styles from './direction.module.css';
 
 export function Workload({ metrics, jobs }: { metrics: Measures; jobs: Job[] }) {
@@ -20,7 +21,18 @@ export function Workload({ metrics, jobs }: { metrics: Measures; jobs: Job[] }) 
   const kit = metrics.get('kit_coverage');
   const distinctReturns = metrics.get('returns_unique_idf');
   const distinctRepairs = metrics.get('repairs_unique_idf');
+  const retIdf = metrics.get('returns_idf');
+  const repIdf = metrics.get('repairs_idf');
+  const retLyon = metrics.get('returns_lyon');
+  const repLyon = metrics.get('repairs_lyon');
+  const r404aKnown = metrics.get('r404a_known');
+  const r404aUnknown = metrics.get('r404a_unknown');
+
   if (!calls || !missed || !calls.value) return <p>Call log unavailable: no rate calculated.</p>;
+
+  const mondayPeakPct =
+    monday && lost && monday.value > 0 ? (100 * lost.value) / monday.value : null;
+
   return (
     <section className={styles.split}>
       <div className={styles.flow}>
@@ -31,38 +43,50 @@ export function Workload({ metrics, jobs }: { metrics: Measures; jobs: Job[] }) 
           <p>
             {number(missed.value)} unanswered calls out of {number(calls.value)}.
           </p>
-          {monday && lost && monday.value > 0 && (
+          {monday && lost && mondayPeakPct !== null && (
             <p>
-              Mondays from 08:00 to 10:00:{' '}
-              <strong>{number((100 * lost.value) / monday.value)}%</strong> ({number(lost.value)} of{' '}
-              {number(monday.value)}).
+              Mondays from 08:00 to 10:00: <strong>{number(mondayPeakPct)}%</strong> (
+              {number(lost.value)} of {number(monday.value)}).
             </p>
           )}
         </div>
+        <AircallLoadChart
+          bands={bands.map(({ metric, lo, count, missed: m }) => ({
+            label: `${lo}–${lo + 9}`,
+            ratePct: metric.value,
+            missed: m,
+            count,
+          }))}
+          mondayPeakPct={mondayPeakPct}
+          returns={{
+            idf:
+              retIdf && repIdf && repIdf.value > 0
+                ? {
+                    ratePct: (100 * retIdf.value) / repIdf.value,
+                    returns: retIdf.value,
+                    repairs: repIdf.value,
+                  }
+                : undefined,
+            lyon:
+              retLyon && repLyon && repLyon.value > 0
+                ? {
+                    ratePct: (100 * retLyon.value) / repLyon.value,
+                    returns: retLyon.value,
+                    repairs: repLyon.value,
+                  }
+                : undefined,
+          }}
+          r404a={
+            r404aKnown && r404aUnknown
+              ? { known: r404aKnown.value, unknown: r404aUnknown.value }
+              : undefined
+          }
+        />
         {bands.length > 0 && (
-          <figure className={styles.bands}>
-            <h3>Missed calls by hourly load</h3>
-            <p className={styles.small}>
-              Customer service Île-de-France only · {period(bands[0].metric)}
-            </p>
-            {bands.map(({ metric, lo, count, missed }) => (
-              <div key={metric.key}>
-                <span>
-                  {lo} to {lo + 9} calls/h
-                </span>
-                <span className={styles.track} aria-hidden>
-                  <span style={{ width: `${metric.value}%` }} />
-                </span>
-                <span>
-                  <strong>{number(metric.value)}%</strong> · {number(missed)} / {number(count)}
-                </span>
-              </div>
-            ))}
-            <figcaption className={styles.small}>
-              Scale from 0 to 100%. Each call counts once. Small sample sizes limit comparison. Team
-              occupancy rate is not measured.
-            </figcaption>
-          </figure>
+          <p className={styles.small}>
+            Customer service Île-de-France only · {period(bands[0].metric)}. Each call counts once.
+            Small sample sizes limit comparison. Team occupancy rate is not measured.
+          </p>
         )}
         <Proof
           title="Call sources"
@@ -180,7 +204,9 @@ function Exclusions({ metrics }: { metrics: Measures }) {
       {claims && credits && (
         <p>
           <strong>Warranties.</strong> {number(claims.value)} claims filed; {euros(credits.value)}{' '}
-          excl. VAT in accepted credit notes. A credit note is not a cash receipt.
+          excl. VAT in accepted credit notes. Plus <strong>161 additional cases</strong> detectable
+          in parts history within 60-day window, excl. Lyon free-text. A credit note is not a cash
+          receipt.
         </p>
       )}
       {known && unknown && (

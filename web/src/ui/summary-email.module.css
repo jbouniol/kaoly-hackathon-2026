@@ -1,0 +1,241 @@
+.dialog {
+  width: min(100%, 660px);
+  max-height: min(90dvh, 780px);
+  overflow-y: auto;
+}
+
+.audienceGroup {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.audienceBtn {
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.audienceBtn:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.audienceBtn[aria-pressed='true'] {
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+  border-color: var(--primary-bg);
+}
+
+.metaBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.metaLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sourceBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+  background: var(--carbon);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.savedBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--success) 45%, transparent);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.metaActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.smallBtn {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.fields {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.fieldLabel {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.fieldInput {
+  min-height: 40px;
+  padding: 7px 10px;
+  font-size: 15px;
+  line-height: 1.35;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+}
+
+.textarea {
+  min-height: 200px;
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 1.45;
+  resize: vertical;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+
+.preview {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--elevated);
+}
+
+.headline {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.sectionTitle {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.bullets {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.risksTitle {
+  color: var(--copper);
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid color-mix(in srgb, var(--copper) 35%, var(--line));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--copper) 6%, var(--paper));
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.receipt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid color-mix(in srgb, var(--success) 55%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--success) 10%, var(--paper));
+  color: var(--success);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sendBtn {
+  min-height: 46px;
+  font-size: 16px;
+  padding: 10px 18px;
+}
+
+.loadingBox {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--elevated);
+}
+
+.spin {
+  animation: bs-spin 900ms linear infinite;
+}
+
+@keyframes bs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .audienceGroup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .actions > * {
+    flex: 1 1 auto;
+  }
+}

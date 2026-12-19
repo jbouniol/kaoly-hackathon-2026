@@ -1,12 +1,13 @@
-import { labeledSources } from './evidence';
-import { useState } from 'react';
-import { Check, Unlink, Link2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Check, ChevronsUpDown, Link2, Unlink } from 'lucide-react';
 import type { Workbench } from '@/contracts/workbench';
 import type { Group } from '@/contracts/snapshot';
 import type { Action, Candidate } from '@/contracts/events';
 import { Button } from '@/ui/primitives/button';
 import { Dialog } from '@/ui/primitives/dialog';
+import { SearchPicker, type SearchOption } from '@/ui/primitives/search-picker';
 import { SourceDrawer } from '@/ui/source-drawer';
+import { labeledSources } from './evidence';
 import styles from './direction.module.css';
 
 export function intersiteGroups(groups: Group[]) {
@@ -139,6 +140,25 @@ function LinkReview({
 export function Crosswalk({ groups, work }: { groups: Group[]; work: Workbench }) {
   const [selected, setSelected] = useState('');
   const group = groups.find((g) => g.siret === selected) ?? groups[0];
+  const options = useMemo<SearchOption[]>(
+    () =>
+      groups.map((g) => {
+        const label = g.members.map((m) => m.name).join(' / ');
+        const info = inspectLink(g, work);
+        return {
+          value: g.siret,
+          label,
+          subtitle: `SIRET ${g.siret} · ${g.members.length} records`,
+          badge: info.confirmed
+            ? 'Linked'
+            : info.action?.status === 'rejected'
+              ? 'Rejected'
+              : undefined,
+          searchText: `${g.siret} ${label} ${g.members.map((m) => m.branch).join(' ')}`,
+        };
+      }),
+    [groups, work],
+  );
   const { candidate, action, event, confirmed } = inspectLink(group, work);
   const rejected = action?.status === 'rejected';
   const canConfirm =
@@ -149,27 +169,49 @@ export function Crosswalk({ groups, work }: { groups: Group[]; work: Workbench }
     (action.status === 'draft' || action.status === 'pending');
   const state = confirmed ? 'Match confirmed' : rejected ? 'Match rejected' : 'Match to review';
   const StatusIcon = confirmed ? Check : rejected ? Unlink : Link2;
+  const currentLabel = group.members.map((m) => m.name).join(' / ');
   return (
     <section className={styles.crosswalk} aria-label="Match customer records">
-      <label className={styles.label} htmlFor="direction-link">
+      <span className={styles.label} id="direction-link-label">
         Customer records · {groups.length} SIRET numbers shared by both branches
-      </label>
-      <select id="direction-link" value={group.siret} onChange={(e) => setSelected(e.target.value)}>
-        {groups.map((g) => (
-          <option key={g.siret} value={g.siret}>
-            {g.members.map((m) => m.name).join(' / ')}
-          </option>
-        ))}
-      </select>
+      </span>
+      <SearchPicker
+        title="Select a shared SIRET"
+        description="Search by customer name or 14-digit SIRET number."
+        placeholder={`Search ${groups.length} shared SIRET records…`}
+        emptyText="No matching SIRET found."
+        options={options}
+        value={group.siret}
+        onSelect={setSelected}
+        trigger={
+          <button
+            type="button"
+            id="direction-link"
+            aria-labelledby="direction-link-label"
+            className={`${styles.pickerTrigger} ${styles.crosswalkPicker}`}
+          >
+            <span className={styles.pickerText}>
+              <strong>{currentLabel}</strong>
+              <span className={styles.small}>SIRET {group.siret}</span>
+            </span>
+            <ChevronsUpDown size={18} aria-hidden />
+          </button>
+        }
+      />
       <div
         className={styles.link}
         data-state={confirmed ? 'confirmed' : rejected ? 'rejected' : 'pending'}
       >
-        <svg aria-hidden="true" viewBox="0 0 600 56" preserveAspectRatio="none">
-          <path d="M150 4 V18 Q150 40 172 40 H295 M450 4 V18 Q450 40 428 40 H305" />
-          <circle cx="150" cy="4" r="3" />
-          <circle cx="450" cy="4" r="3" />
-        </svg>
+        <div className={styles.linkGraphic} aria-hidden="true">
+          <svg viewBox="0 0 600 56" preserveAspectRatio="none">
+            <path
+              vectorEffect="non-scaling-stroke"
+              d="M150 4 V18 Q150 40 172 40 H295 M450 4 V18 Q450 40 428 40 H305"
+            />
+          </svg>
+          <span className={styles.linkDotLeft} />
+          <span className={styles.linkDotRight} />
+        </div>
         {(['Gennevilliers', 'Vénissieux'] as const).map((branch) => (
           <p className={styles.member} key={branch}>
             <span>{branch}</span>

@@ -7,6 +7,7 @@ import {
   metricSchema,
   crosswalkSchema,
   historySchema,
+  type HistoryItem,
 } from '@/contracts/snapshot';
 import { candidateSchema } from '@/contracts/events';
 import derived from '../../derived/summary.json';
@@ -25,8 +26,11 @@ if (manifest.snapshotId !== derived.snapshotId || manifest.rulesVersion !== deri
   throw new Error('Stale billing summary. Regenerate with pnpm run data:derive.');
 }
 export const metrics = z.array(metricSchema).parse([...measures, ...derived.metrics]);
-export const { groups } = crosswalkSchema.parse(crosswalk);
-export async function loadHistory() {
-  const history = await import('../../generated/v1/history.json');
-  return z.array(historySchema).parse(history.default);
+export const groups = crosswalkSchema.shape.groups.parse((crosswalk as { groups: unknown }).groups);
+let historyPromise: Promise<HistoryItem[]> | undefined;
+export function loadHistory() {
+  historyPromise ??= import('../../generated/v1/history.json').then((history) =>
+    z.array(historySchema).parse(history.default),
+  );
+  return historyPromise;
 }

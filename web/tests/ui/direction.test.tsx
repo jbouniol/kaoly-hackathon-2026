@@ -1,27 +1,47 @@
-import { catalogSchema, metricSchema } from '@/contracts/snapshot';
-import { Bridge } from '@/features/direction/bridge';
-import { Workload } from '@/features/direction/workload';
-import { inspectLink } from '@/features/direction/crosswalk';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { blankState, localReview, projectActions } from '@/client/observation';
 import { emptyFacts, type Candidate } from '@/contracts/events';
 import type { Usage } from '@/contracts/http';
-import { jobSchema, manifestSchema, type Group, type Metric } from '@/contracts/snapshot';
+import {
+  catalogSchema,
+  jobSchema,
+  manifestSchema,
+  metricSchema,
+  type Group,
+  type Metric,
+} from '@/contracts/snapshot';
 import type { Workbench } from '@/contracts/workbench';
+import DirectionPage from '@/app/direction/page';
 import { Branches } from '@/features/direction/branches';
+import { Bridge } from '@/features/direction/bridge';
 import { Cash } from '@/features/direction/cash';
-import { latestDecision } from '@/features/direction/decision';
+import { inspectLink } from '@/features/direction/crosswalk';
+import { Decision, latestDecision } from '@/features/direction/decision';
 import {
   contribution,
   fixedFee,
   initialScenario,
+  offer,
+  paybackMonths,
   processingCost,
+  roiMultiple,
   workingCapital,
 } from '@/features/direction/economics';
+import { minusWholeEuros, wholeEuros } from '@/features/direction/evidence';
 import { Offer } from '@/features/direction/offer';
+import { Workload } from '@/features/direction/workload';
 import { euros } from '@/rules/common';
+import { EUR_PER_USD } from '@/rules/pricing';
+
+let mockWorkbench: Workbench | null = null;
+vi.mock('@/client/session', () => ({
+  useWorkbench: () => {
+    if (!mockWorkbench) throw new Error('mockWorkbench not initialized');
+    return mockWorkbench;
+  },
+}));
 
 function metric(key: string, value: number): Metric {
   return {
@@ -63,8 +83,12 @@ describe('Executive scenarios', () => {
     );
     expect(html).toContain('Simulation');
     expect(html).toContain(euros(45_394_530));
+    expect(html).toContain('€3.47M');
+    expect(html).toContain('DSO release curve');
+    expect(html).not.toContain('<input type="range"');
     expect(html).not.toContain('Of which overdue');
   });
+
   it('keeps the value-weighted annual margin separate from faster collection, fees and actual kit cost', () => {
     expect(contribution(30_626_000, 781_650_731, initialScenario, 0)).toEqual({
       renewals: 13_475_440,
@@ -83,20 +107,67 @@ describe('Executive scenarios', () => {
     expect(capped.variable).toBe(4_000_000);
     expect(capped.net).toBe(-fixedFee - 4_000_000 - 45_000);
   });
-  it('deduplicates processing and does not report a zero cost for an incomplete record', () => {
-    const row: Usage = {
-      id: 'request',
-      provider: '',
-      model: '',
-      inputTokens: null,
-      outputTokens: null,
+
+  it('computes honest ROI multiple and payback months', () => {
+    expect(roiMultiple(31_294_962, fixedFee)).toBeCloseTo(5.56, 2);
+    expect(roiMultiple(100, 0)).toBeNull();
+    expect(paybackMonths(0, offer.setup, offer.monthly)).toBe(12);
+    expect(paybackMonths(-offer.setup, offer.setup, offer.monthly)).toBeNull();
+    expect(paybackMonths(31_294_962, offer.setup, offer.monthly)).toBeLessThan(1);
+    expect(paybackMonths(1, offer.setup, offer.monthly)).toBe(12);
+  });
+
+  it('deduplicates processing, fills missing costs from pricing rates, and aggregates telemetry', () => {
+    const empty = processingCost([]);
+    expect(empty.usd).toBe(0);
+    expect(empty.eur).toBe(0);
+    expect(empty.avgSavedPct).toBeNull();
+    expect(empty.avgLatencyMs).toBeNull();
+
+    const priced: Usage = {
+      id: 'request-1',
+      provider: 'google',
+      model: 'gemini-helium',
+      inputTokens: 1000,
+      outputTokens: 200,
       seconds: null,
       costUsd: 0.13,
       origin: 'server',
+      savedPct: 40,
+      latencyMs: 300,
     };
-    expect(processingCost([]).usd).toBeNull();
-    expect(processingCost([row, row]).usd).toBe(0.13);
-    expect(processingCost([row, { ...row, id: 'unknown', costUsd: null }]).usd).toBeNull();
+    const inferred: Usage = {
+      id: 'request-2',
+      provider: 'google',
+      model: 'gemini-helium',
+      inputTokens: 1_000_000,
+      outputTokens: 0,
+      seconds: null,
+      costUsd: null,
+      origin: 'server',
+      savedPct: 60,
+      latencyMs: 500,
+    };
+    const unknown: Usage = {
+      id: 'request-3',
+      provider: 'custom',
+      model: 'unlisted-model',
+      inputTokens: null,
+      outputTokens: null,
+      seconds: null,
+      costUsd: null,
+      origin: 'client',
+    };
+
+    const summary = processingCost([priced, priced, inferred, unknown]);
+    expect(summary.rows).toHaveLength(3);
+    expect(summary.usd).toBe(1.63);
+    expect(summary.eur).toBe(Number((1.63 * EUR_PER_USD).toFixed(6)));
+    expect(summary.totalInputTokens).toBe(1_001_000);
+    expect(summary.totalOutputTokens).toBe(200);
+    expect(summary.avgSavedPct).toBe(50);
+    expect(summary.avgLatencyMs).toBe(400);
+    expect(summary.rows[1].costUsd).toBe(1.5);
   });
 });
 
@@ -157,17 +228,41 @@ const work: Workbench = {
 };
 
 describe('Management follows the actual decision', () => {
-  it('shows the launch schedule and price without claiming any customer match', () => {
+  it('shows the launch schedule, price, CODIR callout, and P&L trajectory without claiming any match', () => {
     const launch = { ...work, groups: [], candidates: [] };
     const schedule = renderToStaticMarkup(<Branches work={launch} />);
     expect(schedule).toContain('190');
     expect(schedule).toContain('Gennevilliers');
     expect(schedule).toContain('Vénissieux');
+    expect(schedule).toContain('Live schedule mix');
     expect(schedule).not.toContain('Match confirmed');
     const terms = renderToStaticMarkup(<Offer work={launch} />);
     expect(terms).toContain(euros(5_630_000));
     expect(terms).toContain(euros(9_630_000));
+    expect(terms).toContain('19 Nov 2026 CODIR');
+    expect(terms).toContain('€12.21M');
+    expect(terms).toContain('€14.15M');
+    expect(terms).toContain('−€660k');
   });
+
+  it('uses SearchPicker instead of native select and surfaces AI activity and visible contract price', () => {
+    const decisionHtml = renderToStaticMarkup(<Decision work={work} />);
+    expect(decisionHtml).not.toContain('<select');
+    expect(decisionHtml).toContain('AI activity &amp; efficiency');
+    expect(decisionHtml).toContain('Inspect AI log');
+
+    const crosswalkHtml = renderToStaticMarkup(<Branches work={work} />);
+    expect(crosswalkHtml).not.toContain('<select');
+    expect(crosswalkHtml).toContain(group.siret);
+
+    mockWorkbench = work;
+    const pageHtml = renderToStaticMarkup(<DirectionPage />);
+    expect(pageHtml).toContain('Service agreement · €9.5k + €3.9k/mo');
+    expect(pageHtml).toContain('Print court brief');
+    expect(pageHtml).toContain('role="tablist"');
+    expect(pageHtml).toContain('Me Claire Dorval');
+  });
+
   it('draws a solid connection only after the matching approval is logged', () => {
     const state = blankState();
     const pending = { ...work, actions: projectActions(state, work.candidates) };
@@ -192,6 +287,7 @@ describe('Management follows the actual decision', () => {
       'Match confirmed',
     );
   });
+
   it('isolates events of other interventions even when newer and returned first', () => {
     const at = '2026-12-01T12:00:00Z';
     const item = {
@@ -239,9 +335,15 @@ it.runIf(manifest.profile === 'full')(
     expect(workload).toMatch(/<aside[^>]*>.*Current branch weather.*<\/aside>/);
     expect(workload).toContain('31.25%');
     expect(workload).toContain('20 / 64');
+    expect(workload).toContain('161 additional cases');
+    expect(workload).toContain('role="img"');
     const bridge = renderToStaticMarkup(<Bridge metrics={metrics} parts={parts} />);
-    expect(bridge).toContain(euros(31_294_962));
+    expect(bridge).toContain(wholeEuros(31_294_962));
+    expect(bridge).toContain(minusWholeEuros(fixedFee));
+    expect(bridge).toContain('Link variable fee to simulated renewals');
     expect(bridge).toContain('Kit contents and method');
+    expect(bridge).toContain('Year-one contribution waterfall');
+    expect(bridge).not.toContain('− €');
     expect(bridge).not.toContain('NaN');
   },
 );

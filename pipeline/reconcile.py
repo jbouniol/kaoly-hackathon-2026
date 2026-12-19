@@ -45,8 +45,11 @@ def _included(
         or (end and end < start)
     ):
         return None
-    if day < start or (end and day > end):
+    if day < start:
         return False
+    if end and day > end:
+        # Expired by date yet still marked active; align with coverage.ts review guard.
+        return None if contract["statut"] == "actif" else False
     tier = contract["formule"]
     if tier not in {"Premium", "Essentiel", "Confort"}:
         return None

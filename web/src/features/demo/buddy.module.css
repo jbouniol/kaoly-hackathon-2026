@@ -1,0 +1,113 @@
+.buddy {
+  display: inline-block;
+  flex: none;
+  overflow: visible;
+  color: var(--ink);
+}
+
+.body {
+  transform-origin: 60px 68px;
+  animation: brevi-bob 3.6s ease-in-out infinite;
+}
+
+.eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brevi-blink 5.2s ease-in-out infinite;
+}
+
+.rightArmWave {
+  transform-origin: 96px 64px;
+  animation: brevi-wave 1.15s ease-in-out infinite;
+}
+
+.leftArmCelebrate {
+  transform-origin: 24px 62px;
+  animation: brevi-cheer-left 0.9s ease-in-out infinite;
+}
+
+.rightArmCelebrate {
+  transform-origin: 96px 62px;
+  animation: brevi-cheer-right 0.9s ease-in-out infinite;
+}
+
+.spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brevi-spark 1.8s ease-in-out infinite;
+}
+
+@keyframes brevi-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes brevi-blink {
+  0%,
+  46%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  48% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes brevi-wave {
+  0%,
+  100% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes brevi-cheer-left {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-12deg);
+  }
+}
+
+@keyframes brevi-cheer-right {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(12deg);
+  }
+}
+
+@keyframes brevi-spark {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .eye,
+  .rightArmWave,
+  .leftArmCelebrate,
+  .rightArmCelebrate,
+  .spark {
+    animation: none !important;
+  }
+}

@@ -1,21 +1,53 @@
-import { useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import { useWorkbench } from '@/client/session';
+import { DEMO_SCENARIOS } from '@/rules/common';
 import { Button } from '@/ui/primitives/button';
 import { Dialog } from '@/ui/primitives/dialog';
-import { jobTypes, jobStatuses, when, searchJobs, slot } from './labels';
+import { indexJob, jobStatuses, jobTypes, normalizeJobQuery, slot, when } from './labels';
 
 export function JobPicker({ disabled, dirty }: { disabled: boolean; dirty: boolean }) {
   const { job, jobs, selectJob } = useWorkbench();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [destination, setDestination] = useState<string | null>(null);
-  const filtered = open ? searchJobs(jobs, query) : [];
+  const deferredQuery = useDeferredValue(query);
+
+  useEffect(() => {
+    if (disabled) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setOpen((current) => !current);
+        setDestination(null);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [disabled]);
+
+  const indexed = useMemo(() => jobs.map((item) => ({ item, haystack: indexJob(item) })), [jobs]);
+  const jobIds = useMemo(() => new Set(jobs.map((item) => item.id)), [jobs]);
+
+  const filtered = useMemo(() => {
+    if (!open) return [];
+    const terms = normalizeJobQuery(deferredQuery);
+    if (!terms.length) return jobs;
+    return indexed
+      .filter(({ haystack }) => terms.every((term) => haystack.includes(term)))
+      .map(({ item }) => item);
+  }, [open, deferredQuery, jobs, indexed]);
+
   function choose(id: string) {
     selectJob(id);
     setOpen(false);
     setDestination(null);
   }
+  function pick(id: string) {
+    if (dirty && id !== job.id) setDestination(id);
+    else choose(id);
+  }
+
   return (
     <Dialog
       open={open}
@@ -29,6 +61,12 @@ export function JobPicker({ disabled, dirty }: { disabled: boolean; dirty: boole
         <Button disabled={disabled} variant="secondary" className="bg-paper px-3">
           <Search aria-hidden size={18} />
           Switch work order
+          <kbd
+            aria-hidden
+            className="hidden rounded border border-line bg-carbon px-1.5 py-0.5 text-xs font-medium text-muted sm:inline"
+          >
+            ⌘K
+          </kbd>
         </Button>
       }
     >
@@ -44,6 +82,20 @@ export function JobPicker({ disabled, dirty }: { disabled: boolean; dirty: boole
         </div>
       ) : (
         <>
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Quick demo scenarios">
+            {DEMO_SCENARIOS.filter((scenario) => jobIds.has(scenario.jobId)).map((scenario) => (
+              <Button
+                key={scenario.jobId}
+                type="button"
+                variant="secondary"
+                className="min-h-9 px-3 py-1 text-sm"
+                aria-current={scenario.jobId === job.id ? true : undefined}
+                onClick={() => pick(scenario.jobId)}
+              >
+                {scenario.label}
+              </Button>
+            ))}
+          </div>
           <label className="block font-medium">
             Client, technician, machine, or date
             <input
@@ -71,10 +123,7 @@ export function JobPicker({ disabled, dirty }: { disabled: boolean; dirty: boole
                   type="button"
                   className="flex w-full items-center justify-between gap-2 rounded p-3 text-left hover:bg-carbon focus-visible:outline-offset-[-3px] aria-current:bg-carbon"
                   aria-current={item.id === job.id ? true : undefined}
-                  onClick={() => {
-                    if (dirty && item.id !== job.id) setDestination(item.id);
-                    else choose(item.id);
-                  }}
+                  onClick={() => pick(item.id)}
                 >
                   <span>
                     <span className="block text-sm text-muted">

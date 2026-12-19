@@ -271,18 +271,18 @@ it('bounds empty restarts and clears a pending restart on mute or hangup', async
   vi.runAllTimers();
   expect(mics).toHaveLength(1);
   call.mute(false);
-  for (const index of [1, 2, 3]) {
+  for (const index of [1, 2, 3, 4, 5, 6, 7]) {
     mics[index].onerror({ error: 'no-speech' });
     mics[index].onend();
     vi.runAllTimers();
   }
-  expect(mics).toHaveLength(4);
+  expect(mics).toHaveLength(8);
   expect(options.onEnd).toHaveBeenCalledWith('microphone');
   const next = await openGuidedCall(options);
-  mics[4].onend();
+  mics[8].onend();
   next.hangup();
   vi.runAllTimers();
-  expect(mics).toHaveLength(5);
+  expect(mics).toHaveLength(9);
 });
 
 function clips() {
@@ -536,5 +536,50 @@ it('switches clip lookup and speech recognition language safely when reply or ca
   vi.advanceTimersByTime(150);
   expect(mics).toHaveLength(3);
   expect(mics[2].lang).toBe('en-US');
+  call.hangup();
+});
+
+it('ignores short interim transcripts (< 6 chars) while a clip is playing', async () => {
+  const { options, mics } = browser();
+  const { players } = clips();
+  const call = await openGuidedCall(options);
+  players[0].onplaying();
+  mics[0].onresult({ results: [result('uh oh', false)] });
+  expect(players[0].pause).not.toHaveBeenCalled();
+  mics[0].onresult({ results: [result('Where is stock', false)] });
+  expect(players[0].pause).toHaveBeenCalledOnce();
+  call.hangup();
+});
+
+it('skips playback in silent mode and supports askRemote with stale-turn protection', async () => {
+  const { options, speak } = browser(false);
+  const first = Promise.withResolvers<{ text: string; locale: 'en' | 'fr' } | null>();
+  const second = Promise.withResolvers<{ text: string; locale: 'en' | 'fr' } | null>();
+  const askRemote = vi
+    .fn()
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(second.promise)
+    .mockRejectedValueOnce(new Error('offline'));
+  const call = await openGuidedCall({ ...options, silent: true, askRemote });
+  expect(speak).not.toHaveBeenCalled();
+  expect(options.onPhase).toHaveBeenLastCalledWith('listening');
+
+  call.ask('First question');
+  expect(options.onPhase).toHaveBeenLastCalledWith('thinking');
+  call.ask('Second question');
+  first.resolve({ text: 'Stale reply', locale: 'en' });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(options.onLine).not.toHaveBeenCalledWith('guide', 'Stale reply', true);
+
+  second.resolve({ text: 'Réponse directe', locale: 'fr' });
+  await vi.waitFor(() =>
+    expect(options.onLine).toHaveBeenCalledWith('guide', 'Réponse directe', true),
+  );
+  expect(speak).not.toHaveBeenCalled();
+
+  call.setSilent?.(false);
+  call.ask('Fallback question');
+  await vi.waitFor(() => expect(options.onLine).toHaveBeenCalledWith('guide', reply, true));
   call.hangup();
 });

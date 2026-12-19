@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { NOTE_SECONDS } from '@/contracts/call';
 import { Capture, createVoiceTurn } from '@/features/field/capture';
 
 type Options = Parameters<typeof createVoiceTurn>[0];
@@ -26,6 +27,8 @@ describe('Field dictation', () => {
     const { options } = setup();
     const markup = renderToStaticMarkup(<Capture {...options} />);
     expect(markup).toContain('Dictate work order');
+    expect(markup).toContain('2 min max');
+    expect(markup).toContain('Need the camera? Use Call companion.');
     expect(markup).toContain('Start without holding');
     expect(markup).not.toContain('With camera');
     const audio = renderToStaticMarkup(<Capture {...options} voice={false} />);
@@ -102,10 +105,12 @@ describe('Field dictation', () => {
     vi.useFakeTimers();
     try {
       const { options, stop } = setup();
-      const turn = createVoiceTurn({ ...options, voice: false });
+      const turn = createVoiceTurn({ ...options, camera: false });
       await turn.start();
       expect(options.openCapture.mock.calls[0][0].camera).toBe(false);
-      await vi.advanceTimersByTimeAsync(45_000);
+      await vi.advanceTimersByTimeAsync((NOTE_SECONDS - 1) * 1000);
+      expect(stop).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1000);
       expect(stop).toHaveBeenCalledOnce();
       expect(options.onNotice).toHaveBeenCalledWith('silence');
       expect(options.onBusy).toHaveBeenLastCalledWith(false);

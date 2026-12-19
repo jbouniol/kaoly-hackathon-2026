@@ -1,12 +1,15 @@
 import type { LiveServerMessage, Transcription } from '@google/genai';
 import {
   CALL_SECONDS,
+  MAX_QUESTION_LENGTH,
   type CallEnd,
   type CallHandle,
+  type CallLocale,
   type CallPhase,
   type CallSpeaker,
   type LiveCallOptions,
 } from '@/contracts/call';
+import { requestCameraStream } from './camera';
 import {
   connectLive,
   microphone,
@@ -20,36 +23,115 @@ import {
 const greeting =
   'In one short sentence in English, tell me the priority for this job and suggest the best first check.';
 
-// This detector only cuts local playback. Server VAD alone decides when an utterance ends.
-function speechDetector() {
+const DUCK_GRACE_MS = 400;
+const DUCK_HOLD_MS = 260;
+const DUCK_RESTORE_MS = 650;
+const DUCK_LEVEL = 0.15;
+const DISCARD_TIMEOUT_MS = 1500;
+const KEEPALIVE_MS = 90_000;
+const SILENT_FRAME_BYTES = 640; // 20 ms mono PCM16LE at 16 kHz
+
+const PROPER_NOUNS_RE = /\b(?:brévane|vénissieux|glacéo|lycée)\b/giu;
+const FR_DIACRITIC_RE = /[àâäçéèêëîïôùûüœæ]/i;
+const FR_CUE_RE =
+  /\b(?:bonjour|merci|piece|panne|contrat|fuite|combien|est-ce|c'est|oui|non|verifier|changer)\b/gi;
+const EN_CUE_RE = /\b(?:hello|thanks|part|check|contract|leak|board|please|how|what|is|the)\b/gi;
+
+function detectLiveLocale(text: string): CallLocale | null {
+  const cleaned = text.replace(PROPER_NOUNS_RE, ' ');
+  if (FR_DIACRITIC_RE.test(cleaned)) return 'fr';
+  const fr = cleaned.match(FR_CUE_RE)?.length ?? 0;
+  const en = cleaned.match(EN_CUE_RE)?.length ?? 0;
+  if (fr > en) return 'fr';
+  if (en > fr) return 'en';
+  return null;
+}
+
+// Local level monitoring only applies temporary soft ducking.
+// Server neural VAD (content.interrupted) or explicit Interrupt alone cancels a turn.
+function duckDetector() {
   let noise = 0.012;
   let voicedMs = 0;
-  return (level: number, bytes: number, playing: boolean) => {
-    const loud = level > Math.max(0.035, noise * 3);
-    // Learn the background before playback, without tracking speech peaks as noise.
-    if (!playing || !loud) noise += 0.05 * (Math.min(level, 0.06) - noise);
-    voicedMs = playing && loud ? voicedMs + (bytes * 1000) / (RATE * 2) : 0;
-    return voicedMs >= 80;
+  let playbackStartedAt: number | null = null;
+  return {
+    shouldDuck(level: number, bytes: number, playing: boolean): boolean {
+      const now = Date.now();
+      if (!playing) {
+        playbackStartedAt = null;
+        voicedMs = 0;
+        noise += 0.05 * (Math.min(level, 0.06) - noise);
+        return false;
+      }
+      if (playbackStartedAt === null) playbackStartedAt = now;
+      const loud = level > Math.max(0.14, noise * 6);
+      if (!loud) {
+        noise += 0.05 * (Math.min(level, 0.06) - noise);
+        voicedMs = 0;
+        return false;
+      }
+      if (now - playbackStartedAt < DUCK_GRACE_MS) return false;
+      voicedMs += (bytes * 1000) / (RATE * 2);
+      return voicedMs >= DUCK_HOLD_MS;
+    },
+    reset() {
+      playbackStartedAt = null;
+      voicedMs = 0;
+    },
   };
 }
 
 export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle> {
   if (options.signal.aborted || document.hidden) throw new Error('Call canceled.');
+  // Start the camera synchronously before the first await to preserve the user tap gesture.
+  let preCamera: Promise<MediaStream> | undefined;
+  let preCameraAttached = false;
+  if (options.camera) {
+    const pending = requestCameraStream();
+    void pending.catch(() => undefined);
+    preCamera = pending;
+  }
+
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const partial = { user: '', guide: '' };
-  const speaking = speechDetector();
+  const ducker = duckDetector();
   let context: AudioContext | undefined;
   let player: ReturnType<typeof playback>;
   let channel: LiveChannel | undefined;
   let camera: AbortController | undefined;
-  let deadline: ReturnType<typeof setTimeout>;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  let discardTimer: ReturnType<typeof setTimeout> | undefined;
+  let duckRestoreTimer: ReturnType<typeof setTimeout> | undefined;
+  let keepaliveTimer: ReturnType<typeof setInterval> | undefined;
   let phase: CallPhase | undefined;
+  let detectedLocale: CallLocale | null = null;
+  let cleaned = false;
   let ready = false;
   let muted = false;
+  let ducked = false;
   let activeTurn = false;
   let discard = false;
   let questionPending = false;
+
+  function clearDiscardTimer() {
+    clearTimeout(discardTimer);
+    discardTimer = undefined;
+  }
+
+  function clearKeepalive() {
+    clearInterval(keepaliveTimer);
+    keepaliveTimer = undefined;
+  }
+
+  function restoreDuck() {
+    clearTimeout(duckRestoreTimer);
+    duckRestoreTimer = undefined;
+    if (ducked) {
+      ducked = false;
+      player?.duck(1);
+    }
+    ducker.reset();
+  }
 
   function change(next: CallPhase) {
     if (signal.aborted || next === phase) return;
@@ -57,19 +139,42 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
     options.onPhase(next);
   }
 
+  function syncLocale(text: string) {
+    const next = detectLiveLocale(text);
+    if (next && next !== detectedLocale) {
+      detectedLocale = next;
+      options.onLocale?.(next);
+    }
+  }
+
   function line(speaker: CallSpeaker, update: Transcription) {
     if (signal.aborted) return;
     const value = partial[speaker] + (update.text ?? '');
     const final = update.finished === true;
     partial[speaker] = final ? '' : value;
-    if (value.trim()) options.onLine(speaker, value.trim(), final);
+    const trimmed = value.trim();
+    if (trimmed) {
+      options.onLine(speaker, trimmed, final);
+      syncLocale(trimmed);
+    }
   }
 
   function finish(reason: CallEnd) {
-    if (signal.aborted) return;
+    if (cleaned) return;
+    cleaned = true;
     lifetime.abort();
     clearTimeout(deadline);
+    clearDiscardTimer();
+    clearKeepalive();
+    restoreDuck();
     camera?.abort();
+    if (preCamera && !preCameraAttached) {
+      preCameraAttached = true;
+      void preCamera.then(
+        (stream) => stream.getTracks().forEach((track) => track?.stop()),
+        () => undefined,
+      );
+    }
     options.onCamera?.(null);
     player?.clear();
     channel?.close(options.onUsage);
@@ -83,9 +188,17 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
 
   function interrupt(server = false) {
     if (signal.aborted) return;
-    // The server orders interrupted -> turnComplete. Ignore all remaining output
-    // from that turn, not the microphone or the next utterance.
-    if (activeTurn || server) discard = true;
+    // Only server VAD (content.interrupted) or an explicit Interrupt click stops the active turn.
+    if (activeTurn || server) {
+      discard = true;
+      clearDiscardTimer();
+      discardTimer = setTimeout(() => {
+        discard = false;
+        discardTimer = undefined;
+      }, DISCARD_TIMEOUT_MS);
+    }
+    restoreDuck();
+    player.duck(1);
     player.clear();
     line('guide', { finished: true });
     change('listening');
@@ -118,14 +231,24 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
     }
     if (content.turnComplete || (!discard && content.waitingForInput)) {
       if (!discard) line('guide', { finished: true });
+      clearDiscardTimer();
       activeTurn = questionPending;
       questionPending = discard = false;
-      if (!player.active()) change(activeTurn ? 'thinking' : 'listening');
+      if (!player.active()) {
+        restoreDuck();
+        change(activeTurn ? 'thinking' : 'listening');
+      }
     }
   }
 
-  function setCamera(enabled: boolean) {
-    if (signal.aborted || !channel || enabled === !!camera) return;
+  function setCamera(enabled: boolean, streamPromise?: Promise<MediaStream>) {
+    if (signal.aborted || !channel || enabled === !!camera) {
+      void streamPromise?.then(
+        (stream) => stream.getTracks().forEach((track) => track?.stop()),
+        () => undefined,
+      );
+      return;
+    }
     if (!enabled) {
       camera?.abort();
       camera = undefined;
@@ -145,6 +268,7 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
       (stream) => {
         if (!current.signal.aborted) options.onCamera?.(stream);
       },
+      streamPromise,
     );
   }
 
@@ -164,30 +288,63 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
 
   let failure: CallEnd = 'microphone';
   try {
-    // Resume inside the user's gesture, before requesting the short-lived grant.
+    // Resume inside the user's gesture, before awaiting the token and socket in parallel.
     context = new AudioContext();
     player = playback(context, () => {
+      restoreDuck();
       if (!activeTurn) change('listening');
     });
-    const mic = await microphone(context, signal, () => finish('microphone'));
-    signal.throwIfAborted();
-    failure = 'connection';
-    channel = await connectLive(
+    const failed: { reason: CallEnd | null } = { reason: null };
+    const micResult = microphone(context, signal, () => finish('microphone'))
+      .then((value) => ({ ok: true as const, value }))
+      .catch((error: unknown) => {
+        if (!failed.reason) failed.reason = 'microphone';
+        lifetime.abort();
+        return { ok: false as const, error };
+      });
+    const connResult = connectLive(
       { jobId: options.jobId, mode: 'call' },
       signal,
       receive,
       connectionLost,
-    );
+    )
+      .then((value) => ({ ok: true as const, value }))
+      .catch((error: unknown) => {
+        if (!failed.reason) failed.reason = 'connection';
+        lifetime.abort();
+        return { ok: false as const, error };
+      });
+    const [micOutcome, connOutcome] = await Promise.all([micResult, connResult]);
+    if (connOutcome.ok) channel = connOutcome.value;
+    if (!micOutcome.ok) {
+      failure = failed.reason ?? 'microphone';
+      throw micOutcome.error;
+    }
+    if (!connOutcome.ok) {
+      failure = failed.reason ?? 'connection';
+      throw connOutcome.error;
+    }
     if (signal.aborted) {
-      channel.close();
+      failure = failed.reason ?? 'connection';
       signal.throwIfAborted();
     }
-    const connected = channel;
+    const mic = micOutcome.value;
+    const connected = connOutcome.value;
     failure = 'microphone';
     mic.start(({ pcm, level }) => {
       if (signal.aborted || muted) return;
       options.onLevel(level);
-      if (speaking(level, pcm.byteLength, player.active())) interrupt();
+      if (ducker.shouldDuck(level, pcm.byteLength, player.active())) {
+        if (!ducked) {
+          ducked = true;
+          player.duck(DUCK_LEVEL);
+        }
+        clearTimeout(duckRestoreTimer);
+        duckRestoreTimer = setTimeout(() => {
+          ducked = false;
+          player.duck(1);
+        }, DUCK_RESTORE_MS);
+      }
       try {
         connected.audio(pcm);
       } catch {
@@ -199,20 +356,31 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
     connected.send({ text: greeting });
     signal.throwIfAborted();
     ready = true;
+    if (preCamera) {
+      preCameraAttached = true;
+      setCamera(true, preCamera);
+    }
     deadline = setTimeout(() => finish('timeout'), CALL_SECONDS * 1000);
     change('thinking');
     return {
       hangup,
-      camera: setCamera,
-      interrupt: () => interrupt(),
+      camera: (enabled) => setCamera(enabled),
+      interrupt: () => interrupt(false),
       ask(question) {
         const text = question.trim();
         if (signal.aborted || !text) return;
-        if (text.length > 2000)
-          return options.onNotice('Keep your question to 2,000 characters or fewer.');
-        interrupt();
+        if (text.length > MAX_QUESTION_LENGTH)
+          return options.onNotice(
+            `Keep your question to ${MAX_QUESTION_LENGTH} characters or fewer.`,
+          );
+        restoreDuck();
+        player.duck(1);
+        player.clear();
+        clearDiscardTimer();
+        discard = false;
+        questionPending = false;
+        line('guide', { finished: true });
         line('user', { finished: true });
-        questionPending = discard;
         activeTurn = true;
         try {
           connected.send({ text });
@@ -226,8 +394,21 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
         if (signal.aborted || value === muted) return;
         muted = value;
         mic.mute(value);
-        if (!value) return;
+        if (!value) {
+          clearKeepalive();
+          return;
+        }
+        restoreDuck();
         options.onLevel(0);
+        clearKeepalive();
+        keepaliveTimer = setInterval(() => {
+          if (signal.aborted || !muted) return;
+          try {
+            connected.audio(new ArrayBuffer(SILENT_FRAME_BYTES));
+          } catch {
+            connectionLost();
+          }
+        }, KEEPALIVE_MS);
         try {
           connected.send({ audioStreamEnd: true });
         } catch {

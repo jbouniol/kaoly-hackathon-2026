@@ -107,15 +107,20 @@ export function localPolicy(state: WorkspaceState, policy: Policy): WorkspaceSta
 }
 
 export function exportEvents(events: AuditEvent[], snapshotId: string, scope: string) {
-  const contents = JSON.stringify(
-    { snapshotId, scope, exportedAt: new Date().toISOString(), events },
-    null,
-    2,
-  );
+  downloadJson('brevane-simply-audit-log.json', {
+    snapshotId,
+    scope,
+    exportedAt: new Date().toISOString(),
+    events,
+  });
+}
+
+export function downloadJson(filename: string, payload: unknown) {
+  const contents = JSON.stringify(payload, null, 2);
   const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'brevane-simply-audit-log.json';
+  link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

@@ -6,7 +6,9 @@ import { evaluate } from '@/rules';
 import { quota } from '@/server/limits';
 import { body, getJob, route } from '@/server/session';
 import { catalog } from '@/server/snapshot';
-import { hash, recordUsage, rpc } from '@/server/store';
+import { hash, recordUsageSafe, rpc } from '@/server/store';
+
+export const maxDuration = 30;
 
 const confirmedSchema = z.strictObject({ record: caseSchema, event: auditSchema });
 
@@ -17,8 +19,8 @@ export const POST = route('ingest', async (ctx) => {
     if (!ctx.meta.capabilities.extract) return { facts: emptyFacts(), usage: null };
     await quota(ctx, 'extract');
     const { extract } = await import('@/server/gemini/extract');
-    const result = await extract(input.text, job, ctx.meta.requestId);
-    if (result.usage) await recordUsage(ctx, result.usage);
+    const result = await extract(input.text, job, ctx.meta.requestId, ctx.request.signal);
+    if (result.usage) await recordUsageSafe(ctx, result.usage);
     return result;
   }
   const digest = hash(JSON.stringify(input));

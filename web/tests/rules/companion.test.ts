@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { jobSchema, catalogSchema } from '@/contracts/snapshot';
 import { briefing, createGuide, companionQuestions } from '@/rules/companion';
+import { findPriorReturn } from '@/rules/dispatch';
 const read = (name: string) => JSON.parse(readFileSync(`generated/v1/${name}.json`, 'utf-8'));
 const jobs = jobSchema.array().parse(read('jobs'));
 const { parts } = catalogSchema.parse(read('catalog'));
@@ -73,5 +74,15 @@ describe('In-call job guide', () => {
     expect(tie.locale).toBe('en');
     expect(companionQuestions(dylan, 'fr')[0]).toBe('Pourquoi vérifier le retour ?');
     expect(companionQuestions(dylan, 'en')[0]).toBe('Why check the return?');
+  });
+  it('allows French leak test questions without blocking and aligns history when no prior return exists', () => {
+    const guide = createGuide(yasmine, undefined, 'fr');
+    expect(guide.answer('Est-ce que le contrôle de fuite est prévu ?')).toContain('contrôle');
+    expect(guide.answer('Faut-il faire un test de fuite ?')).toContain('contrôle');
+    expect(guide.answer("Quel est le contrôle d'étanchéité ?")).toContain('contrôle');
+    expect(guide.answer('Il y a une fuite active sur la machine')).toContain('sécurité');
+    expect(guide.answer("Quel est l'historique ?")).toContain('pas de remplacement confirmé');
+    expect(findPriorReturn(dylan)).toBeDefined();
+    expect(findPriorReturn(yasmine)).toBeUndefined();
   });
 });

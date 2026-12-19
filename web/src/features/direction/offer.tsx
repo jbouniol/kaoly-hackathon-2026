@@ -1,6 +1,7 @@
 import { Amount } from '@/ui/amount';
 import type { Workbench } from '@/contracts/workbench';
 import { euros } from '@/rules/common';
+import { PnlTrajectoryChart } from './charts';
 import { fixedFee, offer } from './economics';
 import styles from './direction.module.css';
 
@@ -61,6 +62,9 @@ export function Offer({ work }: { work: Workbench }) {
         </p>
         <h2>Operation and maintenance for 150 employees</h2>
         <p className={styles.small}>Paris and Lyon · No gain or payback period is guaranteed.</p>
+        <p className={styles.callout}>
+          €3,900/mo is less than one single refused hire from the 19 Nov 2026 CODIR (loaded salary).
+        </p>
       </div>
       <dl className={styles.ledger}>
         <div>
@@ -86,6 +90,7 @@ export function Offer({ work }: { work: Workbench }) {
           </dd>
         </div>
       </dl>
+      <PnlTrajectoryChart />
       <div className={styles.stack}>
         <h2>At go-live</h2>
         <p>
@@ -128,7 +133,10 @@ export function Offer({ work }: { work: Workbench }) {
       </div>
       <div className={styles.stack}>
         <h2>Starting point</h2>
-        <p>2025 revenue: €13.08m. 2026 forecast: €14.15m revenue and −€660,000 net income.</p>
+        <p>
+          2024: €12.21m revenue (−€180k net). 2025: €13.08m revenue (−€410k net). 2026 forecast:
+          €14.15m revenue and −€660,000 net income.
+        </p>
         <p className={styles.small}>
           Source: simplified consolidated accounts, November 2026. The forecast is based on eleven
           actual months.

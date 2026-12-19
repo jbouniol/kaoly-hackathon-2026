@@ -1,9 +1,22 @@
 'use client';
 
-import { ArrowRight, ArrowUpRight, Check, CornerUpLeft, FileSearch, Timer } from 'lucide-react';
+import { useState } from 'react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CornerUpLeft,
+  FileSearch,
+  Network,
+  Timer,
+} from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useWorkbench } from '@/client/session';
 import { Button } from '@/ui/primitives/button';
+import { Dialog } from '@/ui/primitives/dialog';
+import { Buddy, type BuddyMood } from './buddy';
+import { startGuidedTour } from './floating-buddy';
 import styles from './tour.module.css';
 
 const visitDate = new Intl.DateTimeFormat('en-GB', {
@@ -13,8 +26,31 @@ const visitDate = new Intl.DateTimeFormat('en-GB', {
 });
 const outcomes = { approve: 'Approved', hold: 'On hold', reject: 'Rejected' };
 
+const QUICK_TIPS: { id: string; label: string; mood: BuddyMood; text: string }[] = [
+  {
+    id: 'lyon',
+    label: 'Why is Lyon different?',
+    mood: 'think',
+    text: 'Acquired in April 2023, Lyon still runs on EBP and paper work orders photographed on Fridays. Brévane Simply bridges both sites without forcing an ERP merger.',
+  },
+  {
+    id: 'ai',
+    label: 'How is the AI logged?',
+    mood: 'point',
+    text: 'Every call records its model, tokens, latency, compression savings, and estimated micro-euro cost in the AI log drawer. A human always confirms before anything is saved.',
+  },
+  {
+    id: 'contract',
+    label: 'How does the contract fit €10k?',
+    mood: 'happy',
+    text: 'Setup is €9,500 excl. VAT — under Me Dorval’s €10,000 capex threshold — plus €3,900/mo Opex (less than one refused hire). The 5% variable fee is capped at €40,000 on CFO-reconciled receipts.',
+  },
+];
+
 export function Tour() {
+  const router = useRouter();
   const { jobs, selectJob, cases, events, metrics, ready, capabilities, notice } = useWorkbench();
+  const [selectedTip, setSelectedTip] = useState<string | null>(null);
   const job = jobs.find((entry) => entry.id === 'PLAN-2026-0001');
 
   if (!ready || !job) {
@@ -51,6 +87,25 @@ export function Tour() {
   const entry =
     capabilities.voice || capabilities.transcribe ? 'Try without microphone' : 'Type work order';
   const review = capabilities.extract ? 'Review my note' : 'Complete work order';
+
+  const progressMood: BuddyMood = !note ? 'wave' : decision ? 'celebrate' : 'point';
+  const progressBubble = !note
+    ? 'Hi, I’m Brévi! Let’s walk through Dylan’s Friday return visit in three quick stops — from his van, to Operations, to the CEO & court brief.'
+    : decision
+      ? 'Nicely done — Dylan’s decision is logged! Jump into Management to trace it, simulate the €1M bridge, or print the memo for Me Dorval.'
+      : 'Great start — Dylan’s note is saved. Next stop is Operations to compare the two Lyon records and place a hold with a reason.';
+
+  const activeTip = QUICK_TIPS.find((tip) => tip.id === selectedTip);
+  const buddyMood = activeTip ? activeTip.mood : progressMood;
+  const bubbleText = activeTip ? activeTip.text : progressBubble;
+
+  function beginWithBrevi() {
+    if (!job) return;
+    startGuidedTour();
+    selectJob(job.id);
+    router.push('/');
+  }
+
   const steps = [
     {
       time: '0:15',
@@ -80,15 +135,48 @@ export function Tour() {
 
   return (
     <section className={styles.guide} aria-labelledby="tour-title">
-      <div className={styles.intro}>
-        <p className={styles.kicker}>
-          <Timer size={18} aria-hidden /> Guided tour · 1 min 45 s
-        </p>
-        <h1 id="tour-title">Should Dylan go back on Friday?</h1>
-        <p>
-          Dylan is due back at a school in Lyon to replace a control board. A paper work order says
-          someone has already replaced it.
-        </p>
+      <div className={styles.hero}>
+        <div className={styles.intro}>
+          <p className={styles.kicker}>
+            <Timer size={18} aria-hidden /> Guided tour · 1 min 45 s
+          </p>
+          <h1 id="tour-title">Should Dylan go back on Friday?</h1>
+          <p>
+            Dylan is due back at a school in Lyon to replace a control board. A paper work order
+            says someone has already replaced it.
+          </p>
+          <div className={styles.heroActions}>
+            <Button type="button" onClick={beginWithBrevi}>
+              Start tour with Brévi
+              <ArrowRight size={18} aria-hidden />
+            </Button>
+          </div>
+        </div>
+
+        <div className={styles.buddyStage} aria-label="Meet Brévi, your workshop guide">
+          <div className={styles.buddyRow}>
+            <Buddy mood={buddyMood} size={100} />
+            <div className={styles.bubble} aria-live="polite">
+              <span className={styles.bubbleName}>
+                {activeTip ? `Brévi · ${activeTip.label}` : 'Brévi · Workshop guide'}
+              </span>
+              <p>{bubbleText}</p>
+            </div>
+          </div>
+          <div className={styles.tips} role="group" aria-label="Quick questions for Brévi">
+            {QUICK_TIPS.map((tip) => (
+              <button
+                key={tip.id}
+                type="button"
+                className={styles.tipBtn}
+                aria-pressed={selectedTip === tip.id}
+                onClick={() => setSelectedTip(selectedTip === tip.id ? null : tip.id)}
+              >
+                {tip.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className={styles.columns}>
@@ -155,14 +243,29 @@ export function Tour() {
           The technician confirms the facts. After the rule checks, the team records its decision
           without changing the original schedule.
         </p>
-        <div>
-          <a
-            href="https://github.com/jbouniol/kaoly-hackathon-2026/blob/main/docs/assets/orchestration.svg"
-            target="_blank"
-            rel="noopener noreferrer"
+        <div className={styles.finishLinks}>
+          <Dialog
+            title="AI workflow architecture"
+            description="Build-time orchestration and runtime human-in-the-loop execution across Field, Operations, and Management."
+            trigger={
+              <Button type="button" variant="plain" className="px-0 underline underline-offset-4">
+                <Network size={18} aria-hidden />
+                View the workflow
+              </Button>
+            }
           >
-            View the workflow <ArrowUpRight size={18} aria-hidden />
-          </a>
+            <div className={styles.workflowFrame}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/orchestration.svg"
+                alt="Brévane Simply AI agent orchestration and runtime workflow diagram"
+                className={styles.workflowImg}
+              />
+              <a href="/orchestration.svg" target="_blank" rel="noopener noreferrer">
+                Open full SVG in new tab <ArrowUpRight size={16} aria-hidden />
+              </a>
+            </div>
+          </Dialog>
           <Link
             href="/"
             onNavigate={() => {

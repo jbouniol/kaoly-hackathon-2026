@@ -24,7 +24,7 @@ export async function request<T>(
     headers,
     cache: 'no-store',
     credentials: 'same-origin',
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(30_000),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = await response.json().catch(() => null);

@@ -24,7 +24,14 @@ function options(mode: CallOptions['mode'] = 'guided'): CallOptions {
   };
 }
 function controls(): CallHandle {
-  return { interrupt: vi.fn(), ask: vi.fn(), mute: vi.fn(), camera: vi.fn(), hangup: vi.fn() };
+  return {
+    interrupt: vi.fn(),
+    ask: vi.fn(),
+    mute: vi.fn(),
+    camera: vi.fn(),
+    setSilent: vi.fn(),
+    hangup: vi.fn(),
+  };
 }
 let handle: CallHandle;
 beforeEach(() => {
@@ -92,11 +99,26 @@ describe('Call lifecycle', () => {
     expect(openGuidedCall).not.toHaveBeenCalled();
     expect(vi.mocked(openLiveCall).mock.calls[0][0].signal.aborted).toBe(true);
   });
+  it('forwards camera to live calls and silent/askRemote to text calls', async () => {
+    const live = await openCall({ ...options('live'), camera: true });
+    expect(openLiveCall).toHaveBeenCalledWith(expect.objectContaining({ camera: true }));
+    live.hangup();
+
+    const askRemote = vi.fn().mockResolvedValue(null);
+    const text = await openCall({ ...options('text'), silent: true, askRemote });
+    expect(openGuidedCall).toHaveBeenCalledWith(
+      expect.objectContaining({ speech: false, silent: true, askRemote }),
+    );
+    text.setSilent?.(false);
+    expect(handle.setSilent).toHaveBeenCalledWith(false);
+    text.hangup();
+  });
   it('closes a connection granted after navigation', async () => {
     const pending = Promise.withResolvers<CallHandle>();
     vi.mocked(openLiveCall).mockReturnValueOnce(pending.promise);
     const config = options('live');
     const opening = openCall(config);
+    await vi.waitFor(() => expect(openLiveCall).toHaveBeenCalledOnce());
     window.dispatchEvent(new Event('popstate'));
     pending.resolve(handle);
     await expect(opening).rejects.toThrow('Call ended');

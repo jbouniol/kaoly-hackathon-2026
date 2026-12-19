@@ -23,44 +23,48 @@ function normalize(value: string) {
     .toLowerCase();
 }
 
-export const GET = route('jobs', async ({ request }) => {
-  const params = query(request, filters);
-  if ('id' in params) return getJob(params.id);
-  const offset = Number(params.cursor);
-  const search = normalize(params.q);
-  const hits = jobs.filter((job) => {
-    if (params.branch && params.branch !== job.branch) return false;
-    if (params.status && params.status !== job.status) return false;
-    return (
-      !search ||
-      normalize(
-        [
-          job.id,
-          job.clientName,
-          job.techName,
-          job.asset.type,
-          job.asset.brand,
-          job.asset.model,
-        ].join(' '),
-      ).includes(search)
-    );
-  });
-  const items = hits
-    .slice(offset, offset + pageSize)
-    .map(({ id, branch, priority, date, slot, status, clientName, techName, asset }) => ({
-      id,
-      branch,
-      priority,
-      date,
-      slot,
-      status,
-      clientName,
-      techName,
-      asset: { type: asset.type, brand: asset.brand },
-    }));
-  return {
-    items,
-    total: hits.length,
-    next: offset + items.length < hits.length ? offset + items.length : null,
-  };
-});
+export const GET = route(
+  'jobs',
+  async ({ request }) => {
+    const params = query(request, filters);
+    if ('id' in params) return getJob(params.id);
+    const offset = Number(params.cursor);
+    const search = normalize(params.q);
+    const hits = jobs.filter((job) => {
+      if (params.branch && params.branch !== job.branch) return false;
+      if (params.status && params.status !== job.status) return false;
+      return (
+        !search ||
+        normalize(
+          [
+            job.id,
+            job.clientName,
+            job.techName,
+            job.asset.type,
+            job.asset.brand,
+            job.asset.model,
+          ].join(' '),
+        ).includes(search)
+      );
+    });
+    const items = hits
+      .slice(offset, offset + pageSize)
+      .map(({ id, branch, priority, date, slot, status, clientName, techName, asset }) => ({
+        id,
+        branch,
+        priority,
+        date,
+        slot,
+        status,
+        clientName,
+        techName,
+        asset: { type: asset.type, brand: asset.brand },
+      }));
+    return {
+      items,
+      total: hits.length,
+      next: offset + items.length < hits.length ? offset + items.length : null,
+    };
+  },
+  { readState: false },
+);

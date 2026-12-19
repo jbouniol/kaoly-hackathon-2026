@@ -5,7 +5,19 @@ import { startCamera } from './camera';
 export const RATE = 16_000;
 const JITTER_BUFFER_S = 0.1;
 type Frame = { pcm: ArrayBuffer; level: number };
-type Token = { token: string; model: string; protocol: 'v1beta'; expiresAt: string };
+type Compression = {
+  rawChars: number;
+  compressedChars: number;
+  savedPct: number;
+  method: string;
+};
+type Token = {
+  token: string;
+  model: string;
+  protocol: 'v1beta';
+  expiresAt: string;
+  compression?: Compression | null;
+};
 type Receipt = (usage: Usage) => void;
 let cancelActive: (() => void) | undefined;
 
@@ -26,7 +38,7 @@ export function takeAudio(signal: AbortSignal, cancel: () => void) {
 export async function post<T>(path: string, body: FormData | object, signal?: AbortSignal) {
   const headers = new Headers({ 'Idempotency-Key': crypto.randomUUID() });
   if (!(body instanceof FormData)) headers.set('Content-Type', 'application/json');
-  const timeout = AbortSignal.timeout(body instanceof FormData ? 20_000 : 6000);
+  const timeout = AbortSignal.timeout(body instanceof FormData ? 28_000 : 16_000);
   const response = await fetch(path, {
     method: 'POST',
     headers,
@@ -38,7 +50,7 @@ export async function post<T>(path: string, body: FormData | object, signal?: Ab
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     body: body instanceof FormData ? body : JSON.stringify(body),
   });
-  const result: { data?: T; meta?: Meta } = await response.json();
+  const result = (await response.json().catch(() => ({}))) as { data?: T; meta?: Meta };
   return { data: response.ok ? result.data : undefined, meta: result.meta };
 }
 
@@ -55,23 +67,30 @@ function abortable<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
 export async function microphone(context: AudioContext, signal: AbortSignal, fail: () => void) {
   const setup = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
   let worklet: AudioWorkletNode | undefined;
+  let sink: GainNode | undefined;
   const [stream] = await abortable(
     Promise.all([
       navigator.mediaDevices
         .getUserMedia({
-          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
           video: false,
         })
         .then((stream) => {
           const release = () => {
             worklet?.port.close();
             worklet?.disconnect();
-            stream.getTracks().forEach((track) => track.stop());
+            sink?.disconnect();
+            stream.getTracks().forEach((track) => track?.stop());
           };
           if (setup.aborted) release();
           else {
             signal.addEventListener('abort', release, { once: true });
-            stream.getAudioTracks()[0].addEventListener('ended', fail, { signal });
+            stream.getAudioTracks()[0]?.addEventListener('ended', fail, { signal });
           }
           return stream;
         }),
@@ -85,7 +104,7 @@ export async function microphone(context: AudioContext, signal: AbortSignal, fai
   const track = stream.getAudioTracks()[0];
   return {
     mute(muted: boolean) {
-      track.enabled = !muted;
+      if (track) track.enabled = !muted;
     },
     start(receive: (frame: Frame) => void) {
       signal.throwIfAborted();
@@ -95,9 +114,18 @@ export async function microphone(context: AudioContext, signal: AbortSignal, fai
       });
       worklet.onprocessorerror = fail;
       worklet.port.onmessage = ({ data }: MessageEvent<Frame>) => {
-        if (!signal.aborted && track.enabled !== false) receive(data);
+        if (!signal.aborted && track?.enabled !== false) receive(data);
       };
-      source.connect(worklet).connect(context.destination);
+      if (typeof context.createGain === 'function') {
+        sink = context.createGain();
+        sink.gain.value = 0;
+        source.connect(worklet);
+        worklet.connect(sink);
+        sink.connect(context.destination);
+      } else {
+        source.connect(worklet);
+        worklet.connect(context.destination);
+      }
     },
   };
 }
@@ -105,10 +133,38 @@ export async function microphone(context: AudioContext, signal: AbortSignal, fai
 export function playback(context: AudioContext, drained?: () => void) {
   let next = 0;
   const sources = new Set<AudioBufferSourceNode>();
+  const master = typeof context.createGain === 'function' ? context.createGain() : null;
+  if (master) {
+    master.gain.value = 1;
+    master.connect(context.destination);
+  }
+  const destination: AudioNode = master ?? context.destination;
+
+  function duck(value: number) {
+    if (!master) return;
+    const clamped = Math.max(0, Math.min(1, value));
+    const now = context.currentTime ?? 0;
+    if (
+      typeof master.gain.cancelScheduledValues === 'function' &&
+      typeof master.gain.setValueAtTime === 'function' &&
+      typeof master.gain.linearRampToValueAtTime === 'function'
+    ) {
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(master.gain.value, now);
+      master.gain.linearRampToValueAtTime(clamped, now + 0.04);
+    } else {
+      master.gain.value = clamped;
+    }
+  }
+
   function clear() {
     for (const source of sources) {
       source.onended = null;
-      source.stop();
+      try {
+        source.stop();
+      } catch {
+        /* Source may already have ended or stopped. */
+      }
     }
     sources.clear();
     next = 0;
@@ -122,7 +178,7 @@ export function playback(context: AudioContext, drained?: () => void) {
     for (let i = 0; i < channel.length; i++) channel[i] = pcm.getInt16(i * 2, true) / 32768;
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.connect(context.destination);
+    source.connect(destination);
     source.onended = () => {
       if (sources.delete(source) && !sources.size) {
         next = 0;
@@ -144,6 +200,7 @@ export function playback(context: AudioContext, drained?: () => void) {
   return {
     clear,
     play,
+    duck,
     active: () => sources.size > 0,
     remaining: () => Math.max(0, next - context.currentTime) * 1000,
   };
@@ -158,7 +215,12 @@ export async function connectLive(
   lost: () => void,
   allowNotes?: (available: boolean) => void,
 ) {
-  const { data, meta } = await post<Token>('/api/live/token', request, signal);
+  const startedAt = Date.now();
+  const sdkPromise = import('@google/genai');
+  const [{ GoogleGenAI }, { data, meta }] = await Promise.all([
+    abortable(sdkPromise, signal),
+    post<Token>('/api/live/token', request, signal),
+  ]);
   if (meta?.capabilities) allowNotes?.(meta.capabilities.transcribe === true);
   if (
     !data?.token?.startsWith('auth_tokens/') ||
@@ -171,15 +233,20 @@ export async function connectLive(
   )
     throw new Error('Connection unavailable.');
   const setup = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
-  const { GoogleGenAI } = await abortable(import('@google/genai'), setup);
   setup.throwIfAborted();
   const ai = new GoogleGenAI({ apiKey: data.token, httpOptions: { apiVersion: data.protocol } });
   let closed = false;
   let bytes = 0;
   let inputTokens: number | null = null;
   let outputTokens: number | null = null;
+  let cachedTokens: number | null = null;
+  const compression = data.compression ?? null;
   function disconnected() {
     if (!closed && !signal.aborted) lost();
+  }
+  function closedWith(event?: { code?: unknown }) {
+    console.info('simply.live.closed', { code: event?.code });
+    disconnected();
   }
   const pending = ai.live.connect({
     model: data.model,
@@ -189,10 +256,13 @@ export async function connectLive(
         const usage = message.usageMetadata;
         inputTokens = usage?.promptTokenCount ?? inputTokens;
         outputTokens = usage?.responseTokenCount ?? outputTokens;
+        const cached = (usage as { cachedContentTokenCount?: number } | undefined)
+          ?.cachedContentTokenCount;
+        if (typeof cached === 'number') cachedTokens = cached;
         receive(message);
       },
-      onerror: disconnected,
-      onclose: disconnected,
+      onerror: (event) => closedWith(event as { code?: unknown } | undefined),
+      onclose: (event) => closedWith(event as { code?: unknown } | undefined),
     },
   });
   const session = await abortable(pending, setup).catch((error: unknown) => {
@@ -208,6 +278,7 @@ export async function connectLive(
     session.close();
     throw new Error('Connection lost.');
   }
+  const latencyMs = Math.max(0, Math.round(Date.now() - startedAt));
 
   function send(input: LiveSendRealtimeInputParameters) {
     if (!closed && !signal.aborted) session.sendRealtimeInput(input);
@@ -228,11 +299,24 @@ export async function connectLive(
       if (closed) return;
       closed = true;
       session.close();
+      const seconds = bytes ? bytes / (RATE * 2) : null;
       const report = {
         requestId: meta.requestId,
         inputTokens,
         outputTokens,
-        seconds: bytes ? bytes / (RATE * 2) : null,
+        cachedTokens,
+        seconds,
+        jobId: request.jobId,
+        latencyMs,
+        summary: `Live voice call · ${seconds === null ? 0 : Math.round(seconds)} s`,
+        ...(compression
+          ? {
+              rawChars: compression.rawChars,
+              compressedChars: compression.compressedChars,
+              savedPct: compression.savedPct,
+              compressionMethod: compression.method,
+            }
+          : {}),
       };
       // Receipts outlive the controls, but never include recordings or transcripts.
       void post<{ usage: Usage }>('/api/live/usage', report)
@@ -251,6 +335,7 @@ export function shareCamera(
   channel: LiveChannel,
   unavailable: (reason: string) => void,
   onStream?: (stream: MediaStream | null) => void,
+  streamPromise?: Promise<MediaStream>,
 ) {
   void startCamera(
     signal,
@@ -261,5 +346,6 @@ export function shareCamera(
       if (!signal.aborted) unavailable(reason);
     },
     onStream,
+    streamPromise,
   );
 }

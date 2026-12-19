@@ -1,4 +1,5 @@
 import type { LiveServerMessage } from '@google/genai';
+import { NOTE_SECONDS } from '../contracts/call';
 import type { Usage } from '../contracts/http';
 import {
   RATE,
@@ -23,7 +24,7 @@ type CaptureOptions = {
   onUsage?: (usage: Usage) => void;
 };
 
-const MAX_SECONDS = 45;
+const MAX_SECONDS = NOTE_SECONDS;
 const MAX_BYTES = MAX_SECONDS * RATE * 2;
 const UNAVAILABLE = 'Dictation unavailable. You can type your note.';
 const CANCELLED = 'Dictation interrupted.';

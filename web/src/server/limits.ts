@@ -1,18 +1,23 @@
 import 'server-only';
-import { ipAddress } from '@vercel/functions';
 import { z } from 'zod';
 import type { ApiContext } from './session';
 import { ApiError, hash, rpc } from './store';
 export { hasDatabase } from './store';
 
-const limits = { extract: [8, 60], transcribe: [4, 24] } as const;
+const limits = {
+  extract: [25, 160],
+  transcribe: [15, 100],
+  chat: [40, 240],
+  summarize: [20, 120],
+} as const;
 type Resource = keyof typeof limits | 'voice';
 // Bounded, process-local backstop for text and short notes only. Provider limits
 // are still required: this does not coordinate concurrent serverless instances.
 const recent = new Map<keyof typeof limits, { visitor: string; key: string; time: number }[]>();
 
 export async function quota(ctx: ApiContext, resource: Resource): Promise<void> {
-  const visitor = hash(ipAddress(ctx.request) ?? 'unknown');
+  // Scope visitor quota by session token hash instead of raw IP so shared Wi-Fi NAT does not collide.
+  const visitor = hash(ctx.token);
   if (ctx.meta.storage === 'postgres') {
     await rpc(ctx, 'quota', { resource, visitor, requestId: ctx.meta.requestId }, z.null());
     return;

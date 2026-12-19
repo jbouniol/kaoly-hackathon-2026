@@ -6,7 +6,7 @@ import type {
 } from '@google/genai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openLiveCall } from '@/client/live-call';
-import { CALL_SECONDS } from '@/contracts/call';
+import { CALL_SECONDS, MAX_QUESTION_LENGTH } from '@/contracts/call';
 
 const sdk = vi.hoisted(() => ({ init: vi.fn(), connect: vi.fn() }));
 vi.mock('@google/genai', () => ({
@@ -34,6 +34,16 @@ const camera = Object.assign(new EventTarget(), { stop: vi.fn() });
 const closeContext = vi.fn();
 const start = vi.fn();
 const stop = vi.fn();
+const gainNodes: {
+  gain: {
+    value: number;
+    cancelScheduledValues: ReturnType<typeof vi.fn>;
+    setValueAtTime: ReturnType<typeof vi.fn>;
+    linearRampToValueAtTime: ReturnType<typeof vi.fn>;
+  };
+  connect: ReturnType<typeof vi.fn>;
+  disconnect: ReturnType<typeof vi.fn>;
+}[] = [];
 const createBuffer = vi.fn((channels: number, length: number, rate: number) => ({
   duration: length / rate,
   getChannelData: () => new Float32Array(length),
@@ -46,6 +56,7 @@ const events = {
   onLevel: vi.fn(),
   onNotice: vi.fn(),
   onUsage: vi.fn(),
+  onLocale: vi.fn(),
   onCamera: vi.fn(),
 };
 let controller: AbortController;
@@ -61,6 +72,7 @@ const speak = (level = 0.01) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  gainNodes.length = 0;
   controller = new AbortController();
   mic.enabled = true;
   getMedia.mockImplementation(async ({ video }) =>
@@ -99,6 +111,20 @@ beforeEach(() => {
       resume = vi.fn();
       close = closeContext;
       createBuffer = createBuffer;
+      createGain = () => {
+        const node = {
+          gain: {
+            value: 1,
+            cancelScheduledValues: vi.fn(),
+            setValueAtTime: vi.fn(),
+            linearRampToValueAtTime: vi.fn(),
+          },
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+        };
+        gainNodes.push(node);
+        return node;
+      };
       createBufferSource = () => ({ start, stop, connect: vi.fn(), disconnect: vi.fn() });
       createMediaStreamSource = () => ({ connect: (node: unknown) => node, disconnect: vi.fn() });
     },
@@ -157,7 +183,11 @@ it('greets only after setup, then keeps the same full-duplex session across turn
   expect(getMedia.mock.calls[0][0].audio).toMatchObject({
     echoCancellation: true,
     noiseSuppression: true,
+    autoGainControl: true,
   });
+  // Master playback gain starts at 1; microphone sink gain stays muted at 0 to prevent loopback.
+  expect(gainNodes[0]?.gain.value).toBe(1);
+  expect(gainNodes[1]?.gain.value).toBe(0);
   play();
   expect(createBuffer).toHaveBeenCalledWith(1, 2400, 24_000);
   expect(start.mock.calls[0][0]).toBeCloseTo(0.1, 5);
@@ -215,27 +245,15 @@ it('rejects a session without setupComplete before emitting text or audio', asyn
   expect(send).not.toHaveBeenCalled();
 });
 
-it.each(['speech', 'server', 'interrupt', 'ask'])(
+it.each(['server', 'interrupt'])(
   'flushes playing and queued audio on %s without cutting input',
   async (reason) => {
     const call = await open();
     speak();
     play();
     expect(start).toHaveBeenCalledTimes(2);
-    if (reason === 'speech') {
-      speak(0.4);
-      speak();
-      for (let i = 0; i < 3; i++) speak(0.4);
-      expect(stop).not.toHaveBeenCalled();
-      speak(0.4);
-    } else if (reason === 'server') emit({ serverContent: { interrupted: true } });
-    else if (reason === 'interrupt') call.interrupt();
-    else {
-      const question = 'Which part should I check?';
-      call.ask(question);
-      expect(events.onLine).toHaveBeenCalledWith('user', question, true);
-      expect(send).toHaveBeenCalledWith({ text: question });
-    }
+    if (reason === 'server') emit({ serverContent: { interrupted: true } });
+    else call.interrupt();
     expect(stop).toHaveBeenCalledTimes(2);
     play();
     emit({ serverContent: { outputTranscription: { text: 'Late', finished: true } } });
@@ -249,6 +267,68 @@ it.each(['speech', 'server', 'interrupt', 'ask'])(
     expect(start).toHaveBeenCalledTimes(4);
   },
 );
+
+it('never drops playback on a local mic spike, soft-ducks on sustained loud speech and restores', async () => {
+  vi.useFakeTimers();
+  await open();
+  play();
+  // Hair-trigger 0.035 RMS noise burst must never stop playback or discard subsequent audio.
+  for (let i = 0; i < 6; i++) speak(0.035);
+  expect(stop).not.toHaveBeenCalled();
+  // Inside the 400 ms grace period, even loud speech does not duck yet.
+  for (let i = 0; i < 15; i++) speak(0.4);
+  expect(gainNodes[0].gain.linearRampToValueAtTime).not.toHaveBeenCalled();
+  // Past the 400 ms grace period, >= 260 ms (13 frames of 20 ms) of loud speech soft-ducks to 0.15.
+  vi.advanceTimersByTime(450);
+  for (let i = 0; i < 13; i++) speak(0.4);
+  expect(stop).not.toHaveBeenCalled();
+  expect(gainNodes[0].gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(
+    0.15,
+    expect.any(Number),
+  );
+  // Without a server interruption, playback gain restores to 1 after 650 ms.
+  vi.advanceTimersByTime(650);
+  expect(gainNodes[0].gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(1, expect.any(Number));
+  // Incoming audio is still accepted without being swallowed.
+  play();
+  expect(start).toHaveBeenCalledTimes(4);
+});
+
+it('auto-clears local discard after 1500 ms if the server never emits turnComplete', async () => {
+  vi.useFakeTimers();
+  const call = await open();
+  play();
+  call.interrupt();
+  play();
+  expect(start).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(1500);
+  play();
+  expect(start).toHaveBeenCalledTimes(4);
+});
+
+it('clears local audio on ask() without swallowing the reply', async () => {
+  const call = await open();
+  play();
+  const question = 'Which part should I check?';
+  call.ask(question);
+  expect(stop).toHaveBeenCalledTimes(2);
+  expect(events.onLine).toHaveBeenCalledWith('user', question, true);
+  expect(send).toHaveBeenCalledWith({ text: question });
+  play();
+  emit({ serverContent: { outputTranscription: { text: 'Check the board.', finished: true } } });
+  expect(start).toHaveBeenCalledTimes(4);
+  expect(events.onLine).toHaveBeenCalledWith('guide', 'Check the board.', true);
+});
+
+it('rejects questions longer than MAX_QUESTION_LENGTH', async () => {
+  const call = await open();
+  send.mockClear();
+  call.ask('a'.repeat(MAX_QUESTION_LENGTH + 1));
+  expect(send).not.toHaveBeenCalled();
+  expect(events.onNotice).toHaveBeenCalledWith(
+    expect.stringContaining(String(MAX_QUESTION_LENGTH)),
+  );
+});
 
 it('can interrupt the next spoken question before the first response audio arrives', async () => {
   const call = await open();
@@ -274,14 +354,38 @@ it('can interrupt the next spoken question before the first response audio arriv
   expect(events.onPhase).toHaveBeenLastCalledWith('speaking');
 });
 
-it('learns sustained ambient noise before cutting on speech above it', async () => {
-  await open();
-  for (let i = 0; i < 30; i++) speak(0.055);
-  play();
-  for (let i = 0; i < 10; i++) speak(0.055);
-  expect(stop).not.toHaveBeenCalled();
-  for (let i = 0; i < 4; i++) speak(0.3);
-  expect(stop).toHaveBeenCalledTimes(2);
+it('starts the camera synchronously before awaiting and syncs EN/FR locale from transcripts', async () => {
+  const opening = openLiveCall({ ...events, camera: true, signal: controller.signal });
+  // Camera getUserMedia fires synchronously before any await.
+  expect(getMedia).toHaveBeenCalledWith(expect.objectContaining({ audio: false }));
+  const call = await opening;
+  await vi.waitFor(() => expect(events.onCamera).toHaveBeenCalled());
+  emit({
+    serverContent: { inputTranscription: { text: 'Bonjour, où est la pièce ?', finished: true } },
+  });
+  expect(events.onLocale).toHaveBeenLastCalledWith('fr');
+  emit({
+    serverContent: { outputTranscription: { text: 'Hello, check the board.', finished: true } },
+  });
+  expect(events.onLocale).toHaveBeenLastCalledWith('en');
+  call.hangup();
+  expect(camera.stop).toHaveBeenCalledOnce();
+});
+
+it('sends a silent keepalive frame every 90 s while muted and clears it on unmute', async () => {
+  vi.useFakeTimers();
+  const call = await open();
+  send.mockClear();
+  call.mute(true);
+  expect(send).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(90_000);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(atob(send.mock.calls[1][0].audio!.data!).length).toBe(640);
+  call.mute(false);
+  send.mockClear();
+  vi.advanceTimersByTime(120_000);
+  expect(send).not.toHaveBeenCalled();
+  call.hangup();
 });
 
 it('disables the microphone, sends one stream end and resumes without reconnecting', async () => {
@@ -348,11 +452,15 @@ it('closes once, reports latest counts without summing, ignores late input and o
   expect(session.close).toHaveBeenCalledOnce();
   expect(post.mock.calls.map(([path]) => path)).toEqual(['/api/live/token', '/api/live/usage']);
   expect(session.close.mock.invocationCallOrder[0]).toBeLessThan(post.mock.invocationCallOrder[1]);
-  expect(JSON.parse(String(post.mock.calls[1][1]?.body))).toEqual({
+  expect(JSON.parse(String(post.mock.calls[1][1]?.body))).toMatchObject({
     requestId: meta.requestId,
     inputTokens: 15,
     outputTokens: 3,
+    cachedTokens: null,
     seconds: 0.02,
+    jobId: events.jobId,
+    latencyMs: expect.any(Number),
+    summary: 'Live voice call · 0 s',
   });
   const count = send.mock.calls.length;
   speak();

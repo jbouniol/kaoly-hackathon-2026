@@ -1,19 +1,23 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
+import { NOTE_SECONDS } from '@/contracts/call';
 import { inputSchema } from '@/contracts/http';
 import { jobIdSchema } from '@/contracts/snapshot';
 import { quota } from '@/server/limits';
 import { ApiError, getJob, parse, type ApiContext } from '@/server/session';
-import { recordUsage } from '@/server/store';
+import { recordUsageSafe } from '@/server/store';
 import { enabledModels } from './capabilities';
 import { attempt, client, requestOptions, serverUsage } from './provider';
 
-const maxBytes = 3_000_000;
+const maxBytes = 4_000_000;
 const multipartLimit = maxBytes + 8192;
 const sampleRate = 16_000;
 const bytesPerSecond = sampleRate * 2;
-const maxSeconds = 45;
+const maxSeconds = NOTE_SECONDS;
+const transcribeTimeoutMs = 20_000;
 
-const oversized = () => new ApiError(413, 'too_large', 'Keep your voice note under 45 seconds.');
+const oversized = () =>
+  new ApiError(413, 'too_large', `Keep your voice note under ${NOTE_SECONDS} seconds.`);
 const invalid = () =>
   new ApiError(422, 'invalid_audio', 'Could not read the recording. Try again or type your note.');
 
@@ -83,8 +87,10 @@ export async function transcribe(ctx: ApiContext) {
   if (!model || !ctx.meta.capabilities.transcribe) throw unavailable;
   const { audio, seconds, job } = await readNote(ctx.request);
   await quota(ctx, 'transcribe');
+  const inputHash = createHash('sha256').update(audio).digest('hex').slice(0, 12);
+  const started = performance.now();
   const result = await attempt('transcribe', async () => {
-    const ai = await client('v1beta');
+    const ai = await client('v1beta', transcribeTimeoutMs);
     return ai.interactions.create(
       {
         model,
@@ -112,13 +118,21 @@ export async function transcribe(ctx: ApiContext) {
       },
       {
         ...requestOptions,
-        signal: AbortSignal.any([ctx.request.signal, AbortSignal.timeout(10_000)]),
+        timeout_ms: transcribeTimeoutMs,
+        signal: AbortSignal.any([ctx.request.signal, AbortSignal.timeout(transcribeTimeoutMs)]),
       },
     );
   });
   if (!result) throw unavailable;
-  const usage = serverUsage(ctx.meta.requestId, model, result, seconds);
-  await recordUsage(ctx, usage);
+  const usage = serverUsage(ctx.meta.requestId, model, result, seconds, {
+    operation: 'transcribe',
+    jobId: job.id,
+    latencyMs: Math.round(performance.now() - started),
+    status: result.status === 'completed' ? 'ok' : 'error',
+    inputHash,
+    summary: `Transcribed ${Math.round(seconds)} s audio`,
+  });
+  await recordUsageSafe(ctx, usage);
   if (result.status !== 'completed') throw unavailable;
   const text = inputSchema.shape.text.safeParse(result.output_text);
   if (!text.success) throw invalid();

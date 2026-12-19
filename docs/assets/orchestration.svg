@@ -1,108 +1,304 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1168 856" width="1168" height="856" role="img" aria-labelledby="title description" lang="en">
-  <title id="title">Build &amp; Operations</title>
-  <desc id="description">Brévane Simply. Read each column from top to bottom. On the left, source analysis and policy review inform shared schemas and three parallel development tracks. Source and rule checks precede a Vercel release and browser review. On the right, a field technician confirms extracted facts or enters them manually. Checks use a Paris and Lyon snapshot. Operations records a decision with a reason. Management can distinguish that decision from a cash scenario.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="svg-title svg-desc" lang="en">
+  <title id="svg-title">Brévane Simply — AI Orchestration &amp; Runtime Architecture</title>
+  <desc id="svg-desc">Two-band architecture diagram for Brévane Simply, read left to right. Top band (Build time): 20 Paris and Lyon source tables and policy documents feed frozen shared contracts (Zod schemas, TypeScript 2026 rules, SQL RPC migration), which fan out to six parallel disjoint build tracks, deterministic checks, Vercel production deployment in cdg1, and browser QA with a feedback loop to contracts. Bottom band (Runtime): a field technician uses Call companion (gemini-4-live with 1 fps camera), Instant text (gemini-helium), 120-second dictation (gemini-transcribe-1 fallback), Senior SOS, and Open-Meteo weather. Prompts pass through algorithmic token compression (prune, alias, tabular packing, sliding window, 16x12 frame-diff) and optional grounded extraction (gemini-helium) before technician fact confirmation; manual entry bypasses AI directly. Confirmed facts combine with the versioned Paris and Lyon snapshot in the deterministic 2026 rules engine, then flow to Operations review (four queues, approve/hold/reject with reason, thresholds and replay) and Management and Governance (cash/profit bridge, printable Court Brief for Me Dorval, AI Activity and Compression Log, and summaries with sandbox email dispatch). Supabase Postgres anchors RLS 11/11, RPC-only access, QR pairing, quotas, and AI telemetry without raw transcripts.</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-      <path d="M0 0 10 5 0 10Z" fill="#50636d"/>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 Z" fill="#50636d"/>
+    </marker>
+    <marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 Z" fill="#173b50"/>
+    </marker>
+    <marker id="arrow-copper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 Z" fill="#9a461d"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 Z" fill="#14614a"/>
     </marker>
     <style>
-      text { font-family: Arial, Helvetica, sans-serif; font-size: 19px; text-anchor: middle; fill: #50636d; }
-      .title { font-size: 34px; font-weight: 700; text-anchor: start; fill: #173b50; }
-      .brand { font-size: 24px; font-weight: 700; text-anchor: end; fill: #173b50; }
-      .section { font-size: 25px; font-weight: 700; text-anchor: start; fill: #173b50; }
-      .key { font-size: 21px; font-weight: 700; fill: #173b50; }
-      .node { stroke: #94a5ab; stroke-width: 1.5; fill: #fffdf8; }
-      .core { fill: #e7f0f2; stroke: #77909b; stroke-width: 1.5; }
-      .flow, .fork { fill: none; stroke: #50636d; stroke-width: 2.5; stroke-linejoin: round; }
-      .flow { marker-end: url(#arrow); }
+      text { font-family: Helvetica, Arial, sans-serif; fill: #50636d; text-anchor: middle; }
+      .h-title { font-size: 21px; font-weight: 700; fill: #173b50; text-anchor: start; }
+      .h-sub { font-size: 11.5px; fill: #50636d; text-anchor: start; }
+      .legend { font-size: 10.5px; fill: #173b50; text-anchor: start; }
+      .band { fill: #f0ebe0; stroke: #173b50; stroke-width: 1.25; }
+      .band-title { font-size: 11.5px; font-weight: 700; fill: #173b50; text-anchor: start; letter-spacing: 0.9px; }
+      .band-note { font-size: 10.5px; fill: #50636d; text-anchor: end; }
+      .card { fill: #e7f0f2; stroke: #173b50; stroke-width: 1.4; }
+      .card-shell { fill: #faf7ef; stroke: #173b50; stroke-width: 1.45; }
+      .card-group { fill: #faf7ef; stroke: #7b909a; stroke-width: 1.2; stroke-dasharray: 4 3; }
+      .card-hitl { fill: #fdf5ef; stroke: #9a461d; stroke-width: 1.75; }
+      .card-ok { fill: #edf6f2; stroke: #14614a; stroke-width: 1.75; }
+      .sub-card { fill: #faf7ef; stroke: #14614a; stroke-opacity: 0.45; stroke-width: 1; }
+      .mini-card { fill: #e7f0f2; stroke: #173b50; stroke-opacity: 0.42; stroke-width: 1; }
+      .k { font-size: 12px; font-weight: 700; fill: #173b50; }
+      .k-sm { font-size: 11.2px; font-weight: 700; fill: #173b50; }
+      .k-xs { font-size: 10.5px; font-weight: 700; fill: #173b50; }
+      .k-hitl { font-size: 11.8px; font-weight: 700; fill: #9a461d; }
+      .k-ok { font-size: 11.6px; font-weight: 700; fill: #14614a; }
+      .t { font-size: 10px; fill: #173b50; }
+      .m { font-size: 9.7px; fill: #50636d; }
+      .m-xs { font-size: 9.2px; fill: #50636d; }
+      .tag-hitl { font-size: 9.5px; font-weight: 700; fill: #9a461d; }
+      .tag-ok { font-size: 9.5px; font-weight: 700; fill: #14614a; }
+      .edge { fill: none; stroke: #50636d; stroke-width: 1.65; stroke-linejoin: round; marker-end: url(#arrow); }
+      .edge-both { fill: none; stroke: #50636d; stroke-width: 1.5; stroke-linejoin: round; marker-start: url(#arrow); marker-end: url(#arrow); }
+      .edge-dash { fill: none; stroke: #50636d; stroke-width: 1.45; stroke-dasharray: 5 4; stroke-linejoin: round; marker-end: url(#arrow); }
+      .edge-copper { fill: none; stroke: #9a461d; stroke-width: 1.5; stroke-dasharray: 5 4; stroke-linejoin: round; marker-end: url(#arrow-copper); }
+      .edge-ink { fill: none; stroke: #173b50; stroke-width: 2; stroke-linejoin: round; marker-end: url(#arrow-ink); }
+      .line { fill: none; stroke: #50636d; stroke-width: 1.65; stroke-linejoin: round; }
+      .pill { fill: #173b50; }
+      .pill-text { font-size: 10px; font-weight: 700; fill: #faf7ef; }
+      .edge-lbl { font-size: 9.5px; fill: #50636d; }
+      .edge-lbl-copper { font-size: 9.5px; font-weight: 700; fill: #9a461d; }
+      .foot { font-size: 9.8px; fill: #50636d; }
     </style>
   </defs>
-  <rect width="1168" height="856" fill="#faf7ef"/>
-  <text class="title" x="48" y="54">Build &amp; Operations</text>
-  <text class="brand" x="1120" y="53">Brévane Simply</text>
-  <path d="M48 78H1120" stroke="#173b50" stroke-width="2"/>
 
+  <!-- Canvas -->
+  <rect width="1280" height="720" fill="#faf7ef"/>
+
+  <!-- Header -->
+  <text class="h-title" x="32" y="42">Brévane Simply — AI Orchestration &amp; Architecture</text>
+  <text class="h-sub" x="32" y="60">Build-time agent engineering (top) and live runtime workflow (bottom) · 100% synthetic data</text>
+
+  <!-- Legend (2 compact rows on right) -->
+  <rect x="856" y="31" width="14" height="10" rx="2.5" fill="#e7f0f2" stroke="#173b50" stroke-width="1.2"/>
+  <text class="legend" x="876" y="40">Service / data</text>
+  <rect x="1008" y="31" width="14" height="10" rx="2.5" fill="#fdf5ef" stroke="#9a461d" stroke-width="1.5"/>
+  <text class="legend" x="1028" y="40">Human review / compression</text>
+  <rect x="856" y="49" width="14" height="10" rx="2.5" fill="#edf6f2" stroke="#14614a" stroke-width="1.5"/>
+  <text class="legend" x="876" y="58">Deterministic / verified</text>
+  <line x1="1008" y1="54" x2="1022" y2="54" stroke="#50636d" stroke-width="1.5" stroke-dasharray="3.5 2.5"/>
+  <text class="legend" x="1028" y="58">Bypass / telemetry / feedback</text>
+
+  <line x1="32" y1="71" x2="1248" y2="71" stroke="#173b50" stroke-width="1.5"/>
+
+  <!-- ===================================================================== -->
+  <!-- BAND 1: BUILD TIME                                                    -->
+  <!-- ===================================================================== -->
   <g aria-label="Build time">
-    <text class="section" x="48" y="119">Build time</text>
-    <rect class="node" x="48" y="144" width="248" height="80" rx="6"/>
-    <text class="key" x="172" y="177">20 source tables</text>
-    <text x="172" y="205">Profile both branches</text>
-    <rect class="node" x="312" y="144" width="248" height="80" rx="6"/>
-    <text class="key" x="436" y="177">Policies + interviews</text>
-    <text x="436" y="205">Test assumptions</text>
-    <path class="fork" d="M172 224V244H436V224"/>
-    <path class="flow" d="M304 244V262"/>
+    <rect class="band" x="32" y="82" width="1216" height="238" rx="10"/>
+    <text class="band-title" x="48" y="103">BUILD TIME · PARALLEL AGENT ENGINEERING</text>
+    <text class="band-note" x="1232" y="103">6 disjoint scopes · zero overlapping edits</text>
 
-    <rect class="core" x="48" y="264" width="512" height="80" rx="6"/>
-    <text class="key" x="304" y="297">Shared schemas</text>
-    <text x="304" y="325">Types, sources and review states</text>
-    <path class="fork" d="M128 364H480"/>
-    <path class="flow" d="M304 344V382"/>
-    <path class="flow" d="M128 364V382"/>
-    <path class="flow" d="M480 364V382"/>
+    <!-- Col 1: Inputs -->
+    <rect class="card" x="48" y="120" width="168" height="70" rx="7"/>
+    <text class="k" x="132" y="142">20 source tables</text>
+    <text class="t" x="132" y="159">Paris: Sellsy, Sage, app</text>
+    <text class="m" x="132" y="174">Lyon: EBP, paper, CSV/JSONL</text>
 
-    <rect class="node" x="48" y="384" width="160" height="80" rx="6"/>
-    <text class="key" x="128" y="417">Data</text>
-    <text x="128" y="445">Jobs + stock</text>
-    <rect class="node" x="224" y="384" width="160" height="80" rx="6"/>
-    <text class="key" x="304" y="417">Rules + API</text>
-    <text x="304" y="445">Controls</text>
-    <rect class="node" x="400" y="384" width="160" height="80" rx="6"/>
-    <text class="key" x="480" y="417">Web app</text>
-    <text x="480" y="445">Three roles</text>
-    <path class="fork" d="M128 464V484H480V464"/>
-    <path class="flow" d="M304 464V502"/>
+    <rect class="card" x="48" y="204" width="168" height="70" rx="7"/>
+    <text class="k" x="132" y="226">Policy &amp; interviews</text>
+    <text class="t" x="132" y="243">Tariffs, contracts, F-Gas</text>
+    <text class="m" x="132" y="258">Safeguard &amp; warranties</text>
 
-    <rect class="node" x="48" y="504" width="512" height="80" rx="6"/>
-    <text class="key" x="304" y="537">Integration checks</text>
-    <text x="304" y="565">Source rows, schemas and rule boundaries</text>
-    <path class="flow" d="M304 584V622"/>
+    <!-- Fork Col 1 -> Col 2 -->
+    <path class="line" d="M216 155 H230 V239 H216"/>
+    <path class="edge" d="M230 197 H242"/>
 
-    <rect class="core" x="48" y="624" width="512" height="80" rx="6"/>
-    <text class="key" x="304" y="657">Vercel release</text>
-    <text x="304" y="685">Next.js with a versioned snapshot</text>
-    <path class="flow" d="M304 704V742"/>
+    <!-- Col 2: Frozen contracts -->
+    <rect class="card" x="244" y="136" width="182" height="122" rx="7"/>
+    <text class="k" x="335" y="160">Frozen contracts</text>
+    <text class="t" x="335" y="181">Shared Zod schemas</text>
+    <text class="t" x="335" y="198">TypeScript 2026 rules</text>
+    <text class="t" x="335" y="215">SQL RPC migration</text>
+    <text class="m" x="335" y="232">Review states &amp; sources</text>
+    <text class="m" x="335" y="247">Snapshot v1 manifest</text>
 
-    <rect class="node" x="48" y="744" width="512" height="80" rx="6"/>
-    <text class="key" x="304" y="777">Browser QA</text>
-    <text x="304" y="805">Check mobile and desktop, then correct and retest</text>
-    <path class="flow" d="M48 784H20V304H46" stroke-dasharray="7 5"/>
+    <path class="edge" d="M426 197 H450"/>
+
+    <!-- Col 3: Parallel build tracks -->
+    <rect class="card-group" x="452" y="116" width="372" height="164" rx="8"/>
+    <text class="k-xs" x="638" y="133" style="fill:#50636d">Parallel build tracks</text>
+
+    <rect class="card" x="464" y="142" width="168" height="38" rx="6"/>
+    <text class="k-xs" x="548" y="158">Data &amp; crosswalk</text>
+    <text class="m-xs" x="548" y="171">Paris/Lyon snapshot pipeline</text>
+
+    <rect class="card" x="464" y="188" width="168" height="38" rx="6"/>
+    <text class="k-xs" x="548" y="204">Backend, AI &amp; DB</text>
+    <text class="m-xs" x="548" y="217">Gemini · compress · Supabase</text>
+
+    <rect class="card" x="464" y="234" width="168" height="38" rx="6"/>
+    <text class="k-xs" x="548" y="250">Design system &amp; UI</text>
+    <text class="m-xs" x="548" y="263">Tokens · EN/FR · responsive</text>
+
+    <rect class="card" x="644" y="142" width="168" height="38" rx="6"/>
+    <text class="k-xs" x="728" y="158">Field voice &amp; camera</text>
+    <text class="m-xs" x="728" y="171">Live · text · 120 s dictate</text>
+
+    <rect class="card" x="644" y="188" width="168" height="38" rx="6"/>
+    <text class="k-xs" x="728" y="204">Ops &amp; management</text>
+    <text class="m-xs" x="728" y="217">4 queues · bridge · brief</text>
+
+    <rect class="card" x="644" y="234" width="168" height="38" rx="6"/>
+    <text class="k-xs" x="728" y="250">Docs &amp; architecture</text>
+    <text class="m-xs" x="728" y="263">README · Mermaid · DOT</text>
+
+    <path class="edge" d="M824 197 H848"/>
+
+    <!-- Col 4: Deterministic checks -->
+    <rect class="card-ok" x="850" y="136" width="176" height="122" rx="7"/>
+    <text class="k-ok" x="938" y="160">Deterministic checks</text>
+    <text class="t" x="938" y="181">pytest · vitest</text>
+    <text class="t" x="938" y="198">eslint · tsc --noEmit</text>
+    <text class="t" x="938" y="215">next build · data:derive</text>
+    <text class="m" x="938" y="232">Automated diff audit</text>
+    <text class="m" x="938" y="247">Submission self-check</text>
+
+    <path class="edge" d="M1026 154 H1050"/>
+
+    <!-- Col 5: Deploy + QA -->
+    <rect class="card" x="1052" y="120" width="180" height="68" rx="7"/>
+    <text class="k" x="1142" y="141">Vercel prod (cdg1)</text>
+    <text class="t" x="1142" y="158">Next.js + live snapshot</text>
+    <text class="m" x="1142" y="173">Zero local setup</text>
+
+    <path class="edge" d="M1142 188 V204"/>
+
+    <rect class="card-hitl" x="1052" y="206" width="180" height="68" rx="7"/>
+    <text class="k-hitl" x="1142" y="227">Browser QA</text>
+    <text class="t" x="1142" y="244">Desktop &amp; mobile views</text>
+    <text class="m" x="1142" y="259">Light &amp; dark themes</text>
+
+    <!-- Feedback loop -->
+    <path class="edge-copper" d="M1142 274 V300 H335 V260"/>
+    <rect x="646" y="291" width="184" height="17" rx="4" fill="#f0ebe0"/>
+    <text class="edge-lbl-copper" x="738" y="303">QA feedback &amp; contract fixes</text>
   </g>
 
+  <!-- ===================================================================== -->
+  <!-- BAND 2: RUNTIME (BRÉVANE SIMPLY)                                      -->
+  <!-- ===================================================================== -->
   <g aria-label="Runtime">
-    <text class="section" x="608" y="119">Runtime</text>
-    <rect class="node" x="608" y="144" width="512" height="80" rx="6"/>
-    <text class="key" x="864" y="177">Field technician</text>
-    <text x="864" y="205">French note or available media</text>
-    <path class="flow" d="M864 224V262"/>
-    <path class="flow" d="M608 184H584V424H606"/>
+    <rect class="band" x="32" y="350" width="1216" height="346" rx="10"/>
+    <text class="band-title" x="48" y="371">RUNTIME · BRÉVANE SIMPLY</text>
+    <text class="band-note" x="1232" y="371">No AI auto-prices or auto-emails · human confirms every action</text>
 
-    <rect class="node" x="608" y="264" width="512" height="80" rx="6"/>
-    <text class="key" x="864" y="297">Optional multimodal extraction</text>
-    <text x="864" y="325">Propose facts for the technician to check</text>
-    <path class="flow" d="M732 344V382"/>
+    <!-- Manual entry bypass (top unobstructed lane) -->
+    <path class="edge-dash" d="M147 406 V390 H534 V512"/>
+    <rect x="248" y="381" width="180" height="16" rx="4" fill="#f0ebe0"/>
+    <text class="edge-lbl" x="338" y="393">Manual entry bypass (no AI)</text>
 
-    <rect class="node" x="608" y="384" width="248" height="80" rx="6"/>
-    <text class="key" x="732" y="417">Confirmed facts</text>
-    <text x="732" y="445">Or manual entry</text>
-    <rect class="node" x="872" y="384" width="248" height="80" rx="6"/>
-    <text class="key" x="996" y="417">Paris + Lyon</text>
-    <text x="996" y="445">Indexed snapshot</text>
-    <path class="fork" d="M732 464V484H996V464"/>
-    <path class="flow" d="M864 484V502"/>
+    <!-- Col 1: Field technician -->
+    <rect class="card-shell" x="48" y="406" width="198" height="212" rx="8"/>
+    <text class="k" x="147" y="425">Field technician</text>
+    <text class="m-xs" x="147" y="438">Mobile · van · EN / FR</text>
 
-    <rect class="core" x="608" y="504" width="512" height="80" rx="6"/>
-    <text class="key" x="864" y="537">Deterministic checks</text>
-    <text x="864" y="565">Rates, coverage, parts and possible repeat visits</text>
-    <path class="flow" d="M864 584V622"/>
+    <rect class="mini-card" x="58" y="446" width="178" height="34" rx="5"/>
+    <text class="k-xs" x="147" y="460">Call companion</text>
+    <text class="m-xs" x="147" y="473">gemini-4-live · 1 fps cam</text>
 
-    <rect x="608" y="624" width="512" height="80" rx="6" fill="#fffdf8" stroke="#9a461d" stroke-width="2.5"/>
-    <text x="864" y="657" class="key" style="fill:#9a461d">Operations · human review</text>
-    <text x="864" y="685">Approve, hold or reject with a reason</text>
-    <path class="flow" d="M864 704V742"/>
+    <rect class="mini-card" x="58" y="485" width="178" height="34" rx="5"/>
+    <text class="k-xs" x="147" y="499">Instant text</text>
+    <text class="m-xs" x="147" y="512">gemini-helium (parked only)</text>
 
-    <rect class="node" x="608" y="744" width="512" height="80" rx="6"/>
-    <text class="key" x="864" y="777">Decision log + management view</text>
-    <text x="864" y="805">Separate recorded events from cash scenarios</text>
+    <rect class="mini-card" x="58" y="524" width="178" height="34" rx="5"/>
+    <text class="k-xs" x="147" y="538">Dictate · 120 s</text>
+    <text class="m-xs" x="147" y="551">gemini-transcribe-1 fallback</text>
+
+    <rect class="mini-card" x="58" y="563" width="178" height="34" rx="5"/>
+    <text class="k-xs" x="147" y="577">Senior SOS · Weather</text>
+    <text class="m-xs" x="147" y="590">Past fixes · Open-Meteo</text>
+
+    <text class="m-xs" x="147" y="610">Kokoro 82M offline guide clips</text>
+
+    <path class="edge" d="M246 454 H266"/>
+
+    <!-- Col 2: Compression + Optional extraction -->
+    <rect class="card-hitl" x="268" y="406" width="164" height="96" rx="7"/>
+    <text class="k-hitl" x="350" y="426">Token compression</text>
+    <text class="t" x="350" y="443">Prune + alias + tabular</text>
+    <text class="t" x="350" y="458">Sliding-window digest</text>
+    <text class="t" x="350" y="473">16×12 frame-diff gate</text>
+    <text class="tag-hitl" x="350" y="490">~30–65% fewer tokens</text>
+
+    <path class="edge" d="M350 502 V516"/>
+
+    <rect class="card" x="268" y="518" width="164" height="84" rx="7"/>
+    <text class="k-sm" x="350" y="538">Optional extraction</text>
+    <text class="t" x="350" y="555" style="font-weight:700">gemini-helium</text>
+    <text class="m" x="350" y="570">thinking_level: minimal</text>
+    <text class="m" x="350" y="585">Grounded JSON + citations</text>
+
+    <path class="edge" d="M432 560 H450"/>
+
+    <!-- Col 3: Fact confirmation -->
+    <rect class="card-hitl" x="452" y="514" width="164" height="92" rx="7"/>
+    <text class="k-hitl" x="534" y="538">Fact confirmation</text>
+    <text class="t" x="534" y="556">Technician reviews AI</text>
+    <text class="t" x="534" y="571">or enters details manually</text>
+    <text class="tag-hitl" x="534" y="590">Explicit confirm gate</text>
+
+    <path class="edge" d="M616 560 H634"/>
+
+    <!-- Col 4: Snapshot + Deterministic 2026 rules -->
+    <rect class="card" x="636" y="408" width="172" height="64" rx="7"/>
+    <text class="k-sm" x="722" y="429">Paris + Lyon snapshot</text>
+    <text class="t" x="722" y="445">Versioned read-only JSON</text>
+    <text class="m" x="722" y="460">190 live-week jobs</text>
+
+    <path class="edge" d="M722 472 V494"/>
+
+    <rect class="card-ok" x="636" y="496" width="172" height="118" rx="7"/>
+    <text class="k-ok" x="722" y="518">Deterministic 2026 rules</text>
+    <text class="t" x="722" y="536">Rates &amp; contract coverage</text>
+    <text class="t" x="722" y="552">Warranties &amp; F-Gas rules</text>
+    <text class="t" x="722" y="568">Repeat-visit detection</text>
+    <text class="t" x="722" y="584">Governance caps</text>
+    <text class="tag-ok" x="722" y="601">Zero AI pricing</text>
+
+    <path class="edge" d="M808 555 H826"/>
+
+    <!-- Col 5: Operations review -->
+    <rect class="card-hitl" x="828" y="496" width="172" height="118" rx="7"/>
+    <text class="k-hitl" x="914" y="518">Operations review</text>
+    <text class="t" x="914" y="536">4 prioritized queues</text>
+    <text class="t" x="914" y="552">Approve / hold / reject</text>
+    <text class="t" x="914" y="568">Mandatory audit reason</text>
+    <text class="t" x="914" y="584">Thresholds &amp; replay</text>
+    <text class="tag-hitl" x="914" y="601">Human-in-the-loop gate</text>
+
+    <path class="edge" d="M1000 555 H1018"/>
+
+    <!-- Col 6: Management & Governance -->
+    <rect class="card-ok" x="1020" y="406" width="212" height="208" rx="8"/>
+    <text class="k-ok" x="1126" y="427">Management &amp; Governance</text>
+
+    <rect class="sub-card" x="1030" y="438" width="192" height="76" rx="5"/>
+    <text class="k-xs" x="1126" y="456">Executive &amp; court</text>
+    <text class="t" x="1126" y="472">Cash / profit bridge</text>
+    <text class="t" x="1126" y="486">Printable Court Brief</text>
+    <text class="m-xs" x="1126" y="501">Me Dorval · €10k cap</text>
+
+    <rect class="sub-card" x="1030" y="524" width="192" height="78" rx="5"/>
+    <text class="k-xs" x="1126" y="542">AI log &amp; communications</text>
+    <text class="t" x="1126" y="558" style="font-size:9.6px">AI Activity &amp; Compression Log</text>
+    <text class="t" x="1126" y="573">Summaries &amp; sandbox email</text>
+    <text class="m-xs" x="1126" y="589">Preview / copy / mailto: only</text>
+
+    <!-- Bottom persistence bar: Supabase Postgres -->
+    <rect class="card" x="268" y="640" width="964" height="42" rx="6"/>
+    <text class="k-sm" x="750" y="657">Supabase Postgres</text>
+    <text class="m" x="750" y="672">RLS 11/11 · RPC-only · QR device pairing · Session-scoped quotas · AI telemetry (no raw transcripts) · Audit trail</text>
+
+    <!-- Storage & telemetry connectors -->
+    <path class="edge-dash" d="M147 618 V661 H266"/>
+    <text class="edge-lbl" x="206" y="654">QR pairing · quotas</text>
+
+    <path class="edge-dash" d="M350 602 V638"/>
+    <rect x="302" y="613" width="96" height="15" rx="3" fill="#f0ebe0"/>
+    <text class="edge-lbl" x="350" y="624">Usage · SHA-256</text>
+
+    <path class="edge-both" d="M722 616 V638"/>
+    <path class="edge-both" d="M914 616 V638"/>
+    <path class="edge" d="M1126 640 V616"/>
   </g>
+
+  <!-- Build -> Runtime bridge (drawn last so pill sits cleanly above borders) -->
+  <path class="edge-ink" d="M722 320 V406"/>
+  <rect class="pill" x="612" y="325" width="220" height="20" rx="10"/>
+  <text class="pill-text" x="722" y="338.5">Verified release &amp; snapshot deployed</text>
+
+  <!-- Footer -->
+  <text class="foot" x="640" y="711">Read left to right · Build outputs feed the immutable snapshot · AI never writes to an ERP, prices work orders, or emails external addresses.</text>
 </svg>

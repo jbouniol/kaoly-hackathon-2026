@@ -1,8 +1,21 @@
 'use client';
 
-import { useState } from 'react';
-import { CalendarDays, Clock3, ClipboardList, UserRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  Box,
+  CalendarDays,
+  ClipboardList,
+  Clock3,
+  Flame,
+  MessageSquareText,
+  Snowflake,
+  Sparkles,
+  Thermometer,
+  UserRound,
+  Wind,
+} from 'lucide-react';
 import { useWorkbench } from '@/client/session';
+import type { CallMode } from '@/contracts/call';
 import type { Job } from '@/contracts/snapshot';
 import { emptyFacts } from '@/contracts/events';
 import { assetTypeLabel } from '@/rules/common';
@@ -18,11 +31,73 @@ import { Report } from './report';
 import { jobTypes, jobStatuses, when, slot } from './labels';
 import styles from './work-order.module.css';
 
+const WEATHER_TTL_MS = 10 * 60 * 1000;
+const weatherCache = new Map<string, { temp: number; at: number }>();
+
+function WeatherBadge({ jobId, branch }: { jobId: string; branch: Job['branch'] }) {
+  const [temp, setTemp] = useState<number | null>(() => {
+    const cached = weatherCache.get(branch);
+    return cached && Date.now() - cached.at < WEATHER_TTL_MS ? cached.temp : null;
+  });
+
+  useEffect(() => {
+    const cached = weatherCache.get(branch);
+    if (cached && Date.now() - cached.at < WEATHER_TTL_MS) return;
+    const controller = new AbortController();
+    fetch(`/api/weather?id=${encodeURIComponent(jobId)}`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json().catch(() => null) : null))
+      .then((payload: { data?: { temperatureC?: unknown } } | null) => {
+        const value = payload?.data?.temperatureC;
+        if (typeof value === 'number' && Number.isFinite(value) && !controller.signal.aborted) {
+          weatherCache.set(branch, { temp: value, at: Date.now() });
+          setTemp(value);
+        }
+      })
+      .catch(() => {
+        /* Weather chip is optional and fails silently. */
+      });
+    return () => controller.abort();
+  }, [jobId, branch]);
+
+  if (temp === null) return null;
+  const formatted = Number(temp.toFixed(1)).toLocaleString('en-GB');
+  const watch = temp >= 25;
+  return (
+    <span className={watch ? `${styles.weather} ${styles.weatherWatch}` : styles.weather}>
+      <Thermometer size={14} aria-hidden />
+      {branch} · {formatted} °C{watch ? ' · Cold-chain watch' : ''}
+    </span>
+  );
+}
+
+function EquipmentGlyph({ type }: { type: string }) {
+  switch (type) {
+    case 'Chambre froide négative':
+    case 'Cellule de refroidissement':
+      return <Snowflake size={34} strokeWidth={1.6} />;
+    case 'Chambre froide positive':
+    case 'Armoire réfrigérée':
+    case 'Vitrine réfrigérée':
+    case 'Saladette / table réfrigérée':
+      return <Thermometer size={34} strokeWidth={1.6} />;
+    case 'Four mixte':
+    case 'Fourneau / plaque':
+      return <Flame size={34} strokeWidth={1.6} />;
+    case 'Groupe de condensation':
+    case "Hotte d'extraction":
+      return <Wind size={34} strokeWidth={1.6} />;
+    case 'Lave-vaisselle à capot':
+      return <Sparkles size={34} strokeWidth={1.6} />;
+    default:
+      return <Box size={34} strokeWidth={1.6} />;
+  }
+}
+
 function Equipment({ job }: { job: Job }) {
   const { asset } = job;
   return (
     <div className={styles.equipment}>
-      {asset.type === 'Machine à glaçons' && (
+      {asset.type === 'Machine à glaçons' ? (
         <svg
           aria-hidden="true"
           viewBox="0 0 104 104"
@@ -38,6 +113,10 @@ function Equipment({ job }: { job: Job }) {
           <path d="m16 25 48 9v28l-48-9Zm0 0 5 7 43 8M21 32v17l-5 4m5-4 43 8M33 36v3l18 3v-3M15 64l35 7m-35-3 35 7m-35-3 35 7M76 70v8m4-11v8m4-11v8m4-11v8" />
           <circle cx="59" cy="77" r="3" />
         </svg>
+      ) : (
+        <span className={styles.equipmentIcon} aria-hidden="true">
+          <EquipmentGlyph type={asset.type} />
+        </span>
       )}
       <div>
         <p className="bs-label text-muted">
@@ -66,8 +145,13 @@ function CaseHeader({ job }: { job: Job }) {
         <span className="bs-label">
           <ClipboardList aria-hidden size={18} /> Work order
         </span>
-        <span>
-          {jobTypes[job.type]} · {job.priority}
+        <span className={styles.priority}>
+          {jobTypes[job.type]} ·{' '}
+          {job.priority === 'P1' ? (
+            <span className={styles.urgent}>Urgent · P1</span>
+          ) : (
+            job.priority
+          )}
         </span>
       </header>
       <div className={styles.heading}>
@@ -82,9 +166,12 @@ function CaseHeader({ job }: { job: Job }) {
           </span>
         </div>
         <h1 id="client-name">{job.clientName}</h1>
-        <p className={styles.status}>
-          {job.branch} · {jobStatuses[job.status]}
-        </p>
+        <div className={styles.statusRow}>
+          <p className={styles.status}>
+            {job.branch} · {jobStatuses[job.status]}
+          </p>
+          <WeatherBadge jobId={job.id} branch={job.branch} />
+        </div>
         <Equipment job={job} />
       </div>
     </>
@@ -96,6 +183,7 @@ function WorkSheet() {
   const [dirty, setDirty] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [calling, setCalling] = useState(false);
+  const [callMode, setCallMode] = useState<CallMode | undefined>(undefined);
   const part = parts.find((item) => item.ref === job.expectedPart);
   const record = cases.find((item) => item.jobId === job.id);
   const inspection = fluidAction(job, emptyFacts(), coverage(job));
@@ -153,12 +241,34 @@ function WorkSheet() {
             <div className={styles.commands}>
               {ready ? (
                 <>
-                  <CompanionCall
-                    open={calling}
-                    onOpenChange={setCalling}
-                    disabled={capturing}
-                    part={part}
-                  />
+                  <p className={styles.cue}>
+                    Check history, call or dictate, then confirm facts for Operations.
+                  </p>
+                  <div className={styles.callRow}>
+                    <CompanionCall
+                      open={calling}
+                      initialMode={callMode}
+                      onOpenChange={(next) => {
+                        if (!next) setCallMode(undefined);
+                        setCalling(next);
+                      }}
+                      disabled={capturing}
+                      part={part}
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className={styles.textCall}
+                      disabled={capturing || calling}
+                      onClick={() => {
+                        setCallMode('text');
+                        setCalling(true);
+                      }}
+                    >
+                      <MessageSquareText size={20} aria-hidden />
+                      Ask in text
+                    </Button>
+                  </div>
                   <Report
                     calling={calling}
                     another={!!record}

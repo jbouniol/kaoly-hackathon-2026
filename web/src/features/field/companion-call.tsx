@@ -1,26 +1,32 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import {
   ArrowUpRight,
   Hand,
+  Mail,
+  MessageSquareText,
   Mic,
   MicOff,
   PhoneCall,
   PhoneOff,
   SendHorizontal,
+  TriangleAlert,
   Video,
   VideoOff,
   Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { openCall, guidedSpeechAvailable } from '@/client/call';
 import { useWorkbench } from '@/client/session';
 import {
   CALL_SECONDS,
+  MAX_QUESTION_LENGTH,
   type CallEnd,
   type CallHandle,
+  type CallLine,
   type CallLocale,
   type CallMode,
   type CallPhase,
@@ -31,32 +37,54 @@ import type { StorageMode } from '@/contracts/policy';
 import { assetTypeLabel } from '@/rules/common';
 import { companionQuestions } from '@/rules/companion';
 import { Button } from '@/ui/primitives/button';
+import { SummaryEmailModal } from '@/ui/summary-email';
 import styles from './companion-call.module.css';
 
-type Line = { speaker: CallSpeaker; text: string; final: boolean };
+type LineInput = { speaker: CallSpeaker; text: string; final: boolean; id?: string };
+type SavedTurn = { speaker: CallSpeaker; text: string };
+
+const MAX_TRANSCRIPT_LINES = 60;
+const WAVE_WEIGHTS = [0.35, 0.65, 0.9, 0.55, 1, 0.7, 0.85, 0.5, 0.3];
+
+let lineSequence = 0;
+function createLineId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  lineSequence += 1;
+  return `line-${lineSequence}`;
+}
 
 // A final update can arrive after the other speaker has already started a new line.
-export function updateTranscript(lines: Line[], next: Line): Line[] {
+export function updateTranscript(lines: CallLine[], next: LineInput): CallLine[] {
   const index = lines.findLastIndex((line) => line.speaker === next.speaker);
   const last = lines[index];
   const text = next.text.trim();
   if (last && !last.final) {
     if (!text && !next.final) return lines;
     const updated = lines.slice();
-    updated[index] = { ...next, text: text || last.text };
+    updated[index] = {
+      ...last,
+      speaker: next.speaker,
+      text: text || last.text,
+      final: next.final,
+    };
     return updated;
   }
   if (!text) return lines;
   // A repeated final is a new utterance once the other participant has taken a turn.
   if (next.final && last?.text === text && !lines.slice(index + 1).some((line) => line.final))
     return lines;
-  return [...lines, { ...next, text }].slice(-6);
+  return [
+    ...lines,
+    { id: next.id ?? createLineId(), speaker: next.speaker, text, final: next.final },
+  ].slice(-MAX_TRANSCRIPT_LINES);
 }
 
 const modes: Record<CallMode, string> = {
   live: 'Free-form conversation',
   guided: 'Work order voice guide',
-  text: 'Guide without microphone',
+  text: 'Instant text chat',
 };
 const phases: Record<CallPhase, string> = {
   listening: 'Listening',
@@ -67,7 +95,7 @@ const endings: Record<CallEnd, string> = {
   hangup: 'Call ended.',
   timeout: 'Call ended: maximum duration reached.',
   hidden: 'Call stopped after leaving the work order.',
-  connection: 'Connection lost. Try again or continue without microphone.',
+  connection: 'Connection lost. Try again or continue in text chat.',
   microphone: 'Microphone unavailable. You can type your questions.',
 };
 
@@ -93,14 +121,25 @@ function Duration() {
   );
 }
 
-export function Consent({ mode, start }: { mode: CallMode; start: (mode: CallMode) => void }) {
+export function Consent({
+  mode,
+  voiceMode,
+  start,
+}: {
+  mode: CallMode;
+  voiceMode?: CallMode;
+  start: (mode: CallMode) => void;
+}) {
+  const callOption: CallMode | null =
+    mode !== 'text' ? mode : voiceMode && voiceMode !== 'text' ? voiceMode : null;
   return (
     <div className={styles.consent}>
       <h3>{modes[mode]}</h3>
       {mode === 'live' ? (
         <p>
-          Speak freely about this job. Audio, camera frames (1 frame/s), and technical details from
-          the work order are sent to the voice service. You can turn off the camera at any time.
+          Speak freely in English or French about this job. Audio, camera frames (1 frame/s), and
+          technical details from the work order are sent to the voice service. You can turn off the
+          camera at any time.
         </p>
       ) : (
         <>
@@ -115,28 +154,29 @@ export function Consent({ mode, start }: { mode: CallMode; start: (mode: CallMod
             </p>
           ) : (
             <p>
-              Choose or type a question. The guide reads its reply aloud if your device supports it.
+              Choose or type a question in English or French. Replies stay silent by default; you
+              can turn on Read aloud at any time.
             </p>
           )}
         </>
       )}
       <p className={styles.confidentiality}>
-        This conversation does not change your note or the work order. Messages disappear when the
-        call ends.
+        This conversation does not change your note or the work order. You can summarize and email
+        the exchange before leaving.
       </p>
-      {mode !== 'text' && (
-        <Button type="button" onClick={() => start(mode)}>
+      {callOption && (
+        <Button type="button" onClick={() => start(callOption)}>
           <PhoneCall aria-hidden size={20} />
           Start call
         </Button>
       )}
       <Button
         type="button"
-        variant={mode === 'text' ? 'primary' : 'secondary'}
+        variant={callOption ? 'secondary' : 'primary'}
         onClick={() => start('text')}
       >
-        <MicOff aria-hidden size={19} />
-        Continue without microphone
+        <MessageSquareText aria-hidden size={19} />
+        Instant text chat
       </Button>
     </div>
   );
@@ -151,6 +191,9 @@ export function trackTranscript(
   return {
     startReview() {
       manual = true;
+    },
+    endReview() {
+      manual = false;
     },
     follow() {
       if (!following) return;
@@ -171,7 +214,7 @@ export function trackTranscript(
   };
 }
 
-function Transcript({ lines }: { lines: Line[] }) {
+function Transcript({ lines }: { lines: CallLine[] }) {
   const container = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLOListElement>(null);
   const tracker = useRef<ReturnType<typeof trackTranscript> | null>(null);
@@ -200,6 +243,8 @@ function Transcript({ lines }: { lines: Line[] }) {
       aria-label="Call transcript"
       tabIndex={0}
       onPointerDown={() => tracker.current?.startReview()}
+      onPointerUp={() => tracker.current?.endReview()}
+      onPointerCancel={() => tracker.current?.endReview()}
       onWheel={() => tracker.current?.startReview()}
       onKeyDown={(event) => {
         if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) tracker.current?.startReview();
@@ -207,8 +252,8 @@ function Transcript({ lines }: { lines: Line[] }) {
       onScroll={() => tracker.current?.onScroll()}
     >
       <ol ref={content}>
-        {lines.map((line, index) => (
-          <li key={index} data-speaker={line.speaker}>
+        {lines.map((line) => (
+          <li key={line.id} data-speaker={line.speaker}>
             <strong>{line.speaker === 'user' ? 'You' : 'Companion'}</strong>
             <p>{line.text}</p>
           </li>
@@ -228,17 +273,21 @@ interface Props {
   disabled: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialMode?: CallMode;
 }
 
-export function CompanionCall({ part, disabled, open, onOpenChange }: Props) {
-  const { storage, capabilities } = useWorkbench();
-  const [preferred, setPreferred] = useState<CallMode>('text');
+export function CompanionCall({ part, disabled, open, onOpenChange, initialMode }: Props) {
+  const { job, storage, capabilities } = useWorkbench();
   const [ended, setEnded] = useState<CallEnd | null>(null);
+  const [lastTranscript, setLastTranscript] = useState<SavedTurn[]>([]);
+  const voiceMode = open ? callMode(capabilities.voice, storage, guidedSpeechAvailable()) : 'text';
+  const preferred = initialMode ?? voiceMode;
+
   function change(value: boolean) {
     if (value) {
       if (disabled) return;
       setEnded(null);
-      setPreferred(callMode(capabilities.voice, storage, guidedSpeechAvailable()));
+      setLastTranscript([]);
     }
     onOpenChange(value);
   }
@@ -250,19 +299,35 @@ export function CompanionCall({ part, disabled, open, onOpenChange }: Props) {
           Call companion
         </Button>
       </Dialog.Trigger>
-      {ended && (
-        <p role="status" className="text-sm text-muted">
-          {endings[ended]}
-        </p>
+      {!open && ended && (
+        <div role="status" className={styles.ended}>
+          <p className="text-sm text-muted">{endings[ended]}</p>
+          {lastTranscript.length > 0 && (
+            <SummaryEmailModal
+              scope="call"
+              jobId={job.id}
+              transcript={lastTranscript}
+              trigger={
+                <Button type="button" variant="secondary" className={styles.endedAction}>
+                  <Mail aria-hidden size={16} />
+                  Summarize &amp; email
+                </Button>
+              }
+            />
+          )}
+        </div>
       )}
       <Dialog.Portal>
         <Dialog.Overlay className={`bs-overlay ${styles.overlay}`}>
           <CallSheet
             part={part}
             preferred={preferred}
-            onExit={(reason) => {
+            voiceMode={voiceMode}
+            autoStartText={initialMode === 'text'}
+            onExit={(reason, transcript) => {
               setEnded(reason);
-              change(false);
+              setLastTranscript(transcript);
+              onOpenChange(false);
             }}
           />
         </Dialog.Overlay>
@@ -312,8 +377,10 @@ interface CallKeysProps {
   phase: CallPhase | null;
   muted: boolean;
   camera: boolean;
+  silent?: boolean;
   locale?: CallLocale;
   toggleLocale?: () => void;
+  toggleSilent?: () => void;
   toggleMute: () => void;
   toggleCamera: () => void;
   interrupt: () => void;
@@ -323,14 +390,17 @@ export function CallKeys({
   phase,
   muted,
   camera,
+  silent = false,
   locale = 'en',
   toggleLocale,
+  toggleSilent,
   toggleMute,
   toggleCamera,
   interrupt,
 }: CallKeysProps) {
   const showLocale = mode !== 'live' && !!toggleLocale;
-  if (mode === 'text' && !canInterrupt(phase) && !showLocale) return null;
+  const showSilent = mode === 'text' && !!toggleSilent;
+  if (mode === 'text' && !canInterrupt(phase) && !showLocale && !showSilent) return null;
   return (
     <div className={styles.keys}>
       {mode !== 'text' && (
@@ -343,6 +413,12 @@ export function CallKeys({
         <Button variant="secondary" type="button" onClick={interrupt}>
           <Hand aria-hidden size={18} />
           Interrupt
+        </Button>
+      )}
+      {showSilent && (
+        <Button variant="secondary" type="button" aria-pressed={!silent} onClick={toggleSilent}>
+          {silent ? <Volume2 aria-hidden size={18} /> : <VolumeX aria-hidden size={18} />}
+          {silent ? 'Read aloud' : 'Silent'}
         </Button>
       )}
       {showLocale && (
@@ -382,37 +458,65 @@ function CameraPreview({ stream }: { stream: MediaStream }) {
   return (
     <div className={styles.preview}>
       <video ref={video} autoPlay muted playsInline aria-label="Live camera preview" />
-      <span>Camera active · 1 frame/s</span>
+      <i className={`${styles.corner} ${styles.cornerTl}`} aria-hidden />
+      <i className={`${styles.corner} ${styles.cornerTr}`} aria-hidden />
+      <i className={`${styles.corner} ${styles.cornerBl}`} aria-hidden />
+      <i className={`${styles.corner} ${styles.cornerBr}`} aria-hidden />
+      <span className={styles.previewBadge}>
+        <i className={styles.liveDot} aria-hidden />
+        LIVE · 1 fps
+      </span>
     </div>
   );
 }
 
 type Session = { controller: AbortController; handle?: CallHandle };
 
+function toSavedTurns(lines: CallLine[]): SavedTurn[] {
+  return lines
+    .filter((line) => line.final && line.text.trim())
+    .map(({ speaker, text }) => ({ speaker, text: text.slice(0, 800) }));
+}
+
 function CallSheet({
   part,
   preferred,
+  voiceMode,
+  autoStartText,
   onExit,
 }: {
   part?: Part;
   preferred: CallMode;
-  onExit: (reason: CallEnd) => void;
+  voiceMode: CallMode;
+  autoStartText: boolean;
+  onExit: (reason: CallEnd, transcript: SavedTurn[]) => void;
 }) {
-  const { job, recordUsage } = useWorkbench();
-  const [mode, setMode] = useState<CallMode | null>(null);
+  const { job, recordUsage, chat } = useWorkbench();
+  const [mode, setMode] = useState<CallMode | null>(autoStartText ? 'text' : null);
   const [phase, setPhase] = useState<CallPhase | null>(null);
   const [connected, setConnected] = useState(false);
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<CallLine[]>([]);
   const [notice, setNotice] = useState('');
   const [muted, setMuted] = useState(false);
+  const [silent, setSilent] = useState(autoStartText);
   const [camera, setCamera] = useState(false);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [locale, setLocale] = useState<CallLocale>('en');
   const [question, setQuestion] = useState('');
   const session = useRef<Session | null>(null);
-  const meter = useRef<HTMLSpanElement>(null);
+  const waveBars = useRef<(HTMLSpanElement | null)[]>([]);
+  const linesRef = useRef<CallLine[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLDivElement>(null);
+  const autoStarted = useRef(false);
+
+  const finalLines = useMemo(() => toSavedTurns(lines), [lines]);
+
+  function resetWave() {
+    for (const bar of waveBars.current) {
+      bar?.style.setProperty('--amp', '0.2');
+    }
+  }
 
   useEffect(() => {
     if (mode) status.current?.focus({ preventScroll: true });
@@ -446,61 +550,90 @@ function CallSheet({
     session.current = null;
     call.controller.abort();
     if (reason === 'hangup') call.handle?.hangup();
+    const saved = toSavedTurns(linesRef.current);
     if (reason === 'connection' || reason === 'microphone') {
       setNotice(endings[reason]);
       setMode(null);
       setConnected(false);
       setPhase(null);
       setLines([]);
+      linesRef.current = [];
       setQuestion('');
       setCamera(false);
       setCameraStream(null);
       setMuted(false);
-    } else onExit(reason);
+      resetWave();
+    } else onExit(reason, saved);
   }
+
   async function start(nextMode: CallMode) {
     if (session.current) return;
     const call: Session = { controller: new AbortController() };
     session.current = call;
     const { signal } = call.controller;
+    const startSilent = nextMode === 'text';
     setNotice('');
     setMode(nextMode);
+    setSilent(startSilent);
+    setCamera(nextMode === 'live');
     try {
       const handle = await openCall({
         mode: nextMode,
         locale,
+        camera: nextMode === 'live',
+        silent: startSilent,
         job,
         part,
         signal,
         onUsage: recordUsage,
+        askRemote:
+          nextMode === 'text' && chat
+            ? async (text, lang) => {
+                const saved = toSavedTurns(linesRef.current);
+                const last = saved.at(-1);
+                const prior =
+                  last && last.speaker === 'user' && last.text === text
+                    ? saved.slice(0, -1)
+                    : saved;
+                const reply = await chat({
+                  jobId: job.id,
+                  question: text.slice(0, MAX_QUESTION_LENGTH),
+                  locale: lang,
+                  history: prior.slice(-8),
+                });
+                return { text: reply.text, locale: reply.locale };
+              }
+            : undefined,
         onLocale(next) {
           if (!signal.aborted) setLocale(next);
         },
         onCamera(stream) {
-          if (!signal.aborted) setCameraStream(stream);
+          if (signal.aborted) return;
+          setCameraStream(stream);
+          setCamera(!!stream);
         },
         onPhase(value) {
-          if (!signal.aborted) setPhase(value);
+          if (signal.aborted) return;
+          setPhase(value);
+          if (value !== 'listening') resetWave();
         },
         onLine(speaker, text, final) {
-          if (!signal.aborted)
-            setLines((previous) => updateTranscript(previous, { speaker, text, final }));
+          if (signal.aborted) return;
+          const updated = updateTranscript(linesRef.current, { speaker, text, final });
+          linesRef.current = updated;
+          setLines(updated);
         },
         onLevel(value) {
-          if (!signal.aborted && meter.current && Number.isFinite(value))
-            meter.current.style.transform = `scaleX(${Math.max(0, Math.min(value, 1))})`;
+          if (signal.aborted || !Number.isFinite(value)) return;
+          const clamped = Math.max(0, Math.min(value, 1));
+          const boosted = Math.min(1, clamped * 4.5);
+          WAVE_WEIGHTS.forEach((weight, index) => {
+            const bar = waveBars.current[index];
+            if (bar) bar.style.setProperty('--amp', String(0.18 + boosted * weight * 0.82));
+          });
         },
         onNotice(message) {
-          if (signal.aborted) return;
-          if (
-            /camera.*(?:denied|unavailable|found|busy|supported|https|settings|refused|stopped|off)/i.test(
-              message,
-            )
-          ) {
-            setCamera(false);
-            setCameraStream(null);
-          }
-          setNotice(message);
+          if (!signal.aborted) setNotice(message);
         },
         onEnd(reason) {
           if (!signal.aborted) end(reason);
@@ -512,32 +645,47 @@ function CallSheet({
       }
       call.handle = handle;
       setConnected(true);
-      if (nextMode === 'live') {
-        setCamera(true);
-        handle.camera(true);
-      }
     } catch (error) {
       const microphoneFailed =
         error instanceof Error && /micro|NotAllowedError/i.test(error.message);
       if (!signal.aborted) end(microphoneFailed ? 'microphone' : 'connection');
     }
   }
+
+  const startRef = useRef(start);
+  useEffect(() => {
+    startRef.current = start;
+  });
+  useEffect(() => {
+    if (!autoStartText || autoStarted.current) return;
+    autoStarted.current = true;
+    const task = Promise.resolve().then(() => startRef.current('text'));
+    void task;
+  }, [autoStartText]);
+
   function ask(text: string) {
     const value = text.trim();
     if (!value || !session.current?.handle) return;
     session.current.handle.ask(value);
   }
+
   const listening = phase === 'listening';
-  const silent = mode === 'text' || muted;
+  const micInactive = mode === 'text' || muted;
   const state = !connected
-    ? 'Starting call…'
-    : listening && silent
+    ? mode === 'text'
+      ? 'Opening text chat…'
+      : 'Starting call…'
+    : listening && micInactive
       ? muted
         ? 'Microphone muted'
         : 'Ask a question'
       : phase
         ? phases[phase]
-        : 'Call connected';
+        : mode === 'text'
+          ? 'Ready'
+          : 'Call connected';
+  const wavePhase = !connected ? 'thinking' : micInactive && listening ? 'idle' : (phase ?? 'idle');
+
   return (
     <Dialog.Content
       className={styles.sheet}
@@ -555,7 +703,11 @@ function CallSheet({
     >
       <div className={styles.head}>
         <Dialog.Title>
-          <PhoneCall aria-hidden size={18} />
+          {mode === 'text' ? (
+            <MessageSquareText aria-hidden size={18} />
+          ) : (
+            <PhoneCall aria-hidden size={18} />
+          )}
           Companion
         </Dialog.Title>
         {connected ? <Duration /> : <span>{clock(CALL_SECONDS)} max</span>}
@@ -580,29 +732,41 @@ function CallSheet({
           </p>
         )}
         {!mode ? (
-          <Consent mode={preferred} start={start} />
+          <Consent mode={preferred} voiceMode={voiceMode} start={start} />
         ) : (
           <>
             <div className={styles.state} role="status" tabIndex={-1} ref={status}>
-              <div>
+              <div className={styles.stateHead}>
                 {phase === 'speaking' ? (
                   <Volume2 aria-hidden size={22} />
-                ) : silent ? (
+                ) : mode === 'text' ? (
+                  <MessageSquareText aria-hidden size={22} />
+                ) : muted ? (
                   <MicOff aria-hidden size={22} />
                 ) : (
                   <Mic aria-hidden size={22} />
                 )}
                 <strong>{state}</strong>
-                <span>{modes[mode]}</span>
+                <div className={styles.stateMeta}>
+                  {mode === 'live' && <span className={styles.localeBadge}>EN / FR · auto</span>}
+                  <span>{modes[mode]}</span>
+                </div>
               </div>
-              {mode === 'live' && (
-                <div className={styles.meter} aria-hidden>
-                  <span ref={meter} />
+              {mode !== 'text' && (
+                <div className={styles.wave} data-phase={wavePhase} aria-hidden>
+                  {WAVE_WEIGHTS.map((_, index) => (
+                    <span
+                      key={index}
+                      ref={(node) => {
+                        waveBars.current[index] = node;
+                      }}
+                    />
+                  ))}
                 </div>
               )}
               {connected && canInterrupt(phase) && (
                 <p>
-                  {!silent
+                  {!micInactive
                     ? 'Speak to interrupt, or tap “Interrupt”.'
                     : 'Tap “Interrupt” to stop the reply.'}
                 </p>
@@ -618,6 +782,10 @@ function CallSheet({
                   locale={locale}
                   ask={ask}
                 />
+                <p className={styles.safety}>
+                  <TriangleAlert aria-hidden size={15} />
+                  Do not read or type while driving. Park safely or use hands-free voice.
+                </p>
                 <form
                   className={styles.ask}
                   onSubmit={(event) => {
@@ -630,9 +798,9 @@ function CallSheet({
                     className="bs-input"
                     type="text"
                     autoComplete="off"
-                    maxLength={500}
+                    maxLength={MAX_QUESTION_LENGTH}
                     aria-label="Ask a question"
-                    placeholder="Ask another question…"
+                    placeholder="Ask in English or French…"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
                   />
@@ -658,29 +826,52 @@ function CallSheet({
               phase={phase}
               muted={muted}
               camera={camera}
+              silent={silent}
               locale={locale}
               toggleLocale={() => {
                 const next: CallLocale = locale === 'en' ? 'fr' : 'en';
                 setLocale(next);
                 session.current?.handle?.setLocale?.(next);
               }}
+              toggleSilent={() => {
+                const next = !silent;
+                setSilent(next);
+                session.current?.handle?.setSilent?.(next);
+              }}
               interrupt={() => session.current?.handle?.interrupt()}
               toggleMute={() => {
-                setMuted(!muted);
-                session.current?.handle?.mute(!muted);
-                if (meter.current) meter.current.style.transform = 'scaleX(0)';
+                const next = !muted;
+                setMuted(next);
+                session.current?.handle?.mute(next);
+                if (next) resetWave();
               }}
               toggleCamera={() => {
                 setNotice('');
-                setCamera(!camera);
-                session.current?.handle?.camera(!camera);
+                const next = !camera;
+                setCamera(next);
+                session.current?.handle?.camera(next);
               }}
             />
           )}
-          <Button type="button" className={styles.hangup} onClick={() => end('hangup')}>
-            <PhoneOff aria-hidden size={20} />
-            Hang up
-          </Button>
+          <div className={styles.footerActions}>
+            {finalLines.length > 0 && (
+              <SummaryEmailModal
+                scope="call"
+                jobId={job.id}
+                transcript={finalLines}
+                trigger={
+                  <Button type="button" variant="secondary" className={styles.summaryBtn}>
+                    <Mail aria-hidden size={18} />
+                    Summarize &amp; email
+                  </Button>
+                }
+              />
+            )}
+            <Button type="button" className={styles.hangup} onClick={() => end('hangup')}>
+              <PhoneOff aria-hidden size={20} />
+              {mode === 'text' ? 'End chat' : 'Hang up'}
+            </Button>
+          </div>
         </footer>
       )}
     </Dialog.Content>

@@ -1,11 +1,22 @@
 import { useState } from 'react';
 import { euros, shortDate } from '@/rules/common';
-import { Adjustment, Proof, number, period, wholeEuros, type Measures } from './evidence';
+import { CashAgingChart } from './charts';
 import { workingCapital } from './economics';
+import { Adjustment, Proof, number, period, wholeEuros, type Measures } from './evidence';
 import styles from './direction.module.css';
 
-export function Cash({ metrics }: { metrics: Measures }) {
-  const [days, setDays] = useState(10);
+export function Cash({
+  metrics,
+  days: controlledDays,
+  onDaysChange,
+}: {
+  metrics: Measures;
+  days?: number;
+  onDaysChange?: (days: number) => void;
+}) {
+  const [localDays, setLocalDays] = useState(10);
+  const days = controlledDays ?? localDays;
+  const setDays = onDaysChange ?? setLocalDays;
   const stock = metrics.get('cash_open');
   const daily = metrics.get('cash_daily');
   const overdue = metrics.get('cash_overdue');
@@ -13,6 +24,7 @@ export function Cash({ metrics }: { metrics: Measures }) {
   const scenario = stock && daily && workingCapital(stock, daily, days);
   if (!stock || !daily || !scenario)
     return <p>No simulation without outstanding balance and daily receipts on the same date.</p>;
+  const maxDays = Math.min(30, scenario.max);
   return (
     <section className={styles.split}>
       <div className={styles.flow}>
@@ -56,12 +68,20 @@ export function Cash({ metrics }: { metrics: Measures }) {
             label="Collection delay reduced by"
             unit={scenario.days === 1 ? 'day' : 'days'}
             value={scenario.days}
-            max={Math.min(30, scenario.max)}
+            max={maxDays}
             onChange={setDays}
           />
         ) : (
           <p>Less than one day of outstanding balance: whole-day simulation unavailable.</p>
         )}
+        <CashAgingChart
+          openCents={stock.value}
+          overdueCents={overdue?.to === stock.to ? overdue.value : undefined}
+          over90Cents={old?.to === stock.to ? old.value : undefined}
+          dailyCents={daily.value}
+          days={scenario.days}
+          maxDays={maxDays}
+        />
       </div>
       <aside className={styles.panel}>
         <h2>At close on {shortDate(stock.to)}</h2>
@@ -83,6 +103,10 @@ export function Cash({ metrics }: { metrics: Measures }) {
             </div>
           )}
         </dl>
+        <p className={styles.small}>
+          Reconciliation note: €3.19M reconstructed from open invoices vs €3.47M on the balance
+          sheet (simplified consolidated accounts, closing cut-off and unreconciled items).
+        </p>
         <p>
           {period(daily)}: <strong>{euros(daily.value)} incl. VAT</strong> collected per day on
           average.

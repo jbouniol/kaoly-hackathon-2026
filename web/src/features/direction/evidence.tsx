@@ -1,27 +1,18 @@
+import { useId } from 'react';
 import { EvidenceLabel } from '@/ui/evidence-label';
-import type { Metric, Source } from '@/contracts/snapshot';
+import type { Metric } from '@/contracts/snapshot';
 import { euros, shortDate } from '@/rules/common';
-import { SourceDrawer } from '@/ui/source-drawer';
+import { SourceDrawer, labeledSources } from '@/ui/source-drawer';
+import { Slider } from '@/ui/primitives/controls';
 import styles from './direction.module.css';
+
+export { labeledSources };
 
 const numbers = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 export const number = numbers.format;
 export const wholeEuros = (cents: number) => euros(Math.round(cents / 100) * 100);
+export const minusWholeEuros = (cents: number) => `−${wholeEuros(Math.abs(cents))}`;
 export type Measures = Map<string, Metric>;
-
-const sourceLabels: Record<string, string> = {
-  'finance/factures_idf_sage.csv': 'Paris billing',
-  'finance/factures_lyon_ebp.csv': 'Lyon billing',
-  'crm/clients_idf_sellsy.csv': 'Paris customer register',
-  'crm/clients_lyon_ebp.csv': 'Lyon customer register',
-  'telephonie/appels_aircall.csv': 'Call log',
-};
-export function labeledSources(sources: Source[]) {
-  return sources.map((source) => ({
-    ...source,
-    table: sourceLabels[source.table] ?? source.table,
-  }));
-}
 
 export function period({ from, to }: Metric) {
   return from === to ? `As of ${shortDate(to)}` : `From ${shortDate(from)} to ${shortDate(to)}`;
@@ -73,6 +64,7 @@ export function Adjustment({
   max = 100,
   step = 1,
   amount = false,
+  disabled = false,
 }: {
   label: string;
   value: number;
@@ -81,24 +73,26 @@ export function Adjustment({
   max?: number;
   step?: number;
   amount?: boolean;
+  disabled?: boolean;
 }) {
+  const id = useId();
   const formatted = amount ? euros(value) : `${number(value)}${unit === '%' ? '' : ' '}${unit}`;
   return (
-    <label className={styles.adjustment}>
-      <span>
-        {label}
+    <div className={styles.adjustment} data-disabled={disabled || undefined}>
+      <div className={styles.adjustmentRow}>
+        <label htmlFor={id}>{label}</label>
         <strong>{formatted}</strong>
-      </span>
-      <input
-        type="range"
-        aria-label={label}
+      </div>
+      <Slider
+        id={id}
+        ariaLabel={label}
         min={0}
         max={max}
         step={step}
         value={value}
-        aria-valuetext={formatted}
-        onChange={(event) => onChange(event.target.valueAsNumber)}
+        onValueChange={onChange}
+        disabled={disabled}
       />
-    </label>
+    </div>
   );
 }

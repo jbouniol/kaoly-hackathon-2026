@@ -1,0 +1,144 @@
+.bar {
+  background: color-mix(in srgb, var(--paper) 88%, var(--desk));
+  border-bottom: 1px solid var(--line);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  width: min(100% - 64px, 1360px);
+  margin: auto;
+  min-height: 44px;
+  gap: 12px;
+}
+
+.list {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  gap: 8px;
+}
+
+.stepItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.connector {
+  flex: 1 1 24px;
+  height: 1px;
+  background: var(--line);
+  min-width: 12px;
+}
+
+.connectorDone {
+  background: color-mix(in srgb, var(--success) 55%, var(--line));
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+
+.link:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.link[aria-current='step'] {
+  color: var(--ink);
+}
+
+.marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  flex-shrink: 0;
+  background: var(--paper);
+}
+
+.markerActive {
+  border-color: var(--ink);
+}
+
+.markerActive::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+
+.markerDone {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--paper);
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--copper) 45%, transparent);
+  background: color-mix(in srgb, var(--copper) 12%, transparent);
+  color: var(--copper);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (max-width: 1240px) {
+  .inner {
+    width: min(100% - 32px, 1360px);
+  }
+}
+
+@media (max-width: 720px) {
+  .subtitle {
+    display: none;
+  }
+  .link {
+    gap: 6px;
+    padding: 5px 4px;
+  }
+  .list {
+    gap: 4px;
+  }
+  .connector {
+    min-width: 8px;
+  }
+}

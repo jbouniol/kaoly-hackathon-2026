@@ -1,7 +1,18 @@
 import type { Job, Part, Group, HistoryItem, Manifest, Metric } from './snapshot';
 import type { Review, Action, Candidate, CaseFile } from './events';
-import type { IngestInput, WorkspaceState, Capabilities, Extraction, Usage } from './http';
+import type {
+  IngestInput,
+  WorkspaceState,
+  Capabilities,
+  Extraction,
+  Usage,
+  ChatInput,
+  ChatReply,
+  SummarizeInput,
+  SummaryDraft,
+} from './http';
 import type { StorageMode, Policy } from './policy';
+
 export type Workbench = WorkspaceState & {
   ready: boolean;
   storage: StorageMode;
@@ -23,4 +34,7 @@ export type Workbench = WorkspaceState & {
   sos: (id: string) => Promise<HistoryItem[]>;
   recordUsage?: (usage: Usage) => void;
   exportAudit: () => void;
+  chat?: (input: ChatInput) => Promise<ChatReply>;
+  summarize?: (input: SummarizeInput) => Promise<SummaryDraft>;
+  resetSession?: () => void;
 };

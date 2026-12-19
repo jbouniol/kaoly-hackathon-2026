@@ -7,33 +7,69 @@
 
 :root {
   color-scheme: light dark;
+  --desk: #f0ebe0;
   --paper: #faf7ef;
   --carbon: #e7f0f2;
+  --elevated: #ffffff;
   --ink: #173b50;
   --muted: #50636d;
   --copper: #9a461d;
   --success: #14614a;
   --danger: #9e312c;
-  --line: color-mix(in srgb, var(--ink) 24%, transparent);
+  --line: color-mix(in srgb, var(--ink) 20%, transparent);
+  --overlay: rgb(6 22 32 / 0.52);
+  --primary-bg: #173b50;
+  --primary-fg: #faf7ef;
+  --skeleton: color-mix(in srgb, var(--ink) 10%, var(--carbon));
   --serif: 'Source Serif 4', Georgia, serif;
   --sans: 'IBM Plex Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
 }
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --desk: #09161d;
+  --paper: #10242f;
+  --carbon: #16303d;
+  --elevated: #193746;
+  --ink: #f3ede2;
+  --muted: #afc0c9;
+  --copper: #eca16c;
+  --success: #8cd9bc;
+  --danger: #ff9994;
+  --line: color-mix(in srgb, var(--ink) 15%, transparent);
+  --overlay: rgb(4 12 18 / 0.72);
+  --primary-bg: #d9cfbe;
+  --primary-fg: #0c1f29;
+  --skeleton: color-mix(in srgb, var(--ink) 10%, var(--carbon));
+}
 @media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #102631;
-    --carbon: #193643;
-    --ink: #f6f1e8;
-    --muted: #b7c6cf;
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --desk: #09161d;
+    --paper: #10242f;
+    --carbon: #16303d;
+    --elevated: #193746;
+    --ink: #f3ede2;
+    --muted: #afc0c9;
     --copper: #eca16c;
     --success: #8cd9bc;
     --danger: #ff9994;
+    --line: color-mix(in srgb, var(--ink) 15%, transparent);
+    --overlay: rgb(4 12 18 / 0.72);
+    --primary-bg: #d9cfbe;
+    --primary-fg: #0c1f29;
+    --skeleton: color-mix(in srgb, var(--ink) 10%, var(--carbon));
   }
 }
 @theme inline {
   --font-sans: var(--sans);
   --font-serif: var(--serif);
+  --color-desk: var(--desk);
   --color-paper: var(--paper);
   --color-carbon: var(--carbon);
+  --color-elevated: var(--elevated);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-copper: var(--copper);
@@ -47,6 +83,8 @@
     color: var(--ink);
     font: 100%/1.5 var(--sans);
     font-variant-numeric: tabular-nums;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
   }
   body {
     min-width: 0;
@@ -63,6 +101,9 @@
   }
   button:disabled {
     cursor: not-allowed;
+  }
+  [aria-busy='true'] {
+    cursor: progress;
   }
   :focus-visible {
     outline: 3px solid var(--ink);
@@ -95,6 +136,21 @@
   }
 }
 @layer components {
+  .bs-skip {
+    position: fixed;
+    top: -100px;
+    left: 12px;
+    z-index: 200;
+    padding: 10px 16px;
+    border-radius: 6px;
+    background: var(--primary-bg);
+    color: var(--primary-fg);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .bs-skip:focus-visible {
+    top: 12px;
+  }
   .bs-button {
     display: inline-flex;
     min-height: 44px;
@@ -107,7 +163,11 @@
     line-height: 1.25;
     text-align: center;
     padding: 10px 16px;
-    transition: transform 120ms ease;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease,
+      transform 120ms ease;
   }
   .bs-button:not(:disabled):active {
     transform: translateY(1px);
@@ -118,14 +178,14 @@
     border: 1px dashed var(--muted);
   }
   .bs-primary {
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--primary-bg);
+    color: var(--primary-fg);
     font-size: 18px;
     padding: 16px 20px;
     min-height: 56px;
   }
   .bs-primary:not(:disabled):hover {
-    background: color-mix(in srgb, var(--ink) 90%, var(--paper));
+    background: color-mix(in srgb, var(--primary-bg) 88%, var(--primary-fg));
   }
   .bs-secondary {
     border: 1px solid var(--muted);
@@ -146,6 +206,7 @@
     font-size: 18px;
     line-height: 26px;
     background: var(--paper);
+    color: var(--ink);
   }
   .bs-label {
     font-size: 14px;
@@ -153,6 +214,18 @@
     font-weight: 600;
     letter-spacing: 0.09em;
     text-transform: uppercase;
+  }
+  .bs-skeleton {
+    display: block;
+    background: var(--skeleton);
+    border-radius: 4px;
+    animation: bs-pulse 1.5s ease-in-out infinite;
+  }
+  .bs-stamp {
+    animation: bs-stamp 180ms cubic-bezier(0.2, 0.85, 0.35, 1) both;
+  }
+  .bs-print-only {
+    display: none;
   }
   .bs-overlay {
     position: fixed;
@@ -162,18 +235,21 @@
     align-items: safe center;
     justify-items: center;
     padding: 16px;
-    background: rgb(6 22 32 / 0.55);
+    background: var(--overlay);
+    backdrop-filter: blur(4px);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
   .bs-dialog {
     width: min(100%, 600px);
     min-width: 0;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
     background: var(--paper);
     padding: 0 24px 24px;
     border-radius: 8px;
     border: 1px solid var(--line);
-    box-shadow: 0 8px 36px rgb(6 22 32 / 0.16);
+    box-shadow: 0 8px 36px rgb(6 22 32 / 0.18);
     overflow-wrap: anywhere;
   }
   .bs-dialog[data-state='open'] {
@@ -203,6 +279,7 @@
       align-items: safe end;
     }
     .bs-dialog {
+      max-height: 92dvh;
       padding: 0 16px calc(20px + env(safe-area-inset-bottom));
       border-radius: 8px 8px 0 0;
     }
@@ -216,6 +293,67 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+@keyframes bs-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.52;
+  }
+}
+@keyframes bs-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.06) rotate(-1.2deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.99) rotate(0.2deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@page {
+  margin: 14mm;
+}
+@media print {
+  :root,
+  :root[data-theme='dark'],
+  :root[data-theme='light'] {
+    color-scheme: light;
+    --desk: #ffffff;
+    --paper: #ffffff;
+    --carbon: #f4f4f4;
+    --elevated: #ffffff;
+    --ink: #111111;
+    --muted: #444444;
+    --copper: #6b2f10;
+    --success: #0e4a38;
+    --danger: #7a211d;
+    --line: #cccccc;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  header,
+  nav,
+  button,
+  .bs-no-print {
+    display: none !important;
+  }
+  .bs-print-only {
+    display: block !important;
+  }
+  * {
+    box-shadow: none !important;
+    backdrop-filter: none !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {

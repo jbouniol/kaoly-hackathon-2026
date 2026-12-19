@@ -22,9 +22,10 @@ describe('Companion call consent', () => {
     const consent = (mode: 'live' | 'guided' | 'text') =>
       renderToStaticMarkup(<Consent mode={mode} start={start} />);
     for (const mode of ['live', 'guided', 'text'] as const)
-      expect(consent(mode)).toContain('Continue without microphone');
+      expect(consent(mode)).toContain('Instant text chat');
     expect(consent('guided')).toContain('transcription service');
     expect(consent('guided')).toContain('Start call');
+    expect(consent('live')).toContain('English or French');
     expect(consent('live')).toContain('camera frames');
     expect(consent('live')).toContain('turn off the camera');
     expect(consent('text')).not.toContain('Start call');
@@ -114,9 +115,10 @@ describe('Short-lived transcript', () => {
       final: true,
     });
     expect(duplicate).toEqual([
-      { speaker: 'guide', text: 'The 23 Nov work order', final: true },
-      { speaker: 'user', text: 'When exactly?', final: false },
+      { id: expect.any(String), speaker: 'guide', text: 'The 23 Nov work order', final: true },
+      { id: expect.any(String), speaker: 'user', text: 'When exactly?', final: false },
     ]);
+    expect(duplicate[0].id).toBe(draft[0].id);
     expect(draft[0].text).toBe('The work order');
     const turn = updateTranscript(duplicate, {
       speaker: 'user',
@@ -130,18 +132,22 @@ describe('Short-lived transcript', () => {
   it('closes an utterance on an empty final without dropping the words already heard', () => {
     const partial = updateTranscript([], { speaker: 'user', text: 'Which part?', final: false });
     const closed = updateTranscript(partial, { speaker: 'user', text: '', final: true });
-    expect(closed).toEqual([{ speaker: 'user', text: 'Which part?', final: true }]);
+    expect(closed).toEqual([
+      { id: partial[0].id, speaker: 'user', text: 'Which part?', final: true },
+    ]);
     expect(updateTranscript(closed, { speaker: 'guide', text: ' ', final: false })).toBe(closed);
   });
-  it('retains at most six recent utterances', () => {
+  it('retains at most sixty recent utterances', () => {
     let lines: ReturnType<typeof updateTranscript> = [];
-    for (let index = 0; index < 12; index++)
+    for (let index = 0; index < 70; index++)
       lines = updateTranscript(lines, {
         speaker: index % 2 ? 'user' : 'guide',
         text: String(index),
         final: true,
       });
-    expect(lines.map((l) => l.text)).toEqual(['6', '7', '8', '9', '10', '11']);
+    expect(lines).toHaveLength(60);
+    expect(lines[0].text).toBe('10');
+    expect(lines.at(-1)?.text).toBe('69');
   });
 });
 
@@ -190,6 +196,21 @@ describe('Companion follow-ups', () => {
     expect(controls('text', 'listening')).toBe('');
     expect(controls('text', null)).toBe('');
     expect(controls('text', 'thinking')).toContain('Interrupt');
+    expect(
+      renderToStaticMarkup(
+        <CallKeys
+          mode="text"
+          phase="listening"
+          muted={false}
+          camera={false}
+          silent
+          toggleSilent={vi.fn()}
+          toggleMute={vi.fn()}
+          toggleCamera={vi.fn()}
+          interrupt={vi.fn()}
+        />,
+      ),
+    ).toContain('Read aloud');
     for (const mode of ['live', 'guided'] as const) {
       expect(controls(mode, 'listening')).not.toContain('Interrupt');
       expect(controls(mode, 'listening')).toContain('Mute microphone');

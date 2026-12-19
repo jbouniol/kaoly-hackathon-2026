@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import type { LiveConnectParameters, LiveServerMessage } from '@google/genai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NOTE_SECONDS } from '../../src/contracts/call';
 import { openCapture } from '../../src/client/live-audio';
 import { startCamera } from '../../src/client/camera';
 
@@ -180,11 +181,15 @@ it('streams PTT, plays only PCM parts, and reports the latest counts once', asyn
   expect(options.onText).toHaveBeenLastCalledWith('The board not installed');
   expect(close).toHaveBeenCalledTimes(1);
   expect(post.mock.calls.map(([path]) => path)).toEqual(['/api/live/token', '/api/live/usage']);
-  expect(JSON.parse(String(post.mock.calls[1][1]?.body))).toEqual({
+  expect(JSON.parse(String(post.mock.calls[1][1]?.body))).toMatchObject({
     requestId: 'req',
     inputTokens: 7,
     outputTokens: 3,
+    cachedTokens: null,
     seconds: 0.02,
+    jobId: options.jobId,
+    latencyMs: expect.any(Number),
+    summary: 'Live voice call · 0 s',
   });
   const keys = post.mock.calls.map(([, init]) => {
     expect(init).toMatchObject({ credentials: 'same-origin', method: 'POST' });
@@ -243,19 +248,19 @@ it.each([true, false])(
   },
 );
 
-it('falls back only with permission, respecting the 45-second bound and WAV layout', async () => {
+it('falls back only with permission, respecting the NOTE_SECONDS bound and WAV layout', async () => {
   post
     .mockResolvedValueOnce(Response.json({ meta }, { status: 503 }))
     .mockResolvedValueOnce(note());
   const capture = await openCapture(options);
-  record(16_000 * 46 * 2);
+  record(16_000 * (NOTE_SECONDS + 1) * 2);
   await capture.stop();
   expect(post.mock.calls[1][0]).toBe('/api/transcribe');
   const form = post.mock.calls[1][1]?.body as FormData;
   expect(form.get('jobId')).toBe(options.jobId);
   const file = form.get('audio') as File;
   expect(file.type).toBe('audio/wav');
-  expect(file.size).toBe(44 + 45 * 16_000 * 2);
+  expect(file.size).toBe(44 + NOTE_SECONDS * 16_000 * 2);
   const view = new DataView(await file.arrayBuffer());
   expect(view.getUint32(0)).toBe(0x52494646);
   expect(view.getUint16(22, true)).toBe(1);

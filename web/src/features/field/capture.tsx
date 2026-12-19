@@ -1,5 +1,6 @@
 import { Mic, Play, Square } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { NOTE_SECONDS } from '@/contracts/call';
 import { Button } from '@/ui/primitives/button';
 import styles from './capture.module.css';
 
@@ -24,7 +25,9 @@ type CaptureProps = {
   onBusy: (active: boolean) => void;
 };
 
-const maxTurnSeconds = 45;
+const maxTurnSeconds = NOTE_SECONDS;
+const maxTurnLabel =
+  maxTurnSeconds % 60 === 0 ? `${maxTurnSeconds / 60} min max` : `${maxTurnSeconds} s max`;
 const notices = {
   microphone: 'Microphone unavailable. You can type the work order.',
   camera: 'Camera unavailable. You can keep dictating.',
@@ -153,7 +156,6 @@ export function Capture(props: CaptureProps) {
 function VoiceControls(props: CaptureProps) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [camera, setCamera] = useState(true);
   const level = useRef<HTMLSpanElement>(null);
   const turn = useRef<ReturnType<typeof createVoiceTurn> | null>(null);
   const pointer = useRef<number | null>(null);
@@ -183,13 +185,12 @@ function VoiceControls(props: CaptureProps) {
     pointer.current = pointerId;
     turn.current = createVoiceTurn({
       ...props,
-      camera,
+      camera: false,
       onPhase(next) {
         if (next === 'idle') pointer.current = null;
         setPhase(next);
       },
       onNotice(issue) {
-        if (issue === 'camera') setCamera(false);
         setNotice(issue);
       },
       onLevel(value) {
@@ -212,7 +213,7 @@ function VoiceControls(props: CaptureProps) {
   const active = phase !== 'idle';
   const stopping = phase === 'stopping';
   const caption = {
-    idle: `Hold and release · ${maxTurnSeconds} s max`,
+    idle: `Hold and release · ${maxTurnLabel}`,
     opening: 'Opening microphone…',
     listening: 'Microphone open',
     stopping: 'Finishing dictation…',
@@ -238,7 +239,7 @@ function VoiceControls(props: CaptureProps) {
         <span>
           {active ? 'Stop dictation' : 'Dictate work order'}
           <span aria-hidden className={styles.caption}>
-            {props.paired && !active ? `Hold · ${maxTurnSeconds} s max` : caption}
+            {props.paired && !active ? `Hold · ${maxTurnLabel}` : caption}
           </span>
         </span>
         <span ref={level} aria-hidden className={styles.level} />
@@ -256,6 +257,7 @@ function VoiceControls(props: CaptureProps) {
           {active ? <Square aria-hidden size={16} /> : <Play aria-hidden size={16} />}
           {active ? 'Stop' : 'Start without holding'}
         </Button>
+        {!active && <p className={styles.hint}>Need the camera? Use Call companion.</p>}
       </div>
       {notice && (notice !== 'camera' || active) && (
         <p role="alert" className={styles.notice}>

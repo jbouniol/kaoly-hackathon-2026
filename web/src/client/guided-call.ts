@@ -3,7 +3,7 @@ import { createGuidePlayback, guideAudioAvailable } from './guide-playback';
 
 const SPEECH_LANG: Record<CallLocale, string> = { en: 'en-US', fr: 'fr-FR' };
 const NO_MIC = 'Microphone unavailable. Type your question instead.';
-const MAX_IDLE_RESTARTS = 2;
+const MAX_IDLE_RESTARTS = 6;
 
 // lib.dom provides result types but not the browser-specific recognizer constructors.
 interface Recognizer {
@@ -46,10 +46,12 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
 
   let closed = false;
   let muted = false;
+  let silent = options.silent === true;
   let locale: CallLocale = options.locale ?? 'en';
   let input: Recognizer | undefined;
   let restart: ReturnType<typeof setTimeout> | undefined;
   let idleRestarts = 0;
+  let turnSeq = 0;
 
   function interrupt() {
     if (playback.stop() && !closed) onPhase('listening');
@@ -58,6 +60,10 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
   function say(text: string, lang: CallLocale) {
     if (closed) return;
     onLine('guide', text, true);
+    if (silent) {
+      onPhase('listening');
+      return;
+    }
     onPhase('thinking');
     if (!closed) playback.play(text, lang);
   }
@@ -97,7 +103,23 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
     const text = question.trim();
     if (closed || !text) return;
     interrupt();
+    const seq = ++turnSeq;
     onLine('user', text, true);
+    if (!options.speech && options.askRemote) {
+      onPhase('thinking');
+      void options
+        .askRemote(text, locale)
+        .catch(() => null)
+        .then((remote) => {
+          if (closed || seq !== turnSeq) return;
+          const result =
+            remote ??
+            (options.reply ? options.reply(text) : { text: options.answer(text), locale });
+          applyLocale(result.locale, false);
+          say(result.text, result.locale);
+        });
+      return;
+    }
     const result = options.reply ? options.reply(text) : { text: options.answer(text), locale };
     applyLocale(result.locale, false);
     say(result.text, result.locale);
@@ -165,6 +187,7 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
           idleRestarts = 0;
           ask(text);
         } else {
+          if (playback.playingClip() && text.length < 6) return;
           interrupt();
           onLine('user', text, false);
         }
@@ -193,6 +216,11 @@ export async function openGuidedCall(options: GuidedCallOptions): Promise<CallHa
     ask,
     setLocale(next) {
       applyLocale(next, true);
+    },
+    setSilent(value) {
+      if (closed || silent === value) return;
+      silent = value;
+      if (silent) interrupt();
     },
     mute(value) {
       if (!Recognition || closed || muted === value) return;

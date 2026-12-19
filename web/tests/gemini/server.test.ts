@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { POST as chat } from '@/app/api/chat/route';
 import { POST as issue } from '@/app/api/live/token/route';
 import { POST as report } from '@/app/api/live/usage/route';
+import { POST as summarize } from '@/app/api/summarize/route';
 import { POST as transcribe } from '@/app/api/transcribe/route';
 import { emptyFacts } from '@/contracts/events';
 import { geminiCapabilities } from '@/server/gemini/capabilities';
@@ -48,10 +50,10 @@ function post(data: object, from = origin) {
   });
 }
 
-function shared() {
+function shared(withState = false) {
   vi.stubEnv('SUPABASE_URL', 'https://store.example');
   vi.stubEnv('SUPABASE_SECRET_KEY', crypto.randomUUID());
-  reply({ data: emptyState() });
+  if (withState) reply({ data: emptyState() });
 }
 
 beforeEach(() => {
@@ -200,7 +202,7 @@ describe('Draft evidence', () => {
       }),
     );
     const draft = await extract(Object.values(statements).join('. '), job);
-    expect(draft.facts).toEqual({ ...facts, evidence: expect.any(Array) });
+    expect(draft.facts).toEqual({ ...facts, intent: 'report', evidence: expect.any(Array) });
     expect(draft.facts.evidence).toHaveLength(5);
   });
 
@@ -227,7 +229,7 @@ describe('Draft evidence', () => {
       }),
     );
     const draft = await extract(Object.values(statements).join('. '), job);
-    expect(draft.facts).toEqual({ ...facts, evidence: expect.any(Array) });
+    expect(draft.facts).toEqual({ ...facts, intent: 'report', evidence: expect.any(Array) });
     expect(draft.facts.evidence).toHaveLength(5);
   });
 
@@ -264,12 +266,20 @@ describe('Draft evidence', () => {
     expect(JSON.stringify(wire)).not.toMatch(/maxItems|maxLength|exclusiveMinimum|thinking_level/);
     expect(JSON.stringify(wire)).not.toContain(job.clientName);
     expect(JSON.stringify(wire)).not.toContain(job.techName);
-    expect(result.facts).toMatchObject({ minutes: 61, chargeGrams: null, parts: [] });
+    expect(result.facts).toMatchObject({
+      intent: 'report',
+      minutes: 61,
+      chargeGrams: null,
+      parts: [],
+    });
     expect(result.usage).toMatchObject({
       id,
+      operation: 'extract',
+      jobId: job.id,
+      status: 'ok',
       inputTokens: 34,
       outputTokens: 0,
-      costUsd: null,
+      costUsd: 0.000051,
       origin: 'server',
     });
   });
@@ -358,25 +368,25 @@ describe('Ephemeral voice access', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(data).toMatchObject({ token, protocol: 'v1beta', model: 'gemini-4-live' });
-    expect(wire[1].body).toMatchObject({
+    expect(wire[0].body).toMatchObject({
       p_op: 'quota',
       p_input: { resource: 'voice', requestId: meta.requestId },
     });
-    expect(wire[2]).toMatchObject({
+    expect(wire[1]).toMatchObject({
       path: '/v1beta/auth_tokens',
       body: {
         uses: 1,
         expireTime: data.expiresAt,
         bidiGenerateContentSetup: {
           model: 'models/gemini-4-live',
-          generationConfig: { responseModalities: ['AUDIO'], maxOutputTokens: 256 },
+          generationConfig: { responseModalities: ['AUDIO'], maxOutputTokens: 384 },
           inputAudioTranscription: {},
           realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
         },
       },
     });
-    expect(wire[2].body).not.toHaveProperty('fieldMask');
-    expect(Date.parse(data.expiresAt) - Date.now()).toBeLessThanOrEqual(75_000);
+    expect(wire[1].body).not.toHaveProperty('fieldMask');
+    expect(Date.parse(data.expiresAt) - Date.now()).toBeLessThanOrEqual(140_000);
   });
 
   it('binds automatic interruption to the selected job without personal details', async () => {
@@ -386,31 +396,37 @@ describe('Ephemeral voice access', () => {
     const response = await issue(post({ ...request, mode: 'call' }));
     expect(response.status).toBe(200);
     const { data } = await response.json();
-    expect(Date.parse(data.expiresAt) - Date.now()).toBeLessThanOrEqual(110_000);
-    expect(Date.parse(data.expiresAt) - Date.now()).toBeGreaterThan(90_000);
-    expect(wire[1].body).toMatchObject({ p_op: 'quota', p_input: { resource: 'voice' } });
-    expect(wire[2].body).toMatchObject({
+    expect(Date.parse(data.expiresAt) - Date.now()).toBeLessThanOrEqual(200_000);
+    expect(Date.parse(data.expiresAt) - Date.now()).toBeGreaterThan(180_000);
+    expect(data.compression).toMatchObject({ rawChars: expect.any(Number) });
+    expect(wire[0].body).toMatchObject({ p_op: 'quota', p_input: { resource: 'voice' } });
+    expect(wire[1].body).toMatchObject({
       uses: 1,
       bidiGenerateContentSetup: {
         model: 'models/gemini-4-live',
         generationConfig: {
           responseModalities: ['AUDIO'],
+          maxOutputTokens: 1024,
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Sulafat' } } },
         },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         proactivity: { proactiveAudio: true, proactiveVideo: true },
+        contextWindowCompression: { slidingWindow: {} },
         realtimeInputConfig: {
           activityHandling: 'START_OF_ACTIVITY_INTERRUPTS',
+          turnCoverage: 'TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO',
           automaticActivityDetection: {
             disabled: false,
-            prefixPaddingMs: 180,
-            silenceDurationMs: 470,
+            startOfSpeechSensitivity: 'START_SENSITIVITY_LOW',
+            endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
+            prefixPaddingMs: 250,
+            silenceDurationMs: 700,
           },
         },
       },
     });
-    const payload = JSON.stringify(wire[2].body);
+    const payload = JSON.stringify(wire[1].body);
     expect(payload).toContain('Kalda');
     expect(payload).toContain('23/11/2026');
     for (const name of [
@@ -431,7 +447,7 @@ describe('Ephemeral voice access', () => {
     expect(
       (await issue(post({ ...request, mode: 'call', systemInstruction: 'override' }))).status,
     ).toBe(422);
-    expect(wire).toHaveLength(1);
+    expect(wire).toHaveLength(0);
   });
 
   it.each([{ error: 'limited' }, { unexpected: true }])(
@@ -441,7 +457,7 @@ describe('Ephemeral voice access', () => {
       reply(result);
       const response = await issue(post(request));
       expect(response.status).toBe('error' in result ? 429 : 503);
-      expect(transport).toHaveBeenCalledTimes(2);
+      expect(transport).toHaveBeenCalledTimes(1);
       expect(wire.every(({ path }) => path === '/rest/v1/rpc/simply_rpc')).toBe(true);
     },
   );
@@ -453,21 +469,21 @@ describe('Ephemeral voice access', () => {
     const counts = { requestId, seconds: 1, inputTokens: null, outputTokens: 0 };
     const response = await report(post(counts));
     expect(response.status).toBe(200);
-    expect(wire[1].body).toMatchObject({
+    expect(wire[0].body).toMatchObject({
       p_op: 'usage',
       p_input: {
         usage: {
           id: requestId,
           origin: 'client',
-          costUsd: null,
+          operation: 'voice',
+          costUsd: 0,
           inputTokens: null,
           outputTokens: 0,
         },
       },
     });
-    reply({ data: emptyState() });
     expect((await report(post({ ...counts, costUsd: 3 }))).status).toBe(422);
-    expect(transport).toHaveBeenCalledTimes(3);
+    expect(transport).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -482,7 +498,9 @@ describe('Short voice notes', () => {
   it('checks MIME, actual length and WAV header before spending quota', async () => {
     expect((await transcribe(post(audioForm(new Uint8Array(80), 'image/jpeg')))).status).toBe(422);
     expect((await transcribe(post(audioForm(new Uint8Array(80))))).status).toBe(422);
-    expect((await transcribe(post(audioForm(new Uint8Array(3_010_000))))).status).toBe(413);
+    const large = await transcribe(post(audioForm(new Uint8Array(4_010_000))));
+    expect(large.status).toBe(413);
+    expect((await large.json()).error.message).toContain('120');
     expect(transport).not.toHaveBeenCalled();
   });
 
@@ -515,8 +533,108 @@ describe('Short voice notes', () => {
     expect(data).toMatchObject({
       text: 'The Kalda board was not installed.',
       source: 'voice',
-      usage: { seconds: 1, id: meta.requestId, origin: 'server', costUsd: null },
+      usage: {
+        seconds: 1,
+        id: meta.requestId,
+        origin: 'server',
+        operation: 'transcribe',
+        costUsd: 0.000043,
+      },
     });
     expect(data).not.toHaveProperty('audio');
+  });
+});
+
+describe('Instant chat & summaries', () => {
+  it('returns model reply when enabled and falls back to rules cleanly', async () => {
+    completion('Start by checking the prior replacement before travelling.');
+    const ok = await chat(post({ jobId: job.id, question: 'Where should I start?' }));
+    expect(ok.status).toBe(200);
+    const { data: modelData } = await ok.json();
+    expect(modelData).toMatchObject({
+      source: 'model',
+      locale: 'en',
+      usage: { operation: 'chat', jobId: job.id, status: 'ok', origin: 'server' },
+    });
+
+    vi.stubEnv('GEMINI_EXTRACT_MODEL', undefined);
+    const fb = await chat(post({ jobId: job.id, question: 'Par quoi commencer ?' }));
+    expect(fb.status).toBe(200);
+    const { data: fbData } = await fb.json();
+    expect(fbData).toMatchObject({
+      source: 'rules',
+      locale: 'fr',
+      usage: { operation: 'chat', model: 'rules', status: 'fallback', costUsd: 0 },
+    });
+  });
+
+  it('builds deterministic executive summaries and logs sandbox email previews without sending', async () => {
+    vi.stubEnv('GEMINI_EXTRACT_MODEL', undefined);
+    const exec = await summarize(post({ scope: 'executive', audience: 'ceo' }));
+    expect(exec.status).toBe(200);
+    const { data: execData } = await exec.json();
+    expect(execData).toMatchObject({
+      audience: 'ceo',
+      source: 'deterministic',
+      usage: { operation: 'summarize', model: 'deterministic', costUsd: 0 },
+    });
+    expect(execData.plainText).toContain('Synthetic demo data');
+
+    const dispatch = await summarize(
+      post({
+        scope: 'job',
+        jobId: job.id,
+        audience: 'dispatch',
+        recordDispatch: { recipient: 'ops@example.com', subject: 'Briefing PLAN-2026-0001' },
+      }),
+    );
+    expect(dispatch.status).toBe(200);
+    const { data: dispatchData } = await dispatch.json();
+    expect(dispatchData.dispatchId).toBeTruthy();
+    expect(dispatchData.usage).toMatchObject({
+      provider: 'sandbox',
+      model: 'email-preview',
+      operation: 'email_preview',
+      costUsd: 0,
+    });
+    expect(JSON.stringify(dispatchData)).not.toContain('ops@example.com');
+  });
+
+  it('keeps decimal numbers inside a single clause when grounding extraction evidence', async () => {
+    const note = 'Charge is 1.28 kg of R404A, job not completed yet.';
+    completion(
+      JSON.stringify({
+        ...emptyFacts(),
+        completed: true,
+        chargeGrams: 1280,
+        evidence: [
+          { field: 'chargeGrams', excerpt: '1.28 kg' },
+          { field: 'completed', excerpt: 'completed' },
+        ],
+      }),
+    );
+    const draft = await extract(note, job);
+    expect(draft.facts.chargeGrams).toBe(1280);
+    expect(draft.facts.completed).toBeNull();
+  });
+
+  it('reads workspace state before summarizing in shared storage mode', async () => {
+    shared(true);
+    reply({ data: null });
+    completion(
+      JSON.stringify({
+        subject: 'Briefing',
+        headline: 'Executive brief',
+        bullets: ['223 expired contracts'],
+        nextActions: ['No external action taken.'],
+        risks: [],
+      }),
+    );
+    reply({ data: null });
+    const res = await summarize(post({ scope: 'executive', audience: 'finance' }));
+    expect(res.status).toBe(200);
+    expect(wire[0].body).toMatchObject({ p_op: 'read' });
+    expect(wire[1].body).toMatchObject({ p_op: 'quota', p_input: { resource: 'summarize' } });
+    expect(wire[3].body).toMatchObject({ p_op: 'usage' });
   });
 });
