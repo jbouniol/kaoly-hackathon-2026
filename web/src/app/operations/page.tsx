@@ -10,7 +10,8 @@ import {
   type KeyboardEvent,
 } from 'react';
 import Link from 'next/link';
-import { Activity, ArrowLeft, ChevronRight, Download, Mail, Search } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Download, History, Mail, Search } from 'lucide-react';
+import { useConversations } from '@/client/conversations';
 import { useWorkbench } from '@/client/session';
 import type { Queue } from '@/contracts/events';
 import { DEMO_SCENARIOS, normalizeText } from '@/rules/common';
@@ -32,6 +33,17 @@ import {
 import { ReviewSheet } from '@/features/operations/review';
 import { Thresholds } from '@/features/operations/thresholds';
 import s from '@/features/operations/operations.module.css';
+
+function OperationsHistoryButton({ usageCount }: { usageCount: number }) {
+  const conversations = useConversations();
+  const count = conversations.length > 0 ? conversations.length : usageCount;
+  return (
+    <>
+      <History size={17} aria-hidden />
+      History{count > 0 ? ` (${count})` : ''}
+    </>
+  );
+}
 
 const names = Object.keys(queues) as Queue[];
 const [DYLAN, YASMINE] = DEMO_SCENARIOS;
@@ -522,8 +534,7 @@ export default function OperationsPage() {
             usage={usage}
             trigger={
               <button type="button" className={s.link}>
-                <Activity size={17} aria-hidden />
-                AI log{usage.length > 0 ? ` (${usage.length})` : ''}
+                <OperationsHistoryButton usageCount={usage.length} />
               </button>
             }
           />

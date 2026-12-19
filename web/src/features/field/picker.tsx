@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import { useWorkbench } from '@/client/session';
-import { DEMO_SCENARIOS } from '@/rules/common';
+import { DEMO_SCENARIOS, sortJobs } from '@/rules/common';
 import { Button } from '@/ui/primitives/button';
 import { Dialog } from '@/ui/primitives/dialog';
 import { indexJob, jobStatuses, jobTypes, normalizeJobQuery, slot, when } from './labels';
@@ -26,17 +26,21 @@ export function JobPicker({ disabled, dirty }: { disabled: boolean; dirty: boole
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [disabled]);
 
-  const indexed = useMemo(() => jobs.map((item) => ({ item, haystack: indexJob(item) })), [jobs]);
+  const orderedJobs = useMemo(() => sortJobs(jobs), [jobs]);
+  const indexed = useMemo(
+    () => orderedJobs.map((item) => ({ item, haystack: indexJob(item) })),
+    [orderedJobs],
+  );
   const jobIds = useMemo(() => new Set(jobs.map((item) => item.id)), [jobs]);
 
   const filtered = useMemo(() => {
     if (!open) return [];
     const terms = normalizeJobQuery(deferredQuery);
-    if (!terms.length) return jobs;
+    if (!terms.length) return orderedJobs;
     return indexed
       .filter(({ haystack }) => terms.every((term) => haystack.includes(term)))
       .map(({ item }) => item);
-  }, [open, deferredQuery, jobs, indexed]);
+  }, [open, deferredQuery, orderedJobs, indexed]);
 
   function choose(id: string) {
     selectJob(id);
@@ -108,7 +112,7 @@ export function JobPicker({ disabled, dirty }: { disabled: boolean; dirty: boole
           </label>
           <p className="my-2 text-sm text-muted" role="status">
             {filtered.length > 0
-              ? `${filtered.length} of ${jobs.length}`
+              ? `${filtered.length} of ${jobs.length} · Sorted by date, slot & priority`
               : 'No work order matches these filters.'}
           </p>
           {!filtered.length && (

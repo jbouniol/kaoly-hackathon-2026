@@ -39,6 +39,15 @@
   min-height: 46px;
 }
 
+.searchInput:focus {
+  border-color: var(--ink);
+}
+
+.searchInput:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .clearBtn {
   position: absolute;
   right: 4px;
@@ -161,6 +170,12 @@
   border: 1px solid var(--line);
   color: var(--muted);
   background: var(--paper);
+}
+
+.badge[data-badge='P1'] {
+  color: var(--copper);
+  border-color: color-mix(in srgb, var(--copper) 45%, transparent);
+  background: color-mix(in srgb, var(--copper) 10%, var(--paper));
 }
 
 .check {

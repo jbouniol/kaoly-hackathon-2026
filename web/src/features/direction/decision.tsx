@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { Activity, ArrowUpRight, ChevronsUpDown } from 'lucide-react';
+import { Activity, ArrowUpRight, ChevronsUpDown, History } from 'lucide-react';
 import Link from 'next/link';
-import { assetTypeLabel, DEMO_SCENARIOS } from '@/rules/common';
+import { assetTypeLabel, DEMO_SCENARIOS, sortJobs } from '@/rules/common';
 import { formatMicroEuro } from '@/rules/pricing';
 import { SourceDrawer } from '@/ui/source-drawer';
 import { AiLogDrawer } from '@/ui/ai-log-drawer';
@@ -54,7 +54,7 @@ export function Decision({
   const { job, jobs, selectJob, storage, ready } = work;
   const options = useMemo<SearchOption[]>(
     () =>
-      jobs.map((item) => ({
+      sortJobs(jobs).map((item) => ({
         value: item.id,
         label: item.clientName,
         subtitle: `${item.branch} · ${item.date.slice(8)}/${item.date.slice(5, 7)} · ${item.slot} · ${item.techName}`,
@@ -75,6 +75,7 @@ export function Decision({
         placeholder={`Search ${jobs.length} scheduled jobs…`}
         emptyText="No matching job on this schedule."
         options={options}
+        sortLabel="Date, slot & priority (P1 → P3)"
         value={job.id}
         onSelect={selectJob}
         shortcuts={shortcuts}
@@ -157,11 +158,11 @@ export function Decision({
 function AiActivityCard({ usage }: Pick<Workbench, 'usage'>) {
   const { rows, usd, avgSavedPct, avgLatencyMs } = processingCost(usage);
   return (
-    <section className={styles.aiCard} aria-label="AI activity and efficiency">
+    <section className={styles.aiCard} aria-label="History and efficiency">
       <div className={styles.aiHeader}>
         <span className={styles.label}>
           <Activity size={14} aria-hidden className={styles.inlineIcon} />
-          AI activity &amp; efficiency
+          History &amp; efficiency
         </span>
         <span className={styles.small}>
           {number(rows.length)} {rows.length === 1 ? 'run' : 'runs'}
@@ -170,29 +171,30 @@ function AiActivityCard({ usage }: Pick<Workbench, 'usage'>) {
       <div className={styles.aiStats}>
         <div className={styles.aiStat}>
           <strong>{formatMicroEuro(usd)}</strong>
-          <span className={styles.small}>est. API cost</span>
+          <span className={styles.small}>est. usage cost</span>
         </div>
         {avgSavedPct !== null && (
           <div className={styles.aiStat}>
             <strong className={styles.toneSuccess}>−{avgSavedPct}%</strong>
-            <span className={styles.small}>tokens compressed</span>
+            <span className={styles.small}>context saved</span>
           </div>
         )}
         {avgLatencyMs !== null && (
           <div className={styles.aiStat}>
             <strong>{number(avgLatencyMs)} ms</strong>
-            <span className={styles.small}>avg latency</span>
+            <span className={styles.small}>avg speed</span>
           </div>
         )}
       </div>
       <p className={styles.small}>
-        Session telemetry only. Separate from the service agreement fee.
+        Session conversations and usage. Separate from the service agreement fee.
       </p>
       <AiLogDrawer
         usage={usage}
         trigger={
           <Button type="button" variant="secondary" className="mt-2 w-full">
-            Inspect AI log
+            <History size={16} aria-hidden />
+            Open history
           </Button>
         }
       />

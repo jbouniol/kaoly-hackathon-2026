@@ -29,6 +29,7 @@ import type {
 } from '@/contracts/http';
 import type { Policy } from '@/contracts/policy';
 import { request } from './api';
+import { clearConversations } from './conversations';
 import {
   blankState,
   deserialize,
@@ -149,6 +150,7 @@ export function WorkbenchProvider({ children, manifest, initialJob, initialPart 
       try {
         sessionStorage.removeItem(key);
         sessionStorage.removeItem(`${key}:last`);
+        clearConversations();
       } catch {
         storageBlocked = true;
       }

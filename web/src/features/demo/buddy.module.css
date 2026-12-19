@@ -1,113 +1,286 @@
+.pokeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+  border-radius: 50%;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pokeBtn:hover {
+  transform: scale(1.06);
+}
+
+.pokeBtn:active {
+  transform: scale(0.92, 1.04);
+}
+
 .buddy {
   display: inline-block;
   flex: none;
   overflow: visible;
-  color: var(--ink);
+  --look-x: 0px;
+  --look-y: 0px;
+  --tilt: 0deg;
+}
+
+.shadow {
+  transform-origin: 60px 110px;
+  opacity: 0.14;
+  animation: brevi-shadow 3.4s ease-in-out infinite;
+}
+
+.hopWrap {
+  transform-origin: 60px 104px;
+  animation: brevi-hop 460ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .body {
-  transform-origin: 60px 68px;
-  animation: brevi-bob 3.6s ease-in-out infinite;
+  transform-origin: 60px 70px;
+  animation: brevi-bob 3.4s ease-in-out infinite;
+}
+
+.antenna {
+  transform-origin: 60px 28px;
+  transition: transform 220ms ease-out;
+  transform: rotate(calc(var(--tilt) * 1.4));
+}
+
+.eyes {
+  transform: translate(var(--look-x), var(--look-y));
+  transition: transform 70ms ease-out;
 }
 
 .eye {
   transform-box: fill-box;
   transform-origin: center;
-  animation: brevi-blink 5.2s ease-in-out infinite;
+  animation: brevi-blink 4.8s ease-in-out infinite;
+}
+
+.needle {
+  transform-origin: 60px 52px;
+  transition: transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mouthTalk {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brevi-talk 220ms ease-in-out infinite;
+}
+
+.leftArmIdle {
+  transform-origin: 24px 66px;
+  animation: brevi-arm-idle 3.4s ease-in-out infinite;
+}
+
+.rightArmIdle {
+  transform-origin: 96px 66px;
+  animation: brevi-arm-idle 3.4s ease-in-out infinite reverse;
 }
 
 .rightArmWave {
-  transform-origin: 96px 64px;
-  animation: brevi-wave 1.15s ease-in-out infinite;
+  transform-origin: 96px 60px;
+  animation: brevi-wave 0.9s ease-in-out infinite;
+}
+
+.rightArmPoint {
+  transform-origin: 95px 66px;
+  animation: brevi-point 1.4s ease-in-out infinite;
 }
 
 .leftArmCelebrate {
-  transform-origin: 24px 62px;
-  animation: brevi-cheer-left 0.9s ease-in-out infinite;
+  transform-origin: 24px 60px;
+  animation: brevi-cheer-left 0.65s ease-in-out infinite;
 }
 
 .rightArmCelebrate {
-  transform-origin: 96px 62px;
-  animation: brevi-cheer-right 0.9s ease-in-out infinite;
+  transform-origin: 96px 60px;
+  animation: brevi-cheer-right 0.65s ease-in-out infinite;
+}
+
+.thought {
+  animation: brevi-bob 2.2s ease-in-out infinite;
 }
 
 .spark {
   transform-box: fill-box;
   transform-origin: center;
-  animation: brevi-spark 1.8s ease-in-out infinite;
+  animation: brevi-spark 1.4s ease-in-out infinite;
+}
+
+.burst circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brevi-burst 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes brevi-bob {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0) rotate(var(--tilt));
   }
   50% {
-    transform: translateY(-2.5px);
+    transform: translateY(-3.5px) rotate(calc(var(--tilt) + 0.8deg));
+  }
+}
+
+@keyframes brevi-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.14;
+  }
+  50% {
+    transform: scaleX(0.9);
+    opacity: 0.09;
+  }
+}
+
+@keyframes brevi-hop {
+  0% {
+    transform: scale(1, 1) translateY(0);
+  }
+  20% {
+    transform: scale(1.12, 0.86) translateY(3px);
+  }
+  55% {
+    transform: scale(0.94, 1.08) translateY(-12px);
+  }
+  80% {
+    transform: scale(1.04, 0.96) translateY(1px);
+  }
+  100% {
+    transform: scale(1, 1) translateY(0);
   }
 }
 
 @keyframes brevi-blink {
   0%,
-  46%,
-  50%,
+  45%,
+  49%,
+  53%,
   100% {
     transform: scaleY(1);
   }
-  48% {
-    transform: scaleY(0.12);
+  47% {
+    transform: scaleY(0.1);
+  }
+  51% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes brevi-talk {
+  0%,
+  100% {
+    transform: scaleY(0.45) scaleX(1.08);
+  }
+  50% {
+    transform: scaleY(1.15) scaleX(0.92);
+  }
+}
+
+@keyframes brevi-arm-idle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(6deg);
   }
 }
 
 @keyframes brevi-wave {
   0%,
   100% {
-    transform: rotate(-10deg);
+    transform: rotate(-12deg);
   }
   50% {
-    transform: rotate(16deg);
+    transform: rotate(22deg);
+  }
+}
+
+@keyframes brevi-point {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
   }
 }
 
 @keyframes brevi-cheer-left {
   0%,
   100% {
-    transform: rotate(0deg);
+    transform: rotate(4deg);
   }
   50% {
-    transform: rotate(-12deg);
+    transform: rotate(-18deg);
   }
 }
 
 @keyframes brevi-cheer-right {
   0%,
   100% {
-    transform: rotate(0deg);
+    transform: rotate(-4deg);
   }
   50% {
-    transform: rotate(12deg);
+    transform: rotate(18deg);
   }
 }
 
 @keyframes brevi-spark {
   0%,
   100% {
-    opacity: 0.45;
-    transform: scale(0.88);
+    opacity: 0.4;
+    transform: scale(0.84) rotate(0deg);
   }
   50% {
     opacity: 1;
-    transform: scale(1.08);
+    transform: scale(1.12) rotate(12deg);
+  }
+}
+
+@keyframes brevi-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(1.15);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .body,
+  .shadow,
+  .hopWrap,
   .eye,
+  .mouthTalk,
+  .leftArmIdle,
+  .rightArmIdle,
   .rightArmWave,
+  .rightArmPoint,
   .leftArmCelebrate,
   .rightArmCelebrate,
-  .spark {
+  .thought,
+  .spark,
+  .burst circle {
     animation: none !important;
+  }
+  .eyes,
+  .antenna,
+  .needle {
+    transition: none !important;
+    transform: none !important;
   }
 }

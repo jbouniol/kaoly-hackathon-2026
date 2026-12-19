@@ -248,8 +248,8 @@ describe('Management follows the actual decision', () => {
   it('uses SearchPicker instead of native select and surfaces AI activity and visible contract price', () => {
     const decisionHtml = renderToStaticMarkup(<Decision work={work} />);
     expect(decisionHtml).not.toContain('<select');
-    expect(decisionHtml).toContain('AI activity &amp; efficiency');
-    expect(decisionHtml).toContain('Inspect AI log');
+    expect(decisionHtml).toContain('History &amp; efficiency');
+    expect(decisionHtml).toContain('Open history');
 
     const crosswalkHtml = renderToStaticMarkup(<Branches work={work} />);
     expect(crosswalkHtml).not.toContain('<select');

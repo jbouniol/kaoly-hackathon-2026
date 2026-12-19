@@ -25,6 +25,7 @@ export function SearchPicker(props: {
   placeholder?: string;
   emptyText?: string;
   options: SearchOption[];
+  sortLabel?: string;
   value?: string;
   onSelect: (value: string) => void;
   trigger: React.ReactNode;
@@ -38,6 +39,7 @@ export function SearchPicker(props: {
     placeholder = 'Search…',
     emptyText = 'No matching entries.',
     options,
+    sortLabel,
     value,
     onSelect,
     trigger,
@@ -204,6 +206,7 @@ export function SearchPicker(props: {
             <div className={styles.meta}>
               <span role="status" aria-live="polite">
                 {filtered.length} of {options.length}
+                {sortLabel ? ` · ${sortLabel}` : ''}
               </span>
               <span>↑↓ navigate · Enter select</span>
             </div>
@@ -254,7 +257,11 @@ export function SearchPicker(props: {
                           )}
                         </span>
                         <span className={styles.optionAside}>
-                          {option.badge && <span className={styles.badge}>{option.badge}</span>}
+                          {option.badge && (
+                            <span className={styles.badge} data-badge={option.badge}>
+                              {option.badge}
+                            </span>
+                          )}
                           {selected && <Check size={18} aria-hidden className={styles.check} />}
                         </span>
                       </button>

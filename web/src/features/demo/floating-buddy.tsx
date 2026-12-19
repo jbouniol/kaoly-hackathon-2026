@@ -3,9 +3,10 @@
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, Check, Minus, X } from 'lucide-react';
+import { ArrowRight, Check, Crosshair, Minus, X } from 'lucide-react';
 import { useWorkbench } from '@/client/session';
 import { Buddy, type BuddyMood } from './buddy';
+import { POKE_QUIPS, playGentleChime, spotlightTarget, useTypewriter } from './brevi-brain';
 import styles from './floating-buddy.module.css';
 
 const TOUR_KEY = 'brevane:tour-active';
@@ -37,7 +38,7 @@ function setTourActive(active: boolean): void {
     if (active) window.sessionStorage.setItem(TOUR_KEY, '1');
     else window.sessionStorage.removeItem(TOUR_KEY);
   } catch {
-    // Ignore restricted storage environments.
+    /* Ignore restricted storage environments. */
   }
   window.dispatchEvent(new Event(TOUR_EVENT));
 }
@@ -51,8 +52,7 @@ export function FloatingBuddy(): React.JSX.Element | null {
   const { cases, events, selectJob } = useWorkbench();
   const active = useSyncExternalStore(subscribeTour, readTourActive, () => false);
   const [minimized, setMinimized] = useState(false);
-
-  if (!active || pathname === '/demo') return null;
+  const [quipIndex, setQuipIndex] = useState<number | null>(null);
 
   const note = cases
     .filter((entry) => entry.jobId === DYLAN_JOB_ID)
@@ -62,6 +62,7 @@ export function FloatingBuddy(): React.JSX.Element | null {
     note && events.some((event) => event.caseId === note.id && event.decision),
   );
 
+  let stepNum = 1;
   let stepLabel = 'Step 1 of 3 · Field';
   let mood: BuddyMood = pathname === '/' ? 'point' : 'wave';
   let message =
@@ -69,9 +70,12 @@ export function FloatingBuddy(): React.JSX.Element | null {
       ? 'Type or dictate Dylan’s check note, verify the facts, then tap Confirm work order.'
       : 'Start on Field with Dylan’s Friday job and confirm his return-visit check note.';
   let next: { href: string; label: string; selectDylan?: boolean } | null =
-    pathname === '/' ? null : { href: '/', label: 'Next step', selectDylan: true };
+    pathname === '/' ? null : { href: '/', label: 'Go to Field', selectDylan: true };
+  let spotlightSelectors =
+    pathname === '/' ? ['[class*="reportChoices"]', '[class*="callRow"]'] : [];
 
   if (hasDylanNote && !hasDecision) {
+    stepNum = 2;
     stepLabel = 'Step 2 of 3 · Operations';
     mood = 'point';
     message =
@@ -83,19 +87,36 @@ export function FloatingBuddy(): React.JSX.Element | null {
         ? null
         : {
             href: note ? `/operations?case=${encodeURIComponent(note.id)}` : '/operations',
-            label: 'Next step',
+            label: 'Go to Operations',
           };
+    spotlightSelectors =
+      pathname === '/operations' ? ['[class*="detail"]', '[role="tablist"]'] : [];
   } else if (hasDecision) {
+    stepNum = 3;
     stepLabel = 'Step 3 of 3 · Management';
     mood = 'celebrate';
     message =
       pathname === '/direction'
-        ? 'Decision traced! Try the Profit tab, print the court brief, or summarize & email it.'
+        ? 'Decision traced! Check the Profit waterfall, print the court brief, or email a summary.'
         : 'Decision logged! Head to Management to trace it — you can even summarize & email it!';
     next =
       pathname === '/direction'
         ? null
-        : { href: '/direction', label: 'Next step', selectDylan: true };
+        : { href: '/direction', label: 'Go to Management', selectDylan: true };
+    spotlightSelectors =
+      pathname === '/direction' ? ['[role="tablist"]', '[class*="offerBtn"]'] : [];
+  }
+
+  const quip = quipIndex !== null ? POKE_QUIPS[quipIndex % POKE_QUIPS.length] : null;
+  const activeMood = quip ? quip.mood : mood;
+  const activeText = quip ? quip.text : message;
+  const { displayed, done, revealAll } = useTypewriter(active && !minimized ? activeText : '');
+
+  if (!active || pathname === '/demo') return null;
+
+  function handlePoke() {
+    playGentleChime(stepNum === 3);
+    setQuipIndex((prev) => (prev === null ? 0 : (prev + 1) % POKE_QUIPS.length));
   }
 
   if (minimized) {
@@ -103,10 +124,13 @@ export function FloatingBuddy(): React.JSX.Element | null {
       <button
         type="button"
         className={`bs-no-print ${styles.avatarBtn}`}
-        onClick={() => setMinimized(false)}
+        onClick={() => {
+          setMinimized(false);
+          setQuipIndex(null);
+        }}
         aria-label={`Open Brévi guided tour (${stepLabel})`}
       >
-        <Buddy mood={mood} size={46} />
+        <Buddy mood={activeMood} size={46} interactive />
         <span className={styles.dot} aria-hidden="true" />
       </button>
     );
@@ -114,6 +138,12 @@ export function FloatingBuddy(): React.JSX.Element | null {
 
   return (
     <aside className={`bs-no-print ${styles.card}`} aria-label="Brévi guided tour assistant">
+      <div className={styles.progress} aria-hidden="true">
+        {[1, 2, 3].map((n) => (
+          <span key={n} data-state={n < stepNum ? 'done' : n === stepNum ? 'active' : 'idle'} />
+        ))}
+      </div>
+
       <div className={styles.top}>
         <span className={styles.badge}>Brévi · {stepLabel}</span>
         <div className={styles.controls}>
@@ -137,19 +167,36 @@ export function FloatingBuddy(): React.JSX.Element | null {
       </div>
 
       <div className={styles.body}>
-        <Buddy mood={mood} size={56} />
-        <p className={styles.text}>{message}</p>
+        <Buddy mood={activeMood} size={60} interactive talking={!done} onPoke={handlePoke} />
+        <p className={styles.text} onClick={done ? () => setQuipIndex(null) : revealAll}>
+          {displayed}
+          {!done && <span className={styles.caret} aria-hidden="true" />}
+        </p>
       </div>
 
       <div className={styles.footer}>
         <Link href="/demo" className={styles.tourLink}>
-          Tour overview
+          Overview
         </Link>
+        {!next && spotlightSelectors.length > 0 && (
+          <button
+            type="button"
+            className={styles.showBtn}
+            onClick={() => {
+              setQuipIndex(null);
+              spotlightTarget(spotlightSelectors);
+            }}
+          >
+            <Crosshair size={13} aria-hidden />
+            Show me where
+          </button>
+        )}
         {next ? (
           <Link
             href={next.href}
             className={styles.nextLink}
             onClick={() => {
+              setQuipIndex(null);
               if (next.selectDylan) selectJob(DYLAN_JOB_ID);
             }}
           >
@@ -157,9 +204,16 @@ export function FloatingBuddy(): React.JSX.Element | null {
             <ArrowRight size={14} aria-hidden />
           </Link>
         ) : hasDecision && pathname === '/direction' ? (
-          <button type="button" className={styles.nextLink} onClick={() => setTourActive(false)}>
+          <button
+            type="button"
+            className={styles.nextLink}
+            onClick={() => {
+              playGentleChime(true);
+              setTourActive(false);
+            }}
+          >
             <Check size={14} aria-hidden />
-            Finish tour
+            Finish
           </button>
         ) : null}
       </div>

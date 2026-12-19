@@ -91,3 +91,22 @@ export const DEMO_SCENARIOS = [
   { jobId: 'PLAN-2026-0001', label: 'Dylan · Probable duplicate' },
   { jobId: 'PLAN-2026-0157', label: 'Yasmine · R404A out of contract' },
 ] as const;
+
+const PRIORITY_RANK: Record<string, number> = { P1: 0, P2: 1, P3: 2 };
+const STATUS_RANK: Record<string, number> = { en_cours: 0, en_attente_piece: 1, planifiee: 2 };
+
+export function sortJobs<
+  T extends { date: string; slot: string; priority: string; status: string; clientName: string },
+>(jobs: readonly T[]): T[] {
+  return [...jobs].sort((a, b) => {
+    const byDate = a.date.localeCompare(b.date);
+    if (byDate !== 0) return byDate;
+    const bySlot = a.slot.localeCompare(b.slot);
+    if (bySlot !== 0) return bySlot;
+    const byPriority = (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9);
+    if (byPriority !== 0) return byPriority;
+    const byStatus = (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9);
+    if (byStatus !== 0) return byStatus;
+    return a.clientName.localeCompare(b.clientName, 'fr', { sensitivity: 'base' });
+  });
+}

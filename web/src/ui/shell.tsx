@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
   Check,
   ChevronDown,
   CirclePlay,
   Copy,
+  History,
   Link2,
   MonitorSmartphone,
   Moon,
@@ -17,9 +17,10 @@ import {
   Server,
   Sun,
 } from 'lucide-react';
+import { useConversations } from '@/client/conversations';
 import { useWorkbench } from '@/client/session';
 import { FloatingBuddy } from '@/features/demo/floating-buddy';
-import { assetTypeLabel, DEMO_SCENARIOS, shortDate } from '@/rules/common';
+import { assetTypeLabel, DEMO_SCENARIOS, shortDate, sortJobs } from '@/rules/common';
 import { AiLogDrawer } from './ai-log-drawer';
 import { FlowStepper } from './flow-stepper';
 import { Button } from './primitives/button';
@@ -252,6 +253,8 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
   const [pairOpen, setPairOpen] = useState(false);
   const [pairCode, setPairCode] = useState('');
   const brandLinkRef = useRef<HTMLAnchorElement>(null);
+  const conversations = useConversations();
+  const historyCount = conversations.length > 0 ? conversations.length : usage.length;
 
   const pendingPair = useRef(false);
   useEffect(() => {
@@ -288,12 +291,12 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
 
   const jobOptions = useMemo<SearchOption[]>(
     () =>
-      jobs.map((item) => {
+      sortJobs(jobs).map((item) => {
         const city = item.branch === 'Vénissieux' ? 'Lyon' : 'Paris';
         return {
           value: item.id,
           label: item.clientName,
-          subtitle: `${item.techName} · ${city} · ${assetTypeLabel(item.asset.type)} ${item.asset.brand} · ${shortDate(item.date)}`,
+          subtitle: `${item.techName} · ${city} · ${assetTypeLabel(item.asset.type)} ${item.asset.brand} · ${shortDate(item.date)} · ${item.slot}`,
           badge: item.priority,
           searchText: [
             item.branch,
@@ -405,8 +408,8 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
                       setAiOpen(true);
                     }}
                   >
-                    <Activity size={18} aria-hidden />
-                    AI log{usage.length > 0 ? ` (${usage.length})` : ''}
+                    <History size={18} aria-hidden />
+                    History{historyCount > 0 ? ` (${historyCount})` : ''}
                   </Button>
                   {resetSession && !canPair && (
                     <Button
@@ -447,6 +450,7 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
               placeholder="Search customer, technician, city…"
               emptyText="No matching work orders."
               options={jobOptions}
+              sortLabel="Date, slot & priority (P1 → P3)"
               value={job?.id}
               onSelect={handleSelectJob}
               shortcuts={shortcuts}
@@ -476,9 +480,9 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
               className={`${styles.toolBtn} ${styles.desktopOnly}`}
               onClick={() => setAiOpen(true)}
             >
-              <Activity size={16} aria-hidden />
-              <span>AI log</span>
-              {usage.length > 0 && <span className={styles.aiCount}>{usage.length}</span>}
+              <History size={16} aria-hidden />
+              <span>History</span>
+              {historyCount > 0 && <span className={styles.aiCount}>{historyCount}</span>}
             </Button>
 
             {(canPair || pairOpen) && (

@@ -292,7 +292,7 @@ function SummaryEmailBody({ scope, jobId, defaultAudience, transcript }: Summary
         <div className={styles.metaLeft}>
           {draft && !loading && (
             <span className={styles.sourceBadge}>
-              {draft.source === 'model' ? 'Source: Gemini' : 'Source: Deterministic rules'}
+              {draft.source === 'model' ? 'Smart summary' : 'Rules draft'}
             </span>
           )}
           {savedPct !== null && !loading && (

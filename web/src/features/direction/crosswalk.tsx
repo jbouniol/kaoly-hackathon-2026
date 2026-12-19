@@ -142,21 +142,23 @@ export function Crosswalk({ groups, work }: { groups: Group[]; work: Workbench }
   const group = groups.find((g) => g.siret === selected) ?? groups[0];
   const options = useMemo<SearchOption[]>(
     () =>
-      groups.map((g) => {
-        const label = g.members.map((m) => m.name).join(' / ');
-        const info = inspectLink(g, work);
-        return {
-          value: g.siret,
-          label,
-          subtitle: `SIRET ${g.siret} · ${g.members.length} records`,
-          badge: info.confirmed
-            ? 'Linked'
-            : info.action?.status === 'rejected'
-              ? 'Rejected'
-              : undefined,
-          searchText: `${g.siret} ${label} ${g.members.map((m) => m.branch).join(' ')}`,
-        };
-      }),
+      groups
+        .map((g) => {
+          const label = g.members.map((m) => m.name).join(' / ');
+          const info = inspectLink(g, work);
+          return {
+            value: g.siret,
+            label,
+            subtitle: `SIRET ${g.siret} · ${g.members.length} records`,
+            badge: info.confirmed
+              ? 'Linked'
+              : info.action?.status === 'rejected'
+                ? 'Rejected'
+                : undefined,
+            searchText: `${g.siret} ${label} ${g.members.map((m) => m.branch).join(' ')}`,
+          };
+        })
+        .sort((a, b) => a.label.localeCompare(b.label, 'fr', { sensitivity: 'base' })),
     [groups, work],
   );
   const { candidate, action, event, confirmed } = inspectLink(group, work);
@@ -181,6 +183,7 @@ export function Crosswalk({ groups, work }: { groups: Group[]; work: Workbench }
         placeholder={`Search ${groups.length} shared SIRET records…`}
         emptyText="No matching SIRET found."
         options={options}
+        sortLabel="A → Z"
         value={group.siret}
         onSelect={setSelected}
         trigger={

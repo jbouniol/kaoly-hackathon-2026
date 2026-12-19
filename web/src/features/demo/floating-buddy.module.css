@@ -3,18 +3,50 @@
   right: 20px;
   bottom: max(20px, env(safe-area-inset-bottom));
   z-index: 60;
-  width: min(320px, calc(100vw - 32px));
+  width: min(336px, calc(100vw - 32px));
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--copper);
-  border-radius: 10px;
-  padding: 12px 14px;
-  box-shadow: 0 4px 16px rgb(23 59 80 / 0.12);
+  border-radius: 12px;
+  padding: 10px 14px 12px;
+  box-shadow: 0 12px 32px rgb(6 22 32 / 0.16);
   display: grid;
   gap: 10px;
   font-size: 14px;
   line-height: 1.4;
+  animation: buddy-enter 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes buddy-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.progress span {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--line);
+  transition: background-color 240ms ease;
+}
+
+.progress span[data-state='done'] {
+  background: var(--success);
+}
+
+.progress span[data-state='active'] {
+  background: var(--copper);
 }
 
 .top {
@@ -25,8 +57,8 @@
 }
 
 .badge {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--copper);
@@ -41,8 +73,6 @@
 .iconBtn {
   width: 28px;
   height: 28px;
-  min-width: 28px;
-  min-height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -62,13 +92,32 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 62px;
 }
 
 .text {
   margin: 0;
   min-width: 0;
   font-size: 14px;
+  line-height: 1.45;
   color: var(--ink);
+  cursor: pointer;
+}
+
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 13px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--copper);
+  animation: caret-blink 700ms step-end infinite;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 .footer {
@@ -87,14 +136,34 @@
   text-underline-offset: 3px;
 }
 
+.showBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--elevated);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: auto;
+  transition: background-color 140ms ease;
+}
+
+.showBtn:hover {
+  background: var(--carbon);
+}
+
 .nextLink {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
   border-radius: 6px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--primary-bg);
+  color: var(--primary-fg);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -104,7 +173,7 @@
 }
 
 .nextLink:hover {
-  background: color-mix(in srgb, var(--ink) 88%, var(--paper));
+  opacity: 0.92;
 }
 
 .avatarBtn {
@@ -112,21 +181,36 @@
   right: 20px;
   bottom: max(20px, env(safe-area-inset-bottom));
   z-index: 60;
-  width: 56px;
-  height: 56px;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
   background: var(--paper);
   border: 2px solid var(--copper);
-  box-shadow: 0 4px 12px rgb(23 59 80 / 0.14);
+  box-shadow: 0 8px 24px rgb(6 22 32 / 0.18);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
+  animation: avatar-halo 2.6s ease-in-out infinite;
+}
+
+@keyframes avatar-halo {
+  0%,
+  100% {
+    box-shadow:
+      0 8px 24px rgb(6 22 32 / 0.18),
+      0 0 0 0 rgb(201 111 66 / 0.3);
+  }
+  50% {
+    box-shadow:
+      0 8px 24px rgb(6 22 32 / 0.18),
+      0 0 0 8px rgb(201 111 66 / 0);
+  }
 }
 
 .avatarBtn:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px) scale(1.04);
 }
 
 .dot {
@@ -138,6 +222,14 @@
   border-radius: 50%;
   background: var(--success);
   border: 2px solid var(--paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .avatarBtn,
+  .caret {
+    animation: none !important;
+  }
 }
 
 @media print {

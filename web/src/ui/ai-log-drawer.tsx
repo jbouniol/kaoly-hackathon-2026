@@ -1,20 +1,40 @@
 'use client';
 
+import { useState } from 'react';
 import type { Usage, UsageOperation } from '@/contracts/http';
-import { Download, X } from 'lucide-react';
+import { Check, Circle, Copy, Download, MessageSquareText, PhoneCall, X } from 'lucide-react';
 import { Dialog as Primitive } from 'radix-ui';
+import { useConversations, type ConversationRecord } from '@/client/conversations';
 import { downloadJson } from '@/client/observation';
 import { formatMicroEuro } from '@/rules/pricing';
 import { Button } from './primitives/button';
+import { Disclosure } from './primitives/controls';
 import styles from './ai-log-drawer.module.css';
 
+type DrawerTab = 'conversations' | 'activity';
+
 const OPERATION_LABELS: Record<UsageOperation, string> = {
-  extract: 'Extract',
-  voice: 'Live voice',
-  transcribe: 'Transcribe',
+  extract: 'Note extraction',
+  voice: 'Voice call',
+  transcribe: 'Voice transcription',
   chat: 'Instant reply',
   summarize: 'Summary',
   email_preview: 'Email preview',
+};
+
+const ASSISTANT_LABELS: Record<UsageOperation, string> = {
+  extract: 'Field assistant',
+  voice: 'Voice companion',
+  transcribe: 'Speech-to-text',
+  chat: 'Field assistant',
+  summarize: 'Briefing summary',
+  email_preview: 'Email preview',
+};
+
+const MODE_LABELS: Record<ConversationRecord['mode'], string> = {
+  live: 'Voice call',
+  guided: 'Guided voice',
+  text: 'Text chat',
 };
 
 const timeFormat = new Intl.DateTimeFormat('en-GB', {
@@ -24,16 +44,136 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', {
   second: '2-digit',
 });
 
+const shortTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Paris',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 const intFormat = new Intl.NumberFormat('en-GB');
 
 function formatLatency(ms: number): string {
   return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`;
 }
 
-function formatTime(iso?: string): string {
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return mins > 0 ? `${mins}m ${secs.toString().padStart(2, '0')}s` : `${secs}s`;
+}
+
+function formatTime(iso?: string, withSeconds = true): string {
   if (!iso) return '—';
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '—' : timeFormat.format(date);
+  if (Number.isNaN(date.getTime())) return '—';
+  return (withSeconds ? timeFormat : shortTimeFormat).format(date);
+}
+
+function engineLabel(run: Usage): string {
+  if (run.status === 'fallback') return 'Rule engine';
+  const raw = (run.model ?? '').toLowerCase();
+  if (raw.includes('rule') || raw.includes('deterministic') || raw.includes('local')) {
+    return 'Rule engine';
+  }
+  if (run.operation) return ASSISTANT_LABELS[run.operation];
+  return 'Assistant';
+}
+
+function formatTranscriptText(entry: ConversationRecord): string {
+  const lines = [
+    `${entry.clientName} — ${entry.equipment} · ${entry.branch}`,
+    `${MODE_LABELS[entry.mode]} · ${formatTime(entry.at, false)}`,
+  ];
+  if (entry.headline) lines.push('', entry.headline);
+  if (entry.turns.length > 0) {
+    lines.push(
+      '',
+      ...entry.turns.map(
+        (turn) => `${turn.speaker === 'user' ? 'You' : 'Companion'}: ${turn.text}`,
+      ),
+    );
+  }
+  if (entry.nextActions && entry.nextActions.length > 0) {
+    lines.push('', 'To do next:', ...entry.nextActions.map((item) => `- ${item}`));
+  }
+  return lines.join('\n');
+}
+
+function ConversationCard({ entry }: { entry: ConversationRecord }) {
+  const [copied, setCopied] = useState(false);
+  const isVoice = entry.mode === 'live' || entry.mode === 'guided';
+  const Icon = isVoice ? PhoneCall : MessageSquareText;
+  const turnLabel = `${entry.turns.length} ${entry.turns.length === 1 ? 'message' : 'messages'}`;
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(formatTranscriptText(entry));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard optional in insecure contexts.
+    }
+  }
+
+  return (
+    <li className={styles.convo}>
+      <div className={styles.convoHeader}>
+        <span className={styles.convoIcon} aria-hidden>
+          <Icon size={16} />
+        </span>
+        <div className={styles.convoHead}>
+          <strong className={styles.convoTitle}>{entry.clientName}</strong>
+          <p className={styles.convoMeta}>
+            {entry.equipment} · {entry.branch}
+          </p>
+        </div>
+        <span className={styles.runTime}>{formatTime(entry.at, false)}</span>
+      </div>
+
+      <div className={styles.convoTags}>
+        <span className={styles.engine}>{MODE_LABELS[entry.mode]}</span>
+        {typeof entry.durationSec === 'number' && <span>{formatDuration(entry.durationSec)}</span>}
+        <span>{turnLabel}</span>
+      </div>
+
+      {entry.headline && <p className={styles.convoHeadline}>{entry.headline}</p>}
+
+      {entry.nextActions && entry.nextActions.length > 0 && (
+        <ul className={styles.nextList}>
+          {entry.nextActions.slice(0, 4).map((item) => (
+            <li key={item}>
+              <Circle size={12} className="text-copper" aria-hidden />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className={styles.convoActions}>
+        <div className={styles.threadWrap}>
+          <Disclosure summary={`Show transcript (${entry.turns.length})`}>
+            <ol className={styles.thread}>
+              {entry.turns.map((turn, index) => (
+                <li
+                  key={`${turn.speaker}-${index}`}
+                  className={turn.speaker === 'user' ? styles.turnUser : styles.turnGuide}
+                >
+                  <span className={styles.turnSpeaker}>
+                    {turn.speaker === 'user' ? 'You' : 'Companion'}
+                  </span>
+                  <p>{turn.text}</p>
+                </li>
+              ))}
+            </ol>
+          </Disclosure>
+        </div>
+        <Button type="button" variant="plain" className={styles.copyBtn} onClick={handleCopy}>
+          {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+    </li>
+  );
 }
 
 export function AiLogDrawer(props: {
@@ -43,6 +183,8 @@ export function AiLogDrawer(props: {
   onOpenChange?: (open: boolean) => void;
 }): React.JSX.Element {
   const { usage, trigger, open, onOpenChange } = props;
+  const conversations = useConversations();
+  const [tab, setTab] = useState<DrawerTab>('conversations');
 
   const savedValues = usage
     .map((entry) => entry.savedPct)
@@ -69,16 +211,23 @@ export function AiLogDrawer(props: {
     return tb - ta;
   });
 
+  const canExport = conversations.length > 0 || usage.length > 0;
+
   function handleExport() {
-    downloadJson('brevane-simply-ai-log.json', {
+    downloadJson('brevane-simply-history.json', {
       exportedAt: new Date().toISOString(),
       totals: {
+        conversations: conversations.length,
         runs: usage.length,
         avgSavedPct: avgSaved,
         estimatedCostUsd: totalUsd,
         avgLatencyMs: avgLatency === null ? null : Math.round(avgLatency),
       },
-      runs: ordered,
+      conversations,
+      activity: ordered.map(({ model: _model, ...rest }) => ({
+        ...rest,
+        engine: engineLabel({ ...rest, model: _model }),
+      })),
     });
   }
 
@@ -89,7 +238,7 @@ export function AiLogDrawer(props: {
         <Primitive.Overlay className={styles.overlay}>
           <Primitive.Content className={styles.sheet}>
             <div className={styles.top}>
-              <Primitive.Title>AI activity &amp; token efficiency</Primitive.Title>
+              <Primitive.Title>History &amp; activity</Primitive.Title>
               <Primitive.Close asChild>
                 <Button type="button" variant="plain" aria-label="Close">
                   <X size={20} aria-hidden />
@@ -97,46 +246,83 @@ export function AiLogDrawer(props: {
               </Primitive.Close>
             </div>
             <Primitive.Description className="sr-only">
-              Chronological log of AI requests, payload compression, latency, and estimated API cost
-              in this session.
+              Session conversation history, recaps, context compression, response speed, and
+              estimated usage cost.
             </Primitive.Description>
 
-            <div className={styles.summaryBand}>
-              <div className={styles.kpis}>
-                <div className={styles.kpi}>
-                  <span className={styles.kpiLabel}>AI runs</span>
-                  <strong className={styles.kpiValue}>{intFormat.format(usage.length)}</strong>
-                </div>
-                <div className={styles.kpi}>
-                  <span className={styles.kpiLabel}>Tokens saved</span>
-                  <strong className={styles.kpiValue}>
-                    {avgSaved === null ? '—' : `avg −${avgSaved}%`}
-                  </strong>
-                </div>
-                <div className={styles.kpi}>
-                  <span className={styles.kpiLabel}>Est. API cost</span>
-                  <strong className={styles.kpiValue}>
-                    {usage.length === 0 ? '€0.00' : formatMicroEuro(totalUsd)}
-                  </strong>
-                </div>
-                <div className={styles.kpi}>
-                  <span className={styles.kpiLabel}>Avg latency</span>
-                  <strong className={styles.kpiValue}>
-                    {avgLatency === null ? '—' : formatLatency(avgLatency)}
-                  </strong>
-                </div>
-              </div>
-              <p className={styles.caption}>
-                Algorithmic compression (prune + alias + tabular, sliding window, and video
-                frame-diff) reduces context size before each call. API cost estimates are separate
-                from the service fee.
-              </p>
+            <div className={styles.tabs} role="tablist" aria-label="History views">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'conversations'}
+                className={styles.tab}
+                onClick={() => setTab('conversations')}
+              >
+                Conversations
+                <span className={styles.tabCount}>{intFormat.format(conversations.length)}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'activity'}
+                className={styles.tab}
+                onClick={() => setTab('activity')}
+              >
+                Activity
+                <span className={styles.tabCount}>{intFormat.format(usage.length)}</span>
+              </button>
             </div>
 
+            {tab === 'activity' && (
+              <div className={styles.summaryBand}>
+                <div className={styles.kpis}>
+                  <div className={styles.kpi}>
+                    <span className={styles.kpiLabel}>Runs</span>
+                    <strong className={styles.kpiValue}>{intFormat.format(usage.length)}</strong>
+                  </div>
+                  <div className={styles.kpi}>
+                    <span className={styles.kpiLabel}>Context saved</span>
+                    <strong className={styles.kpiValue}>
+                      {avgSaved === null ? '—' : `avg −${avgSaved}%`}
+                    </strong>
+                  </div>
+                  <div className={styles.kpi}>
+                    <span className={styles.kpiLabel}>Est. cost</span>
+                    <strong className={styles.kpiValue}>
+                      {usage.length === 0 ? '€0.00' : formatMicroEuro(totalUsd)}
+                    </strong>
+                  </div>
+                  <div className={styles.kpi}>
+                    <span className={styles.kpiLabel}>Avg speed</span>
+                    <strong className={styles.kpiValue}>
+                      {avgLatency === null ? '—' : formatLatency(avgLatency)}
+                    </strong>
+                  </div>
+                </div>
+                <p className={styles.caption}>
+                  Algorithmic compression trims context before each request. Usage cost estimates
+                  are separate from the service agreement fee.
+                </p>
+              </div>
+            )}
+
             <div className={styles.body}>
-              {ordered.length === 0 ? (
+              {tab === 'conversations' ? (
+                conversations.length === 0 ? (
+                  <p className={styles.empty}>
+                    No conversations yet. Open Call companion or Ask in text on any work order —
+                    every exchange and recap is saved here for this session.
+                  </p>
+                ) : (
+                  <ol className={styles.list}>
+                    {conversations.map((entry) => (
+                      <ConversationCard key={entry.id} entry={entry} />
+                    ))}
+                  </ol>
+                )
+              ) : ordered.length === 0 ? (
                 <p className={styles.empty}>
-                  No AI runs logged yet in this session. Call companion, ask in text, extract a
+                  No activity recorded yet in this session. Call companion, ask in text, extract a
                   note, or generate a summary.
                 </p>
               ) : (
@@ -149,7 +335,8 @@ export function AiLogDrawer(props: {
                         : status === 'fallback'
                           ? styles.dotFallback
                           : styles.dotOk;
-                    const opLabel = run.operation ? OPERATION_LABELS[run.operation] : 'AI run';
+                    const opLabel = run.operation ? OPERATION_LABELS[run.operation] : 'Request';
+                    const badge = engineLabel(run);
                     const hasChars =
                       typeof run.rawChars === 'number' && typeof run.compressedChars === 'number';
                     const hasTokens =
@@ -164,7 +351,7 @@ export function AiLogDrawer(props: {
                               aria-label={`Status: ${status}`}
                             />
                             {opLabel}
-                            <span className={styles.model}>{run.model}</span>
+                            {badge !== opLabel && <span className={styles.engine}>{badge}</span>}
                           </span>
                           <span className={styles.runTime}>
                             {formatTime(run.at)}
@@ -215,10 +402,10 @@ export function AiLogDrawer(props: {
                 type="button"
                 variant="secondary"
                 onClick={handleExport}
-                disabled={usage.length === 0}
+                disabled={!canExport}
               >
                 <Download size={16} aria-hidden />
-                Export AI log (JSON)
+                Export history (JSON)
               </Button>
             </div>
           </Primitive.Content>

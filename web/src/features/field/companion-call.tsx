@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { openCall, guidedSpeechAvailable } from '@/client/call';
+import { saveConversation, updateConversationRecap } from '@/client/conversations';
 import { useWorkbench } from '@/client/session';
 import {
   CALL_SECONDS,
@@ -600,7 +601,7 @@ function RecapView({ job, recap, onDone }: { job: Job; recap: RecapState; onDone
       <div className={styles.recapTop}>
         <span className="bs-label text-muted">
           {recap.wasVoice ? 'Call recap' : 'Conversation recap'}
-          {loading ? ' · refining…' : draft.source === 'model' ? ' · AI summary' : ''}
+          {loading ? ' · refining…' : draft.source === 'model' ? ' · summary' : ''}
         </span>
         <h3>{draft.headline}</h3>
       </div>
@@ -723,6 +724,16 @@ function CallSheet({
   const inputRef = useRef<HTMLInputElement>(null);
   const autoStarted = useRef(false);
   const recapSeq = useRef(0);
+  const sessionIdRef = useRef<string | null>(null);
+  const startedAtRef = useRef<number>(0);
+  const savedSessionIdRef = useRef<string | null>(null);
+  const jobRef = useRef(job);
+  const partRef = useRef(part);
+
+  useEffect(() => {
+    jobRef.current = job;
+    partRef.current = part;
+  }, [job, part]);
 
   const finalLines = useMemo(() => toSavedTurns(lines), [lines]);
   const hasUserTurn = useMemo(() => lines.some((l) => l.speaker === 'user'), [lines]);
@@ -762,12 +773,44 @@ function CallSheet({
       call?.controller.abort();
       call?.handle?.hangup();
       recapSeq.current += 1;
+      const pendingId = sessionIdRef.current;
+      const pendingMode = modeRef.current;
+      if (pendingId && pendingMode && savedSessionIdRef.current !== pendingId) {
+        const saved = toSavedTurns(linesRef.current);
+        if (saved.some((turn) => turn.speaker === 'user')) {
+          const currentJob = jobRef.current;
+          const fallback = buildFallbackRecap(currentJob, saved, partRef.current);
+          const durationSec =
+            pendingMode === 'live' || pendingMode === 'guided'
+              ? Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
+              : undefined;
+          savedSessionIdRef.current = pendingId;
+          saveConversation({
+            id: pendingId,
+            at: new Date().toISOString(),
+            mode: pendingMode,
+            jobId: currentJob.id,
+            clientName: currentJob.clientName,
+            equipment: `${assetTypeLabel(currentJob.asset.type)} ${currentJob.asset.brand}`.trim(),
+            branch: currentJob.branch,
+            durationSec,
+            turns: saved,
+            headline: fallback.headline,
+            nextActions: fallback.nextActions,
+          });
+        }
+      }
     };
   }, []);
 
-  function openRecap(reason: CallEnd, wasVoice: boolean, turns: SavedTurn[]) {
+  function openRecap(
+    reason: CallEnd,
+    wasVoice: boolean,
+    turns: SavedTurn[],
+    fallback: SummaryDraft,
+    conversationId: string | null,
+  ) {
     const seq = ++recapSeq.current;
-    const fallback = buildFallbackRecap(job, turns, part);
     setRecap({ reason, wasVoice, turns, draft: fallback, loading: !!summarize });
     if (!summarize) return;
     void summarize({
@@ -777,6 +820,12 @@ function CallSheet({
       transcript: turns.slice(-40),
     })
       .then((draft) => {
+        if (conversationId) {
+          updateConversationRecap(conversationId, {
+            headline: draft.headline,
+            nextActions: draft.nextActions,
+          });
+        }
         if (seq !== recapSeq.current) return;
         setRecap((prev) => (prev ? { ...prev, draft, loading: false } : prev));
       })
@@ -793,7 +842,9 @@ function CallSheet({
       else onExit(reason, []);
       return;
     }
-    const wasVoice = modeRef.current === 'live' || modeRef.current === 'guided';
+    const activeMode = modeRef.current;
+    const wasVoice = activeMode === 'live' || activeMode === 'guided';
+    const conversationId = sessionIdRef.current;
     session.current = null;
     call.controller.abort();
     if (reason === 'hangup') call.handle?.hangup();
@@ -806,6 +857,35 @@ function CallSheet({
     setShowVoiceInput(false);
     resetWave();
 
+    const showRecap =
+      (wasVoice || forceRecap) && (reason === 'hangup' || reason === 'timeout') && saved.length > 0;
+    const hasUserMessage = saved.some((turn) => turn.speaker === 'user');
+    const shouldPersist =
+      Boolean(conversationId && activeMode) &&
+      savedSessionIdRef.current !== conversationId &&
+      saved.length > 0 &&
+      (hasUserMessage || (showRecap && saved.length > 1));
+    const fallback = shouldPersist || showRecap ? buildFallbackRecap(job, saved, part) : null;
+
+    if (shouldPersist && conversationId && activeMode && fallback) {
+      savedSessionIdRef.current = conversationId;
+      saveConversation({
+        id: conversationId,
+        at: new Date().toISOString(),
+        mode: activeMode,
+        jobId: job.id,
+        clientName: job.clientName,
+        equipment: `${assetTypeLabel(job.asset.type)} ${job.asset.brand}`.trim(),
+        branch: job.branch,
+        durationSec: wasVoice
+          ? Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
+          : undefined,
+        turns: saved,
+        headline: fallback.headline,
+        nextActions: fallback.nextActions,
+      });
+    }
+
     if (reason === 'connection' || reason === 'microphone') {
       setNotice(endings[reason]);
       setMode(null);
@@ -814,13 +894,9 @@ function CallSheet({
       setQuestion('');
       return;
     }
-    if (
-      (wasVoice || forceRecap) &&
-      (reason === 'hangup' || reason === 'timeout') &&
-      saved.length > 0
-    ) {
+    if (showRecap && fallback) {
       setMode(null);
-      openRecap(reason, wasVoice, saved);
+      openRecap(reason, wasVoice, saved, fallback, shouldPersist ? conversationId : null);
       return;
     }
     onExit(reason, saved);
@@ -830,6 +906,12 @@ function CallSheet({
     if (session.current) return;
     const call: Session = { controller: new AbortController() };
     session.current = call;
+    sessionIdRef.current =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `conv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    startedAtRef.current = Date.now();
+    savedSessionIdRef.current = null;
     const { signal } = call.controller;
     const startSilent = nextMode === 'text';
     setRecap(null);
