@@ -348,7 +348,7 @@ function Journal({
               </span>
             )}
             <Link className={s.nextLink} href="/direction">
-              Next: Trace in Management →
+              View in Management →
             </Link>
           </div>
         </div>

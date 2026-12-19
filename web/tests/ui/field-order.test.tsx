@@ -109,7 +109,8 @@ describe('Field work order', () => {
     expect(html).toContain('€217 excl. VAT');
     expect(html).toContain('€145 excl. VAT');
     expect(html).not.toContain('Leak test done');
-    expect(html).toContain('Next: Review in Operations');
+    expect(html).toContain('Sent to the Operations queue');
+    expect(html).toContain('View in Operations queue');
     expect(html).toContain('/operations?case=test');
     expect(html).toContain('Summarize &amp; email');
     expect(render({ cases: [record] })).not.toContain(record.note);

@@ -136,7 +136,7 @@ describe('Operations review', () => {
     const html = view(update);
     expect(html).toContain('role="status"');
     expect(html).toContain('bs-stamp');
-    expect(html).toContain('Next: Trace in Management →');
+    expect(html).toContain('View in Management →');
     expect(html).toContain('Rejected');
     expect(html).toContain('Installation confirmed');
     expect(html).not.toContain('Hold');

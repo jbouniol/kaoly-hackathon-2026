@@ -48,12 +48,12 @@ export function Receipt({ record }: { record: CaseFile }) {
           </p>
         ))}
       </div>
+      <p className="text-sm text-muted">
+        {event?.decision
+          ? 'Reviewed by Operations — no further action needed on site.'
+          : 'Sent to the Operations queue — dispatch will review and approve it.'}
+      </p>
       <div className="flex flex-wrap gap-2">
-        <Button asChild className="grow">
-          <Link href={`/operations?case=${encodeURIComponent(record.id)}`}>
-            Next: Review in Operations <ArrowRight aria-hidden size={19} />
-          </Link>
-        </Button>
         <SummaryEmailModal
           scope="job"
           jobId={record.jobId}
@@ -64,6 +64,11 @@ export function Receipt({ record }: { record: CaseFile }) {
             </Button>
           }
         />
+        <Button asChild variant="plain">
+          <Link href={`/operations?case=${encodeURIComponent(record.id)}`}>
+            View in Operations queue <ArrowRight aria-hidden size={17} />
+          </Link>
+        </Button>
       </div>
       <ul className="divide-y divide-line">
         {record.actions.map((source) => {
