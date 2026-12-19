@@ -30,6 +30,7 @@ import type {
 import type { Policy } from '@/contracts/policy';
 import { request } from './api';
 import { clearConversations } from './conversations';
+import { clearStoredProfile } from '@/ui/profile-drawer';
 import {
   blankState,
   deserialize,
@@ -151,6 +152,7 @@ export function WorkbenchProvider({ children, manifest, initialJob, initialPart 
         sessionStorage.removeItem(key);
         sessionStorage.removeItem(`${key}:last`);
         clearConversations();
+        clearStoredProfile();
       } catch {
         storageBlocked = true;
       }

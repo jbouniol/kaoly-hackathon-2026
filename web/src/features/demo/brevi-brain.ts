@@ -62,7 +62,10 @@ export const QUICK_TIPS: QuickTip[] = [
 ];
 
 export const POKE_QUIPS: { mood: BuddyMood; text: string }[] = [
-  { mood: 'celebrate', text: 'Boop! Pressure nominal — all 11 Postgres RLS tables are green.' },
+  {
+    mood: 'celebrate',
+    text: 'Boop! Pressure nominal — row-level access controls and the audit trail are all green.',
+  },
   {
     mood: 'happy',
     text: 'Fun fact: 1 in 3 Brévane repairs is a return visit — not 20% like the team thought!',

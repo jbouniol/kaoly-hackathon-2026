@@ -19,7 +19,7 @@ const OPERATION_LABELS: Record<UsageOperation, string> = {
   transcribe: 'Voice transcription',
   chat: 'Instant reply',
   summarize: 'Summary',
-  email_preview: 'Email preview',
+  email_preview: 'Email draft',
 };
 
 const ASSISTANT_LABELS: Record<UsageOperation, string> = {
@@ -28,7 +28,7 @@ const ASSISTANT_LABELS: Record<UsageOperation, string> = {
   transcribe: 'Speech-to-text',
   chat: 'Field assistant',
   summarize: 'Briefing summary',
-  email_preview: 'Email preview',
+  email_preview: 'Email draft',
 };
 
 const MODE_LABELS: Record<ConversationRecord['mode'], string> = {

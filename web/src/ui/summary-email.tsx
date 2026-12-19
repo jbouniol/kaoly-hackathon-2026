@@ -417,7 +417,7 @@ function SummaryEmailBody({ scope, jobId, defaultAudience, transcript }: Summary
       <div className={styles.notice} role="note">
         <Info size={16} aria-hidden className="mt-0.5 shrink-0 text-copper" />
         <span>
-          Draft preview — emails are queued in the activity log and are not sent automatically.
+          Approval-gated — recorded in the activity log; click “Open in mail app” to dispatch.
         </span>
       </div>
 
@@ -492,7 +492,7 @@ export function SummaryEmailModal(props: {
           <Primitive.Overlay className="bs-overlay">
             <Primitive.Content className={`bs-dialog ${styles.dialog}`}>
               <div className="bs-dialog-top">
-                <Primitive.Title>Summary &amp; email preview</Primitive.Title>
+                <Primitive.Title>Summary &amp; email</Primitive.Title>
                 <Primitive.Close asChild>
                   <Button type="button" variant="plain" aria-label="Close">
                     <X size={20} aria-hidden />

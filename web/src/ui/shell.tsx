@@ -21,6 +21,7 @@ import { FloatingBuddy } from '@/features/demo/floating-buddy';
 import { assetTypeLabel, DEMO_SCENARIOS, shortDate, sortJobs } from '@/rules/common';
 import { AiLogDrawer } from './ai-log-drawer';
 import { FlowStepper } from './flow-stepper';
+import { ProfileMenu } from './profile-drawer';
 import { Button } from './primitives/button';
 import { Dialog } from './primitives/dialog';
 import { QrCode } from './primitives/qr';
@@ -222,6 +223,8 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
     capabilities,
     usage = [],
     jobs = [],
+    actions = [],
+    events = [],
     job,
     selectJob,
     resetSession,
@@ -401,6 +404,17 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
                 </div>
               </Dialog>
             </div>
+            <ProfileMenu
+              compact
+              path={path}
+              shared={shared}
+              jobs={jobs}
+              actions={actions}
+              events={events}
+              currentJobId={job?.id}
+              onSelectJob={selectJob}
+              onResetSession={resetSession}
+            />
           </div>
 
           <div className={styles.utilities}>
@@ -490,6 +504,19 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
                 )}
               </Dialog>
             )}
+
+            <span className={styles.desktopOnly}>
+              <ProfileMenu
+                path={path}
+                shared={shared}
+                jobs={jobs}
+                actions={actions}
+                events={events}
+                currentJobId={job?.id}
+                onSelectJob={selectJob}
+                onResetSession={resetSession}
+              />
+            </span>
           </div>
         </div>
         {notice && (
@@ -500,6 +527,16 @@ export function Shell({ children }: { children: React.ReactNode }): React.JSX.El
       </header>
       <FlowStepper />
       <div id="main-content">{children}</div>
+      <footer className={`bs-no-print ${styles.footer}`}>
+        <div className={styles.footerInner}>
+          <span>Brévane Froid &amp; Cuisine SAS · Gennevilliers &amp; Vénissieux</span>
+          <span className={styles.footerMeta}>
+            <span className={styles.liveDot} aria-hidden />
+            {shared ? 'Synced workspace · ' : ''}Hosted in Paris (EU) · Rules 2026.1 · Read-only ERP
+            sync
+          </span>
+        </div>
+      </footer>
       <AiLogDrawer usage={usage} open={aiOpen} onOpenChange={setAiOpen} />
       <FloatingBuddy />
     </>
