@@ -13,101 +13,118 @@ export type QuickTip = {
 
 export const QUICK_TIPS: QuickTip[] = [
   {
-    id: 'lyon',
-    label: 'Why is Lyon different?',
+    id: 'log-visit',
+    label: 'How do I log a visit?',
+    mood: 'point',
+    text: 'Open Field, select a work order, then use Call companion (voice & camera), Ask in text, or Dictate (up to 2 min). Review the extracted facts — or type them manually — and tap Confirm work order.',
+    keywords:
+      /\b(log|record|visit|note|dictate|dict[eé]|call|appel|voice|voix|report|rapport|field|terrain|fact|confirm|enregistr)\b/i,
+  },
+  {
+    id: 'review-case',
+    label: 'How do I review a case?',
     mood: 'think',
-    text: 'Acquired in April 2023, Lyon still runs on EBP and paper work orders photographed on Fridays. Brévane Simply bridges both sites without forcing a risky ERP merger.',
-    keywords: /\b(lyon|v[eé]nissieux|ebp|paper|papier|rh[oô]ne|erp|paris|merge|fusion)\b/i,
+    text: 'Go to Operations and open any of the 4 queues (Field, Contracts, Collections, Parts). Compare the evidence side by side, choose Approve, Hold, or Reject, and save a short audit reason.',
+    keywords:
+      /\b(review|approve|valider|hold|reject|queue|file|operations|op[eé]rations|threshold|seuil|replay|case|dossier|decision)\b/i,
   },
   {
-    id: 'ai',
-    label: 'Where are conversations saved?',
+    id: 'history',
+    label: 'Where are my past chats?',
     mood: 'point',
-    text: 'Every call and text exchange, its recap, context compression savings, response speed, SHA-256 input digest, and estimated cost is saved in the History drawer. A human always confirms before anything is recorded.',
+    text: 'Click History in the top bar to open saved calls, text chats, and recaps under Conversations. Switch to Activity to inspect context savings, response speed, and export the log as JSON.',
     keywords:
-      /\b(log|ai|ia|audit|history|historique|conversation|token|compress|cost|co[uû]t|model|gemini|privacy|gdpr|rgpd)\b/i,
+      /\b(history|historique|chat|conversation|transcript|recap|r[eé]cap|activity|log|export|json|audit|cost|co[uû]t|compress)\b/i,
   },
   {
-    id: 'contract',
-    label: 'How does the contract fit €10k?',
+    id: 'switch',
+    label: 'How do I switch profile or job?',
     mood: 'happy',
-    text: 'Setup is €9,500 excl. VAT — under Me Dorval’s €10,000 capex threshold — plus €3,900/mo Opex (less than one refused hire). The 5% variable fee is capped at €40,000 on CFO-reconciled receipts.',
+    text: 'Click your initials in the top-right corner to inspect your profile or switch between Management, Operations, and Field workstations. Press ⌘K (or Ctrl+K) anywhere to search all 190 scheduled visits.',
     keywords:
-      /\b(contract|contrat|price|prix|10k|dorval|fee|roi|payback|cost|afford|budget|margin|marge)\b/i,
+      /\b(profile|profil|switch|changer|role|r[oô]le|account|compte|search|cherch|job|chantier|order|shortcut|raccourci|sort|tri|evan|jonathan|dylan|yasmine)\b/i,
   },
   {
-    id: 'cutoff',
-    label: 'What about the 42-day rule?',
-    mood: 'surprise',
-    text: 'Any Lyon paper slip not billed within 6 weeks (42 days) is written off forever. Turning Friday paper into instant structured reports closes that leak at the source.',
-    keywords:
-      /\b(42|6 weeks|forclusion|billing|factur|unbilled|leak|fuite|cash|tr[eé]sorerie|dso)\b/i,
-  },
-  {
-    id: 'offline',
-    label: 'What if there is no mic or Wi-Fi?',
+    id: 'no-mic',
+    label: 'Can I work without a mic?',
     mood: 'happy',
-    text: 'Everything degrades gracefully: guided EN/FR voice uses pre-rendered offline Kokoro clips, instant text works without a microphone, and manual entry works with zero provider keys.',
+    text: 'Yes. When parked, use Ask in text for instant EN/FR answers, or tap Start without talking to write a note using quick templates. Guided voice clips also work offline without a live connection.',
     keywords:
-      /\b(offline|hors ligne|wifi|wi-fi|mic|micro|network|r[eé]seau|fallback|panne|safe)\b/i,
+      /\b(offline|hors ligne|wifi|wi-fi|mic|micro|microphone|network|r[eé]seau|manual|manuel|text|texte|typing|clavier|no mic)\b/i,
   },
   {
-    id: 'safeguard',
-    label: 'Safeguard constraints?',
+    id: 'pair-email',
+    label: 'How do I pair a phone or send a brief?',
     mood: 'point',
-    text: 'Under court protection until 30 June 2027: zero hiring, zero layoffs, and around €1M/yr in profit improvement to prove. Every simulator slider stays strictly honest about what is observed vs simulated.',
+    text: 'Click Pair in the top bar to link a phone and desktop with a QR code or 8-digit code. Use Summary & email on any screen to draft a tailored briefing, copy it, or open it in your mail app.',
     keywords:
-      /\b(safeguard|sauvegarde|court|tribunal|2027|hiring|embauche|layoff|licenciement|1m|million)\b/i,
+      /\b(pair|qr|phone|t[eé]l[eé]phone|mobile|sync|code|email|mail|brief|briefing|summary|r[eé]sum[eé]|send|envoy|print|imprim)\b/i,
+  },
+  {
+    id: 'management',
+    label: 'What does Management show?',
+    mood: 'celebrate',
+    text: 'Management gathers Paris and Lyon in one place: Branches (190 weekly jobs and 37 shared SIRET matches), Cash flow aging, Profit bridge, Workload, and a printable safeguard brief.',
+    keywords:
+      /\b(management|direction|branch|agence|siret|cash|tr[eé]sorerie|profit|bridge|waterfall|workload|charge|chart|graph|kpi|contract|contrat)\b/i,
+  },
+  {
+    id: 'erp-safety',
+    label: 'Are ERP systems edited automatically?',
+    mood: 'think',
+    text: 'No. Sellsy CRM, Sage 100, and EBP stay on read-only sync. Every billing, warranty, or compliance proposal waits for an explicit human approval — nothing is written or sent automatically.',
+    keywords:
+      /\b(erp|sellsy|sage|ebp|lyon|paris|auto|automatic|safe|s[eé]curit|write|modifier|read-only|privacy|gdpr|rgpd|42|cutoff|forclusion)\b/i,
   },
 ];
 
 export const POKE_QUIPS: { mood: BuddyMood; text: string }[] = [
   {
-    mood: 'celebrate',
-    text: 'Boop! Pressure nominal — row-level access controls and the audit trail are all green.',
+    mood: 'point',
+    text: 'Pro tip: press ⌘K (or Ctrl+K) anywhere to jump straight to any of the 190 scheduled visits.',
   },
   {
     mood: 'happy',
-    text: 'Fun fact: 1 in 3 Brévane repairs is a return visit — not 20% like the team thought!',
+    text: 'Every job list is sorted by date, time slot, and priority (P1 first) so urgent visits always sit on top.',
   },
   {
-    mood: 'surprise',
-    text: 'Hey, ticklish gauge! Did you know Lyon has 0 Kalda boards while Paris has 3?',
+    mood: 'celebrate',
+    text: 'Click your initials in the top-right corner to inspect connected systems or switch roles in one click.',
   },
   {
     mood: 'point',
-    text: 'Pro tip: press ⌘K (or Ctrl+K) anywhere to jump straight to any of the 190 jobs.',
+    text: 'Open History in the top bar to revisit any call recap, read the full transcript, or copy it.',
   },
   {
     mood: 'happy',
-    text: 'Hover any step in the tour or open History to replay every call and text exchange.',
+    text: 'Need to share an update? Hit Summary & email from Field, Operations, or Management to draft it cleanly.',
   },
   {
-    mood: 'celebrate',
-    text: 'Zero hiring, zero firing, setup under €10k. Ready for Me Dorval’s stamp!',
+    mood: 'surprise',
+    text: 'Boop! Pressure nominal — Sellsy, Sage 100, and EBP stay strictly read-only until a manager approves.',
   },
 ];
 
 export const STEP_HOVER_TIPS: Record<string, { mood: BuddyMood; label: string; text: string }> = {
   case: {
     mood: 'think',
-    label: 'The Friday catch',
-    text: 'Look at the dates: the repair happened 23 Nov, entered 24 Nov — 5 days before the 20 Nov diagnosis reached Excel on 29 Nov!',
+    label: 'Duplicate check',
+    text: 'Notice the dates: the 23 Nov repair was entered before the 20 Nov diagnosis reached Excel on 29 Nov. That is what triggers the alert.',
   },
   '/': {
     mood: 'point',
     label: 'Step 1 · Field',
-    text: 'Try “Ask in text” or “Call companion” — bilingual EN/FR, camera-ready, and an automatic recap when you hang up.',
+    text: 'Use Call companion (voice & camera) or Ask in text — switch EN/FR any time, and get an automatic recap when you hang up.',
   },
   '/operations': {
     mood: 'point',
     label: 'Step 2 · Operations',
-    text: 'Compare the Paper vs Simply timeline, place a Hold with a reason, and check Threshold replay (unlocks at 3 decisions).',
+    text: 'Compare the Paper vs Simply timeline, place a Hold with a short reason, or adjust approval thresholds in the top-right toolbar.',
   },
   '/direction': {
     mood: 'celebrate',
     label: 'Step 3 · Management',
-    text: 'Explore the €1M waterfall bridge, Cash aging curve, Aircall load chart, or hit “Print court brief” for Me Dorval.',
+    text: 'Explore Branches, Cash flow, Profit, and Workload, track any job on the right, or click Print court brief.',
   },
 };
 

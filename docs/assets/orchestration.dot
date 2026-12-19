@@ -76,7 +76,7 @@ digraph BrevaneSimply {
     ];
     b_deploy [label="Vercel production deploy\nNext.js (cdg1)\n+ versioned snapshot"];
     b_qa [
-      label="Browser QA\nDesktop & mobile\nLight & dark themes",
+      label="Browser QA\nDesktop & mobile\nLive API verification",
       fillcolor="#fdf5ef",
       color="#9a461d",
       fontcolor="#9a461d",
@@ -146,7 +146,7 @@ digraph BrevaneSimply {
       penwidth=1.8
     ];
     r_mgmt [
-      label="Management & Governance\nCash/profit bridge · Court Brief (Me Dorval)\nAI Activity & Compression Log\nSummaries & sandbox email dispatch",
+      label="Management & Governance\nCash/profit bridge · Court Brief (Me Dorval)\nHistory & activity log\nSummaries & approval-gated email",
       fillcolor="#edf6f2",
       color="#14614a",
       fontcolor="#14614a",

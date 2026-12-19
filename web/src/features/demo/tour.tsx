@@ -172,7 +172,7 @@ export function Tour() {
           mood: localMatch?.mood ?? 'point',
           text:
             localMatch?.text ??
-            'I can walk you through Dylan’s duplicate return, Lyon’s paper workflow, the conversation history, or the €9.5k + €3.9k/mo contract — try starting the tour!',
+            'I can help you navigate Field, Operations, Management, History, Pair, or your profile switcher — try one of the quick questions above!',
         });
       } finally {
         setAsking(false);
@@ -282,7 +282,7 @@ export function Tour() {
             <input
               type="text"
               className={styles.askInput}
-              placeholder="Ask Brévi anything (EN / FR)…"
+              placeholder="Ask how to use Brévane Simply (EN / FR)…"
               aria-label="Ask Brévi a question"
               maxLength={200}
               value={prompt}
