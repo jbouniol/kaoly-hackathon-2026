@@ -1423,7 +1423,7 @@ body.is-dark-stage { background: var(--night); }
 
 /* @wow:begin slide-css id="roi" */
 @scope ([data-slide-id="roi"]) {
-.roi { justify-content: center; gap: 58px; padding-top: 84px; padding-bottom: 100px; }
+.roi { justify-content: center; gap: 46px; padding-top: 78px; padding-bottom: 92px; }
 .roi-title { font-size: 84px; color: var(--steel); }
 .roi-kpis {
   display: grid;
@@ -2131,7 +2131,7 @@ html[data-preview="1"] {
     </div>
   </div>
 
-  <svg class="roi-chart rise" style="--d:340ms" viewBox="0 0 1656 344" role="img" aria-label="Year one cost 56.3k vs renewals 135k/yr, base case 369k/yr, and one-time cash 454k">
+  <svg class="roi-chart rise" style="--d:340ms" viewBox="0 0 1656 392" role="img" aria-label="Year one cost 56.3k vs renewals 135k/yr, base case 369k/yr (implied 950k revenue), one-time cash 454k, and 687k gap to 1M target">
     <text x="440" y="14" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="13">€0</text>
     <text x="845" y="14" text-anchor="middle" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="13">€200k</text>
     <text x="1251" y="14" text-anchor="middle" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="13">€400k</text>
@@ -2156,7 +2156,7 @@ html[data-preview="1"] {
 
     <!-- Row 3: App base case +€369.2k (748 px) -->
     <text x="0" y="220" fill="#16222a" font-family="system-ui, sans-serif" font-size="25" font-weight="600">App base case</text>
-    <text x="0" y="246" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="15">Renewals + 10% slow quotes &times; 30%</text>
+    <text x="0" y="246" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="15">≈ +€950k/yr rev. &middot; 55% renewals + 10% quotes</text>
     <rect x="440" y="198" width="748" height="44" fill="#173b50"/>
     <text x="1206" y="229" fill="#173b50" font-family="ui-monospace, monospace" font-size="28" font-weight="700">+€369k/yr</text>
     <text x="1383" y="228" fill="#4f5f68" font-family="system-ui, sans-serif" font-size="19">(+€313k net &middot; 5.6&times;)</text>
@@ -2169,6 +2169,10 @@ html[data-preview="1"] {
     <text x="0" y="336" fill="#4f5f68" font-family="ui-monospace, monospace" font-size="15">&minus;10 days receivables &middot; one-time cash</text>
     <rect x="440" y="288" width="920" height="44" fill="#9a461d"/>
     <text x="1378" y="319" fill="#843a16" font-family="ui-monospace, monospace" font-size="28" font-weight="700">+€454k once</text>
+
+    <!-- Proactive safeguard gap callout -->
+    <text x="0" y="378" fill="#843a16" font-family="ui-monospace, monospace" font-size="17" font-weight="700">€687k still to find</text>
+    <text x="216" y="378" fill="#4f5f68" font-family="system-ui, sans-serif" font-size="17">toward ~€1M/yr target &mdash; from cutting 34% return visits, unbilled work, warranties &amp; F-Gas (excluded above).</text>
   </svg>
 </div>
 <p class="pg-num">6 / 7</p>
