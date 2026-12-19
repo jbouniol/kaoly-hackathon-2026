@@ -57,9 +57,17 @@ export async function attempt<T>(
         : timeout
           ? 504
           : 503;
+    // Match only known option names. The diagnostic itself may echo user input.
+    const option =
+      status === 400 && error instanceof Error
+        ? ['thinking_level', 'max_output_tokens', 'response_format', 'schema', 'model'].find(
+            (key) => error.message.includes(key),
+          )
+        : undefined;
     console.warn('simply.provider.failure', {
       operation,
       status,
+      ...(option ? { option } : {}),
       durationMs: Math.round(performance.now() - start),
     });
     recordOutcome(`provider.${operation}`, status, start);

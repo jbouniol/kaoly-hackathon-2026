@@ -218,6 +218,7 @@ describe('Draft evidence', () => {
         },
       },
     });
+    expect(JSON.stringify(wire)).not.toMatch(/maxItems|maxLength|exclusiveMinimum/);
     expect(JSON.stringify(wire)).not.toContain(job.clientName);
     expect(JSON.stringify(wire)).not.toContain(job.techName);
     expect(result.facts).toMatchObject({ minutes: 61, chargeGrams: null, parts: [] });
@@ -230,15 +231,45 @@ describe('Draft evidence', () => {
     });
   });
 
-  it.each(['not JSON', JSON.stringify({ ...emptyFacts(), price: 1 })])(
-    'rejects untrusted output: %s',
-    async (output) => {
-      completion(output);
-      const result = await extract('Vérifier la carte', job);
-      expect(result.facts).toEqual(emptyFacts());
-      expect(result.usage?.outputTokens).toBe(0);
-    },
-  );
+  it.each([
+    'not JSON',
+    JSON.stringify({ ...emptyFacts(), price: 1 }),
+    JSON.stringify({
+      ...emptyFacts(),
+      minutes: 1441,
+      evidence: [{ field: 'intent', excerpt: 'Vérifier' }],
+      intent: 'check',
+    }),
+  ])('rejects untrusted output: %s', async (output) => {
+    completion(output);
+    const result = await extract('Vérifier la carte', job);
+    expect(result.facts).toEqual(emptyFacts());
+    expect(result.usage?.outputTokens).toBe(0);
+  });
+
+  it('logs only the option name when the provider rejects a schema', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    transport.mockResolvedValueOnce(
+      Response.json(
+        {
+          error: {
+            code: 400,
+            message: 'Invalid schema: private diagnostic',
+            status: 'INVALID_ARGUMENT',
+          },
+        },
+        { status: 400 },
+      ),
+    );
+    await extract('Vérifier la carte', job);
+    expect(warn).toHaveBeenCalledWith('simply.provider.failure', {
+      operation: 'extract',
+      status: 400,
+      option: 'schema',
+      durationMs: expect.any(Number),
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/Vérifier|private diagnostic/);
+  });
 
   it('reports a bounded timeout without logging the note, headers or error message', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

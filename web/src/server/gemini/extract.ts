@@ -6,7 +6,15 @@ import type { Job } from '@/contracts/snapshot';
 import { enabledModels } from './capabilities';
 import { attempt, client, extractionTimeoutMs, requestOptions, serverUsage } from './provider';
 
-const schema = z.toJSONSchema(factsSchema);
+// The remote decoder accepts a subset of JSON Schema. Keep the full validation
+// contract (including sizes, positive quantities and ranges) on the server.
+const schema = z.toJSONSchema(factsSchema, {
+  override({ jsonSchema }) {
+    for (const key of ['maxItems', 'maxLength', 'exclusiveMinimum', 'maximum', 'minimum']) {
+      delete jsonSchema[key];
+    }
+  },
+});
 delete schema.$schema;
 
 const instructions = `Extract only the technician's explicit declarations in the French work note.
