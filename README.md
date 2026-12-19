@@ -2,7 +2,7 @@
 
 **Team:** Brévane Simply Team
 
-**[Live app](https://brevane-simply.vercel.app)** · **[Guided tour](https://brevane-simply.vercel.app/demo)** · **[Orchestration chart](docs/assets/orchestration.svg)** · **[Mermaid](docs/assets/orchestration.mmd)** · **[Graphviz DOT](docs/assets/orchestration.dot)**
+**[Live app](https://brevane-simply.vercel.app)** · **[Guided tour](https://brevane-simply.vercel.app/demo)** · **[Orchestration chart](docs/assets/orchestration.svg)** · **[AGENTS.md](AGENTS.md)** · **[Mermaid](docs/assets/orchestration.mmd)** · **[Graphviz DOT](docs/assets/orchestration.dot)**
 
 **Should Dylan drive back to the school on Friday?** The Lyon schedule says an ice machine is waiting for a control board. A paper work order says it was already replaced. Simply puts both records in front of the technician and dispatcher before anyone sends another part.
 
