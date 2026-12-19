@@ -151,21 +151,25 @@ function ConversationCard({ entry }: { entry: ConversationRecord }) {
 
       <div className={styles.convoActions}>
         <div className={styles.threadWrap}>
-          <Disclosure summary={`Show transcript (${entry.turns.length})`}>
-            <ol className={styles.thread}>
-              {entry.turns.map((turn, index) => (
-                <li
-                  key={`${turn.speaker}-${index}`}
-                  className={turn.speaker === 'user' ? styles.turnUser : styles.turnGuide}
-                >
-                  <span className={styles.turnSpeaker}>
-                    {turn.speaker === 'user' ? 'You' : 'Companion'}
-                  </span>
-                  <p>{turn.text}</p>
-                </li>
-              ))}
-            </ol>
-          </Disclosure>
+          {entry.turns.length > 0 ? (
+            <Disclosure summary={`Show transcript (${entry.turns.length})`}>
+              <ol className={styles.thread}>
+                {entry.turns.map((turn, index) => (
+                  <li
+                    key={`${turn.speaker}-${index}`}
+                    className={turn.speaker === 'user' ? styles.turnUser : styles.turnGuide}
+                  >
+                    <span className={styles.turnSpeaker}>
+                      {turn.speaker === 'user' ? 'You' : 'Companion'}
+                    </span>
+                    <p>{turn.text}</p>
+                  </li>
+                ))}
+              </ol>
+            </Disclosure>
+          ) : (
+            <span className={styles.runTime}>No transcript captured</span>
+          )}
         </div>
         <Button type="button" variant="plain" className={styles.copyBtn} onClick={handleCopy}>
           {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}

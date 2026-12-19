@@ -55,7 +55,8 @@ export async function chatHandler(ctx: ApiContext): Promise<ChatReply> {
       : compressedBrief.stats.method,
   );
   const inputHash = digest12(input.question);
-  const fallbackLocale = detectCallLocale(input.question, input.locale ?? 'en');
+  const cleanQuestion = part?.label ? input.question.replaceAll(part.label, '') : input.question;
+  const fallbackLocale = detectCallLocale(cleanQuestion, input.locale ?? 'en');
 
   const model = enabledModels().extract;
   if (model) {
@@ -72,7 +73,7 @@ export async function chatHandler(ctx: ApiContext): Promise<ChatReply> {
         return ai.interactions.create(
           {
             model,
-            input: `Reply strictly in ${fallbackLocale === 'fr' ? 'French' : 'English'} (only switch between English and French if the question is clearly in the other; never any third language).\nRead-only work order:\n${packedContext}\nQuestion: ${input.question}`,
+            input: `Reply in the exact language of the latest Question below — switch immediately to French if the question is in French (or asks to speak French), or to English if it is in English (or asks to speak English), even if earlier turns used the other language. Only use English or French (default ${fallbackLocale === 'fr' ? 'French' : 'English'} if ambiguous; never any third language).\nRead-only work order:\n${packedContext}\nQuestion: ${input.question}`,
             system_instruction: chatInstructions,
             store: false,
             automatic_continuation: false,

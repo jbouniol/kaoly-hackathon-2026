@@ -21,7 +21,7 @@ import {
 } from './media';
 
 const greeting =
-  'In English only (use strictly English or French for this entire call, never any other language): in one crisp sentence, state the single most important check on this work order and suggest the best first step.';
+  'Start in English with one crisp sentence stating the single most important check on this work order and the best first step. Whenever the technician speaks French, switch immediately to natural French; whenever they speak English, switch immediately back to English. Never use any third language.';
 
 const DUCK_GRACE_MS = 400;
 const DUCK_HOLD_MS = 260;
@@ -31,11 +31,13 @@ const DISCARD_TIMEOUT_MS = 1500;
 const KEEPALIVE_MS = 90_000;
 const SILENT_FRAME_BYTES = 640; // 20 ms mono PCM16LE at 16 kHz
 
-const PROPER_NOUNS_RE = /\b(?:brévane|vénissieux|glacéo|lycée)\b/giu;
+const PROPER_NOUNS_RE =
+  /\b(?:brévane|vénissieux|glacéo|lycée|régulateur|électronique|kalda|inoxa|pausa|vulcane|frigonord|polarys|gennevilliers)\b/giu;
 const FR_DIACRITIC_RE = /[àâäçéèêëîïôùûüœæ]/i;
 const FR_CUE_RE =
-  /\b(?:bonjour|merci|piece|panne|contrat|fuite|combien|est-ce|c'est|oui|non|verifier|changer)\b/gi;
-const EN_CUE_RE = /\b(?:hello|thanks|part|check|contract|leak|board|please|how|what|is|the)\b/gi;
+  /\b(?:bonjour|salut|merci|piece|panne|contrat|fuite|combien|est-ce|c'est|oui|non|verifier|changer|pourquoi|comment|parle|francais|attends|d'accord|carte|dis-moi|peux|quoi|et le|la piece|deja)\b/gi;
+const EN_CUE_RE =
+  /\b(?:hello|hi|thanks|part|check|contract|leak|board|please|how|what|where|why|is|the|english|speak|already|replaced|should|can you)\b/gi;
 
 function detectLiveLocale(text: string): CallLocale | null {
   const cleaned = text.replace(PROPER_NOUNS_RE, ' ');
@@ -220,6 +222,7 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
       if (!player.active()) change(content.inputTranscription.finished ? 'thinking' : 'listening');
     }
     if (!discard && (content.modelTurn || content.outputTranscription)) {
+      if (partial.user.trim()) line('user', { finished: true });
       activeTurn = true;
       if (content.outputTranscription) line('guide', content.outputTranscription);
       try {
@@ -366,6 +369,26 @@ export async function openLiveCall(options: LiveCallOptions): Promise<CallHandle
       hangup,
       camera: (enabled) => setCamera(enabled),
       interrupt: () => interrupt(false),
+      setLocale(next) {
+        if (signal.aborted) return;
+        detectedLocale = next;
+        options.onLocale?.(next);
+        if (activeTurn || player.active()) interrupt(false);
+        const prompt =
+          next === 'fr'
+            ? 'On continue en français pour la suite de cet appel. Confirme brièvement en quelques mots.'
+            : 'Let us continue in English for the rest of this call. Confirm briefly in a few words.';
+        restoreDuck();
+        clearDiscardTimer();
+        discard = false;
+        activeTurn = true;
+        try {
+          connected.send({ text: prompt });
+          change('thinking');
+        } catch {
+          connectionLost();
+        }
+      },
       ask(question) {
         const text = question.trim();
         if (signal.aborted || !text) return;

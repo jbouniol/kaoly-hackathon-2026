@@ -474,7 +474,7 @@ export function CallKeys({
   toggleCamera,
   interrupt,
 }: CallKeysProps) {
-  const showLocale = mode !== 'live' && !!toggleLocale;
+  const showLocale = !!toggleLocale;
   const showSilent = mode === 'text' && !!toggleSilent;
   if (mode === 'text' && !canInterrupt(phase) && !showLocale && !showSilent) return null;
   return (
@@ -521,9 +521,10 @@ export function CallKeys({
           aria-label={
             locale === 'en' ? 'Switch voice language to French' : 'Switch voice language to English'
           }
+          title={locale === 'en' ? 'Switch language to French' : 'Switch language to English'}
           onClick={toggleLocale}
         >
-          <span>{locale.toUpperCase()}</span>
+          <strong>{locale.toUpperCase()}</strong>
         </button>
       )}
       {mode === 'live' && (
@@ -602,6 +603,7 @@ function RecapView({ job, recap, onDone }: { job: Job; recap: RecapState; onDone
         <span className="bs-label text-muted">
           {recap.wasVoice ? 'Call recap' : 'Conversation recap'}
           {loading ? ' · refining…' : draft.source === 'model' ? ' · summary' : ''}
+          {' · Saved to History'}
         </span>
         <h3>{draft.headline}</h3>
       </div>
@@ -689,6 +691,12 @@ function toSavedTurns(lines: CallLine[]): SavedTurn[] {
     .map(({ speaker, text }) => ({ speaker, text: text.slice(0, 800) }));
 }
 
+function toAllTurns(lines: CallLine[]): SavedTurn[] {
+  return lines
+    .filter((line) => line.text.trim())
+    .map(({ speaker, text }) => ({ speaker, text: text.trim().slice(0, 800) }));
+}
+
 function CallSheet({
   part,
   preferred,
@@ -727,6 +735,7 @@ function CallSheet({
   const sessionIdRef = useRef<string | null>(null);
   const startedAtRef = useRef<number>(0);
   const savedSessionIdRef = useRef<string | null>(null);
+  const connectedRef = useRef(false);
   const jobRef = useRef(job);
   const partRef = useRef(part);
 
@@ -735,7 +744,11 @@ function CallSheet({
     partRef.current = part;
   }, [job, part]);
 
-  const finalLines = useMemo(() => toSavedTurns(lines), [lines]);
+  useEffect(() => {
+    connectedRef.current = connected;
+  }, [connected]);
+
+  const finalLines = useMemo(() => toAllTurns(lines), [lines]);
   const hasUserTurn = useMemo(() => lines.some((l) => l.speaker === 'user'), [lines]);
   const isVoice = mode === 'live' || mode === 'guided';
   const isText = mode === 'text';
@@ -776,14 +789,18 @@ function CallSheet({
       const pendingId = sessionIdRef.current;
       const pendingMode = modeRef.current;
       if (pendingId && pendingMode && savedSessionIdRef.current !== pendingId) {
-        const saved = toSavedTurns(linesRef.current);
-        if (saved.some((turn) => turn.speaker === 'user')) {
+        const saved = toAllTurns(linesRef.current);
+        const wasVoice = pendingMode === 'live' || pendingMode === 'guided';
+        const durationSec = wasVoice
+          ? Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
+          : undefined;
+        const shouldSave = wasVoice
+          ? saved.length > 0 || (connectedRef.current && (durationSec ?? 0) >= 2)
+          : saved.some((turn) => turn.speaker === 'user');
+        if (shouldSave) {
           const currentJob = jobRef.current;
-          const fallback = buildFallbackRecap(currentJob, saved, partRef.current);
-          const durationSec =
-            pendingMode === 'live' || pendingMode === 'guided'
-              ? Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
-              : undefined;
+          const fallback =
+            saved.length > 0 ? buildFallbackRecap(currentJob, saved, partRef.current) : null;
           savedSessionIdRef.current = pendingId;
           saveConversation({
             id: pendingId,
@@ -795,8 +812,8 @@ function CallSheet({
             branch: currentJob.branch,
             durationSec,
             turns: saved,
-            headline: fallback.headline,
-            nextActions: fallback.nextActions,
+            headline: fallback?.headline ?? 'Voice call completed — no transcript captured.',
+            nextActions: fallback?.nextActions,
           });
         }
       }
@@ -844,11 +861,16 @@ function CallSheet({
     }
     const activeMode = modeRef.current;
     const wasVoice = activeMode === 'live' || activeMode === 'guided';
+    const wasConnected = connectedRef.current;
     const conversationId = sessionIdRef.current;
     session.current = null;
     call.controller.abort();
     if (reason === 'hangup') call.handle?.hangup();
-    const saved = toSavedTurns(linesRef.current);
+    const saved = toAllTurns(linesRef.current);
+    const durationSec = wasVoice
+      ? Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
+      : undefined;
+    connectedRef.current = false;
     setConnected(false);
     setPhase(null);
     setCamera(false);
@@ -863,11 +885,13 @@ function CallSheet({
     const shouldPersist =
       Boolean(conversationId && activeMode) &&
       savedSessionIdRef.current !== conversationId &&
-      saved.length > 0 &&
-      (hasUserMessage || (showRecap && saved.length > 1));
-    const fallback = shouldPersist || showRecap ? buildFallbackRecap(job, saved, part) : null;
+      (wasVoice ? saved.length > 0 || (wasConnected && (durationSec ?? 0) >= 2) : hasUserMessage);
+    const fallback =
+      (shouldPersist || showRecap) && saved.length > 0
+        ? buildFallbackRecap(job, saved, part)
+        : null;
 
-    if (shouldPersist && conversationId && activeMode && fallback) {
+    if (shouldPersist && conversationId && activeMode) {
       savedSessionIdRef.current = conversationId;
       saveConversation({
         id: conversationId,
@@ -877,12 +901,10 @@ function CallSheet({
         clientName: job.clientName,
         equipment: `${assetTypeLabel(job.asset.type)} ${job.asset.brand}`.trim(),
         branch: job.branch,
-        durationSec: wasVoice
-          ? Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
-          : undefined,
+        durationSec,
         turns: saved,
-        headline: fallback.headline,
-        nextActions: fallback.nextActions,
+        headline: fallback?.headline ?? 'Voice call completed — no transcript captured.',
+        nextActions: fallback?.nextActions,
       });
     }
 
@@ -988,6 +1010,7 @@ function CallSheet({
         return;
       }
       call.handle = handle;
+      connectedRef.current = true;
       setConnected(true);
     } catch (error) {
       const microphoneFailed =

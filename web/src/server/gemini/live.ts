@@ -18,9 +18,9 @@ const startWindowMs = 20_000;
 const noteLifetimeMs = startWindowMs + NOTE_SECONDS * 1000;
 const callLifetimeMs = startWindowMs + CALL_SECONDS * 1000;
 const liveVoice = 'Sulafat';
-const LANGUAGE_LOCK = `STRICT LANGUAGE LOCK — ENGLISH OR FRENCH ONLY:
-You may ONLY ever speak or write in English or French. NEVER switch to Italian, Spanish, German, Portuguese, or any other language — even if you hear an accent, background chatter, or Latin/Italian-sounding brand or client names (such as Kalda, Inoxa, Pausa, Vulcane, Glacéo).
-Always match the technician’s current turn: reply in natural French when spoken to in French, and natural English when spoken to in English. If a turn is ambiguous, stay in the previous turn’s language (French or English only).
+const LANGUAGE_LOCK = `BILINGUAL LANGUAGE RULE — ENGLISH & FRENCH ONLY (INSTANT SWITCHING):
+You are fluently bilingual in English and French, and you may ONLY ever speak or write in English or French. NEVER switch to Italian, Spanish, German, Portuguese, or any other third language — even with an accent, background chatter, or Latin/Italian-sounding brand or client names (such as Kalda, Inoxa, Pausa, Vulcane, Glacéo).
+Always match the technician’s LATEST turn and switch immediately whenever they switch language — even mid-call or on a short phrase (e.g. if the call started in English and they ask "et le stock ?" or "tu peux parler français ?", answer immediately in natural French; if they switch back to English like "and the contract?", answer immediately in natural English). Never stay stuck in the opening language. If a turn is truly ambiguous, stay in the previous turn’s language (French or English only).
 Ignore faint room noise, side conversations, coughs, or unclear syllables — stay completely silent unless the technician clearly addresses you in English or French, or holds up a clear nameplate/label to the camera.`;
 
 const callPrompt = compressText(`${LANGUAGE_LOCK}
